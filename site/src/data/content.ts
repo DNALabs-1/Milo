@@ -84,9 +84,6 @@ export const NODE_URL = "https://nodejs.org/en/download";
 /* ---------- Copy ---------- */
 export const NAV: Array<{ label: string; href: string }> = [
   { label: "How it works", href: "#product" },
-  { label: "Swarms", href: "#swarms-power" },
-  { label: "Teams", href: "#swarms" },
-  { label: "Features", href: "#features" },
   { label: "Connections", href: "#connections" },
   { label: "Download", href: "#download" },
 ];
@@ -183,7 +180,7 @@ export const CTA = {
 };
 
 export const FOOTER_LINKS = [
-  { title: "Milo", links: [{ label: "How it works", href: "#product" }, { label: "Teams", href: "#swarms" }, { label: "Features", href: "#features" }] },
+  { title: "Milo", links: [{ label: "How it works", href: "#product" }, { label: "Connections", href: "#connections" }] },
   { title: "Get it", links: [{ label: "Download", href: "#download" }, { label: "Use on your phone", href: WEB_APP_URL }, { label: "Get Node.js", href: NODE_URL }] },
 ];
 

@@ -24,6 +24,9 @@ interface Attached {
   file: File;
 }
 
+// The tile strip under the hero (AIs / Projects / Add-ons / Dashboards). Off to keep the page simple.
+const SHOW_CAROUSEL = false as boolean;
+
 export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: File[]) => void }) {
   const swarm = useSwarm();
   const field = useRef<HTMLFormElement>(null);
@@ -107,12 +110,12 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
     <section className="hero" id="top">
       <div className="hero-inner">
         <div className="hero-copy">
-          <Reveal as="p" effect="fade-up" delay={60} className="hero-badge"><i /> Free for now · Orchestrated AI swarms · Mac &amp; Windows</Reveal>
+          <Reveal as="p" effect="fade-up" delay={60} className="hero-badge"><i /> Free for now · Mac &amp; Windows</Reveal>
           <h1 className="t-large" data-swarm-quiet>
             <SplitText text="Where all your projects live" effect="rise" stagger={22} delay={150} />
           </h1>
           <Reveal as="p" effect="blur" delay={650} className="t-body1 hero-lead" data-swarm-quiet>
-            All your AI in one simple app. Tell Milo what you want and it sends an orchestrated swarm of AI agents to get it done — fast, checked, and on your own computer.
+            All your AI in one simple app. Tell Milo what you want, and a team of AI agents gets it done.
           </Reveal>
         </div>
 
@@ -230,7 +233,7 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
         </Reveal>
         </div>
 
-        <div className="carousel">
+        {SHOW_CAROUSEL && (<div className="carousel">
           <Reveal effect="fade-up" delay={1050} className="tabs" role="tablist" aria-label="What lives in Milo">
             {(Object.keys(CAROUSEL) as Tab[]).map((name) => (
               <button
@@ -264,7 +267,7 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
               )}
             </div>
           </Reveal>
-        </div>
+        </div>)}
       </div>
     </section>
   );

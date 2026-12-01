@@ -1,17 +1,12 @@
 import { useState } from "react";
 import { SwarmProvider } from "./effects/SwarmProvider";
-import Capabilities from "./sections/Capabilities";
 import Connect from "./sections/Connect";
 import Closing from "./sections/Closing";
 import Header from "./sections/Header";
 import Hero from "./sections/Hero";
-import Impact from "./sections/Impact";
 import Preloader from "./sections/Preloader";
 import Pricing from "./sections/Pricing";
 import Process from "./sections/Process";
-import Modes from "./sections/Modes";
-import Orchestra from "./sections/Orchestra";
-import Swarms from "./sections/Swarms";
 
 export default function App() {
   // Bumped on every "Build" — restarts the scripted build in the product window.
@@ -44,13 +39,8 @@ export default function App() {
           <Header />
           <main>
             <Hero onBuild={build} />
-            <Orchestra />
             <Process runKey={run} prompt={asked} />
-            <Modes />
-            <Swarms />
-            <Capabilities />
             <Connect />
-            <Impact />
             <Pricing />
             <Closing />
           </main>
