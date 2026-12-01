@@ -15,6 +15,8 @@ import * as chats from './lib/chats.js';
 import * as events from './lib/events.js';
 import * as relay from './lib/relay.js';
 import * as always from './lib/always.js';
+import * as control from './lib/control.js';
+import * as git from './lib/git.js';
 
 const VERSION = '1.0.0';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -53,17 +55,24 @@ function serveStatic(req, res, p) {
   fs.createReadStream(f).pipe(res);
 }
 
-function engineSummary(userId) {
-  const d = engines.detect();
-  const keys = vault.list(userId);
-  return { cli: { claude: d.claude, codex: d.codex }, checkedAt: d.checkedAt, keys };
+let localAt = 0;
+async function refreshLocal(force) {
+  if (!force && Date.now() - localAt < 30000) return;
+  localAt = Date.now();
+  try { const l = await local.status(); engines.setLocalModels(l.running ? l.models : []); } catch {}
+}
+async function engineSummary(userId, force) {
+  await refreshLocal(force);
+  const d = engines.detect(force);
+  const custom = engines.listCustom();
+  return { cli: { claude: d.claude, codex: d.codex, gemini: d.gemini }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
 }
 
 function setupChecklist(user) {
   const db = store.get();
   const d = engines.detect();
   return [
-    { id: 'engine', label: 'Connect an engine', done: d.claude.installed || d.codex.installed || db.vault.some((v) => v.userId === user.id), where: 'settings/engines' },
+    { id: 'engine', label: 'Connect an engine', done: engines.available(user.id).length > 0, where: 'settings/engines' },
     { id: 'folder', label: 'Give ' + db.settings.sysName + ' a folder to work in', done: db.folders.some((f) => f.userId === user.id && f.access === 'rw'), where: 'settings/files' },
     { id: 'project', label: 'Create your first project', done: db.projects.some((p) => p.userId === user.id && !p.archived), where: 'projects/new' },
     { id: 'task', label: 'Run your first task', done: db.runs.some((r) => r.userId === user.id && r.status === 'done'), where: 'projects' }
@@ -105,6 +114,7 @@ async function api(req, res, url, user, token, preBody) {
   const db = store.get();
   const needUser = () => { if (!user) { send(res, 401, { error: 'Sign in first.' }); return false; } return true; };
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
+  let mm;
   const b = preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req);
   let r;
 
@@ -145,8 +155,14 @@ async function api(req, res, url, user, token, preBody) {
   }
 
   // ---- engines, keys, local models ----
-  if (p === '/api/engines' && m === 'GET') return ok(res, engineSummary(user.id));
-  if (p === '/api/engines/refresh' && m === 'POST') { engines.detect(true); return ok(res, engineSummary(user.id)); }
+  if (p === '/api/engines' && m === 'GET') return ok(res, await engineSummary(user.id));
+  if (p === '/api/engines/refresh' && m === 'POST') return ok(res, await engineSummary(user.id, true));
+  if (p === '/api/engines/custom' && m === 'POST') { if (!needAdmin()) return; r = engines.addCustom(b.name, b.template); if (r.error) return bad(res, r.error); store.log(user.id, 'engines', `Added engine ${r.engine.name}: ${r.engine.template}`); return ok(res, await engineSummary(user.id)); }
+  if ((mm = p.match(/^\/api\/engines\/custom\/([^/]+)$/)) && m === 'DELETE') { if (!needAdmin()) return; engines.removeCustom(mm[1]); return ok(res); }
+  if ((mm = p.match(/^\/api\/vault\/([^/]+)\/default$/)) && m === 'POST') { vault.setDefault(user.id, mm[1], b.model); return ok(res); }
+  if (p === '/api/control' && m === 'GET') { if (!needAdmin()) return; return ok(res, control.status()); }
+  if (p === '/api/control' && m === 'POST') { if (!needAdmin()) return; control.setEnabled(!!b.enabled); store.log(user.id, 'control', b.enabled ? 'Turned ON computer control' : 'Turned off computer control'); return ok(res, control.status()); }
+  if (p === '/api/control/setup' && m === 'POST') { if (!needAdmin()) return; const uid = user.id; r = control.setup(() => events.emit(uid, 'control', control.status())); if (r.error) return bad(res, r.error); store.log(user.id, 'control', 'Installing the desktop control tool'); return ok(res, control.status()); }
   if (p === '/api/vault/detect' && m === 'POST') { const k = vault.detect(b.key); return ok(res, { provider: k, name: k ? vault.PROVIDERS[k].name : '' }); }
   if (p === '/api/vault' && m === 'POST') { r = await vault.add(user.id, b.key, b.provider, b.baseUrl); if (r.error) return bad(res, r.error, { needProvider: r.needProvider }); return ok(res, r); }
   if (p.startsWith('/api/vault/') && m === 'DELETE') { vault.remove(user.id, p.split('/')[3]); return ok(res); }
@@ -175,12 +191,17 @@ async function api(req, res, url, user, token, preBody) {
   // ---- projects ----
   if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length })) });
   if (p === '/api/projects' && m === 'POST') { r = b.adopt ? projects.adopt(user.id, b.path) : projects.create(user.id, b.name, b.parent); if (r.error) return bad(res, r.error); return ok(res, { id: r.project.id }); }
-  let mm;
   if ((mm = p.match(/^\/api\/projects\/([^/]+)$/))) {
     const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
     if (m === 'GET') return ok(res, { project: pr, handoffs: projects.handoffs(user.id, pr.id), runs: db.runs.filter((x) => x.projectId === pr.id).slice(0, 50) });
     if (m === 'PATCH') { if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); return ok(res); }
     if (m === 'DELETE') { projects.archive(user.id, pr.id); return ok(res); }
+  }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/git(\/link|\/push)?$/))) {
+    const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Not found' });
+    if (!mm[2] && m === 'GET') return ok(res, { status: git.status(pr.dir), tools: git.tools() });
+    if (mm[2] === '/link' && m === 'POST') { r = git.link(pr.dir, b.repo, !!b.create); if (r.error) return bad(res, r.error); store.log(user.id, 'github', `${pr.name}: linked to ${b.repo}`); return ok(res, r); }
+    if (mm[2] === '/push' && m === 'POST') { r = git.push(pr.dir, b.message); if (r.error) return bad(res, r.error); store.log(user.id, 'github', `${pr.name}: pushed to GitHub`); return ok(res, r); }
   }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/handbook$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], { ...projects.HANDBOOK_TASK, engine: b.engine }); if (r.error) return bad(res, r.error); const rr = projects.runTask(user.id, mm[1], r.task.id); if (rr.error) return bad(res, rr.error); return ok(res); }
@@ -253,7 +274,7 @@ async function api(req, res, url, user, token, preBody) {
     if (b.email) { if (['none', 'resend'].includes(b.email.provider)) s.email.provider = b.email.provider; if ('from' in b.email) s.email.from = String(b.email.from); if (b.email.apiKey) s.email.apiKey = String(b.email.apiKey); }
     if ('googleClientId' in b) s.googleClientId = String(b.googleClientId).trim();
     if (b.features) s.features = { ...s.features, ...b.features };
-    if (b.guard) { const g = b.guard; if ('projectLock' in g) s.guard.projectLock = !!g.projectLock; if (g.maxParallel) s.guard.maxParallel = Math.min(8, Math.max(1, Number(g.maxParallel))); if (['acceptEdits', 'default', 'plan', 'dontAsk', 'bypassPermissions'].includes(g.claudePermissionMode)) s.guard.claudePermissionMode = g.claudePermissionMode; if (['read-only', 'workspace-write'].includes(g.codexSandbox)) s.guard.codexSandbox = g.codexSandbox; }
+    if (b.guard) { const g = b.guard; if ('projectLock' in g) s.guard.projectLock = !!g.projectLock; if (g.maxParallel) s.guard.maxParallel = Math.min(8, Math.max(1, Number(g.maxParallel))); if (['acceptEdits', 'default', 'plan', 'dontAsk', 'bypassPermissions'].includes(g.claudePermissionMode)) s.guard.claudePermissionMode = g.claudePermissionMode; if (['read-only', 'workspace-write'].includes(g.codexSandbox)) s.guard.codexSandbox = g.codexSandbox; if (['default', 'auto_edit', 'yolo', 'plan'].includes(g.geminiApproval)) s.guard.geminiApproval = g.geminiApproval; }
     store.log(user.id, 'admin', 'Updated settings'); store.save(); return ok(res);
   }
   if (p === '/api/admin/invites' && m === 'POST') {
@@ -304,7 +325,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {

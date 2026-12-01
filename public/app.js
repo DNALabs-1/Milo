@@ -13,7 +13,25 @@ const tokKey = () => 'token.' + ((activePair() || {}).channel || '');
 const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' } }, tour: -1, es: null, liveRun: null, mic: null };
 
 const THEMES = { cyan: ['Holo Cyan', '#5CFFE0', '#4CC9F0'], blue: ['Arc Blue', '#6CCBFF', '#8C9EFF'], green: ['Matrix Green', '#5CFF8A', '#B6FF5C'], ember: ['Ember', '#FFB547', '#FF7A59'], violet: ['Violet Pulse', '#C3A6FF', '#6EE7FF'] };
-const ENG = { claude: 'Claude Code', codex: 'Codex' };
+const ENG_BASE = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
+function engLabel(id) {
+  id = String(id || '');
+  const l = S.cache.eng && S.cache.eng.list && S.cache.eng.list.find((x) => x.id === id);
+  if (l) return l.name;
+  if (ENG_BASE[id]) return ENG_BASE[id];
+  if (id.startsWith('ollama:')) return 'Local \u00b7 ' + id.slice(7);
+  if (id.startsWith('key:')) return 'API engine';
+  if (id.startsWith('cli:')) return 'Command-line engine';
+  return id;
+}
+const ENG = new Proxy({}, { get: (_, k) => engLabel(k) });
+const KIND = { agent: 'On this computer (can edit files and run things)', cli: 'Other command-line AIs', local: 'Local models (free, on this computer)', key: 'By API key (writes answers into files)' };
+function engOptions(list, sel) {
+  const groups = {};
+  for (const e of list) (groups[e.kind] = groups[e.kind] || []).push(e);
+  return Object.keys(KIND).filter((k) => groups[k]).map((k) => `<optgroup label="${h(KIND[k])}">${groups[k].map((e) => `<option value="${h(e.id)}" ${e.id === sel ? 'selected' : ''}>${h(e.name)}</option>`).join('')}</optgroup>`).join('');
+}
+function prefEngine(eng) { const pref = (S.user.prefs || {}).defaultEngine; const l = eng.list || []; return (l.find((e) => e.id === pref) || l[0] || {}).id || ''; }
 
 // ---------- helpers ----------
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,20 +78,34 @@ async function boot() {
   S.user = S.meta.user;
   setTheme(S.meta.theme);
   document.title = sysName();
-  if (S.user) connect();
+  if (S.user) { connect(); seedCtl(); }
   render();
 }
 function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
+S.ctl = new Map();
+function trackCtl(r) {
+  if (!r || !r.control) return;
+  const had = S.ctl.size;
+  if (['running', 'queued'].includes(r.status)) S.ctl.set(r.id, r); else S.ctl.delete(r.id);
+  if (had !== S.ctl.size) { const b = document.getElementById('ctlTop'); if (b) b.outerHTML = ctlBanner(); }
+}
+function ctlBanner() {
+  if (!S.ctl || !S.ctl.size) return '<div id="ctlTop" hidden></div>';
+  const r = [...S.ctl.values()][0];
+  return `<div id="ctlTop" class="ctlbar" role="alert"><b>\u{1F5A5} ${h(sysName())} is controlling ${REMOTE ? 'your computer' : 'this computer'}</b><span class="small">${h(r.title)}</span><span style="display:flex;gap:8px;margin-left:auto"><a href="#/run/${r.id}" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">Watch</a><button class="btn-danger" data-act="run-stop" data-id="${r.id}">Stop</button></span></div>`;
+}
+async function seedCtl() { try { const { runs } = await api('/api/runs'); runs.filter((r) => r.control).forEach(trackCtl); } catch {} }
 function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
 {
   const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
-  S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
+  S_es.addEventListener('control', () => { if (route()[1] === 'control') softRefresh(); });
+  S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); trackCtl(r); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
   S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
   S_es.addEventListener('project', () => { if (['project', 'projects', 'home'].includes(route()[0])) softRefresh(); });
   S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(`Handoff: ${d.project} · ${d.taskId} ${d.title} is done.`); });
@@ -155,6 +187,7 @@ function shell(view, inner) {
   <a href="#/help" class="btn2 sm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">How to use</a>
 </nav>
 <main>
+  ${ctlBanner()}
   <form class="cmd" data-form="cmd" autocomplete="off">
     ${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Switch computer"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}<span class="mono" style="font-size:11px;letter-spacing:.18em;color:var(--a)">${S.mic ? 'LISTENING' : 'READY'}</span>
     <label for="cmdIn" class="sr">Talk to ${h(sysName())}</label>
@@ -276,17 +309,17 @@ async function vHome() {
 async function engineChoices() { if (!S.cache.eng || Date.now() - S.cache.engAt > 60000) { S.cache.eng = await api('/api/engines'); S.cache.engAt = Date.now(); } return S.cache.eng; }
 async function vChats(id) {
   const [{ chats }, eng, prj] = await Promise.all([api('/api/chats'), engineChoices(), api('/api/projects')]);
-  const installed = ['claude', 'codex'].filter((k) => eng.cli[k].installed);
+  const installed = eng.list || [];
   let chat = null;
   if (id) { try { chat = (await api('/api/chats/' + id)).chat; } catch {} }
   const list = `<section class="pn col" style="flex:1 1 240px;min-width:0;gap:8px"><button class="btn" data-act="chat-new" style="border-radius:10px" ${installed.length ? '' : 'disabled'}>New chat</button><span class="lb" style="margin-top:6px">CHATS</span>
     ${chats.length ? chats.map((c) => `<a href="#/chats/${c.id}" class="card" style="text-decoration:none;color:var(--ink);${chat && chat.id === c.id ? 'border-color:color-mix(in srgb,var(--a) 55%,transparent)' : ''}"><span style="font-weight:500">${h(c.title)}</span><span class="mono" style="font-size:10px;color:var(--mut)">${h(ENG[c.engine])}${c.saved ? ' · SAVED' : ''} · ${ago(c.updatedAt)}</span></a>`).join('') : '<span class="muted small">No chats yet.</span>'}</section>`;
-  if (!installed.length) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">No engine connected yet</span><span class="muted small">Chats run on Claude Code or Codex on this computer. Install one and sign in once, then come back.</span><a href="#/settings/engines" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Connect an engine</a></div></section></div>`;
+  if (!installed.length) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">No engine connected yet</span><span class="muted small">Connect any engine: Claude Code, Codex or Gemini CLI on this computer, a local model, or an API key (Grok, Gemini, ChatGPT and more).</span><a href="#/settings/engines" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Connect an engine</a></div></section></div>`;
   if (!chat) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">Start a chat</span><span class="muted small">Pick a chat on the left, press New chat, or just type in the bar at the top.</span></div></section></div>`;
   const pending = chat.messages.find((m) => m.pending);
   return `<div class="row">${list}<section class="pn col" style="flex:3 1 480px;min-width:0;gap:12px">
   <div class="spread"><span class="hd" style="font-size:20px">${h(chat.title)}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="btn-danger" data-act="chat-del" data-id="${chat.id}">Delete</button></div></div>
-  <div class="row" style="gap:10px"><div class="field" style="flex:1 1 200px"><label class="lb" for="chE">ENGINE</label><select id="chE" class="inp" data-change="chat-engine" data-id="${chat.id}">${installed.map((k) => `<option value="${k}" ${chat.engine === k ? 'selected' : ''}>${ENG[k]}</option>`).join('')}</select></div>
+  <div class="row" style="gap:10px"><div class="field" style="flex:1 1 200px"><label class="lb" for="chE">ENGINE</label><select id="chE" class="inp" data-change="chat-engine" data-id="${chat.id}">${engOptions(installed, chat.engine)}</select></div>
   <div class="field" style="flex:1 1 200px"><label class="lb" for="chP">PROJECT KNOWLEDGE</label><select id="chP" class="inp" data-change="chat-project" data-id="${chat.id}"><option value="">Not in a project</option>${prj.projects.map((p) => `<option value="${p.id}" ${chat.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div>
   <div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai"><span class="typing" id="typing-${m.runId}">${h(ENG[m.engine] || '')} is working…</span></div>` : `<div class="msg ${m.role}" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${h(m.text)}</div>`).join('') : `<span class="muted small">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine])} and shows the reply here.</span>`}</div>
   <form data-form="chat-send" data-id="${chat.id}" style="display:flex;gap:10px;align-items:flex-end"><label for="chIn" class="sr">Message</label><textarea id="chIn" name="text" rows="2" class="inp" style="min-height:52px" placeholder="Message ${h(ENG[chat.engine])}" ${pending ? 'disabled' : ''}></textarea><button class="btn" style="border-radius:12px" ${pending ? 'disabled' : ''}>Send</button></form>
@@ -316,30 +349,51 @@ async function vNewProject() {
   <form data-form="adopt-project" class="col" style="gap:12px"><div class="field"><label class="lb" for="adp">FOLDER PATH</label><input id="adp" name="path" class="inp mono" placeholder="${h(rw[0].path + sep)}my-app" required></div><div class="err" id="formErr2"></div><div><button class="btn2">Add as project</button></div></form></section>`;
 }
 
+function engNote(e) {
+  if (!e) return '';
+  if (e.kind === 'agent') return `${e.name} works inside the project folder: reads files, edits them and runs commands.`;
+  if (e.kind === 'cli') return `${e.name} runs inside the project folder with the command you set in Settings \u203a Engines.`;
+  return `${e.name} can\u2019t open files itself. ${sysName()} sends it the task and the files you list, then saves its answer into "Save results here".`;
+}
 async function vProject(id, tab) {
   const [{ project: p, handoffs, runs }, eng] = await Promise.all([api('/api/projects/' + id), engineChoices()]);
-  const installed = ['claude', 'codex'].filter((k) => eng.cli[k].installed);
-  const tabs = [['tasks', 'Tasks'], ['handoffs', 'Handoffs'], ['runs', 'Runs']];
+  const installed = eng.list || [];
+  const canCtl = eng.control && eng.control.enabled && eng.control.ready;
+  const tabs = [['tasks', 'Tasks'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['github', 'GitHub']];
   let body = '';
   if (tab === 'tasks') {
     body = `<section class="pn col"><div class="spread"><span class="lb">TASK BOARD</span><span style="display:flex;align-items:center;gap:10px"><span class="small">Start the next task automatically when a handoff arrives</span>${sw(p.auto, `data-act="proj-auto" data-id="${p.id}" data-v="${p.auto ? 0 : 1}" aria-label="Auto-start next tasks"`)}</span></div>
-    ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
+    ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}${t.control ? ' <span class="tag" style="color:var(--red)">CONTROLS PC</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
       <td style="white-space:nowrap;text-align:right">${['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Watch</a>` : `<button class="btn sm" data-act="task-run" data-p="${p.id}" data-t="${t.id}">${t.status === 'todo' ? 'Run' : 'Run again'}</button>`} ${t.status === 'needs-check' ? `<button class="btn2 sm" data-act="task-done" data-p="${p.id}" data-t="${t.id}">Mark done</button>` : ''} ${t.runId && !['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Log</a>` : ''} <button class="btn-danger" data-act="task-del" data-p="${p.id}" data-t="${t.id}" aria-label="Delete ${h(t.id)}">×</button></td></tr>`).join('')}</tbody></table></div>`
       : `<span class="muted small">No tasks yet. Add one below, or start with the project handbook.</span>`}
     </section>
     <section class="pn col"><span class="lb okc">ADD A TASK</span>
     ${installed.length ? `<form data-form="add-task" data-id="${p.id}" class="col" style="gap:12px">
       <div class="row" style="gap:12px"><div class="field" style="flex:2 1 260px"><label class="lb" for="tt">TASK</label><input id="tt" name="title" class="inp" placeholder="e.g. List every building type in the game" required></div>
-      <div class="field" style="flex:1 1 160px"><label class="lb" for="te">ENGINE</label><select id="te" name="engine" class="inp">${installed.map((k) => `<option value="${k}" ${((S.user.prefs || {}).defaultEngine || 'claude') === k ? 'selected' : ''}>${ENG[k]}</option>`).join('')}</select></div></div>
+      <div class="field" style="flex:1 1 160px"><label class="lb" for="te">ENGINE</label><select id="te" name="engine" class="inp" data-change="task-engine">${engOptions(installed, prefEngine(eng))}</select></div></div>
+      <span class="muted small" id="engNote">${engNote(installed.find((e) => e.id === prefEngine(eng)))}</span>
       <div class="field"><label class="lb" for="tg">GOAL (WHAT AND WHY, IN PLAIN WORDS)</label><textarea id="tg" name="goal" class="inp" placeholder="Describe the result you want."></textarea></div>
       <div class="row" style="gap:12px"><div class="field" style="flex:1 1 220px"><label class="lb" for="ti">READ THESE FILES (ONE PER LINE)</label><textarea id="ti" name="inputs" class="inp mono" placeholder="03_research/building_types.md"></textarea></div>
       <div class="field" style="flex:1 1 220px"><label class="lb" for="to">SAVE RESULTS HERE (ONE PER LINE)</label><textarea id="to" name="outputs" class="inp mono" placeholder="03_research/layouts.md"></textarea></div>
       <div class="field" style="flex:1 1 220px"><label class="lb" for="tc">DONE MEANS (ONE PER LINE)</label><textarea id="tc" name="checks" class="inp" placeholder="Every type has a layout&#10;No two types share a layout"></textarea></div></div>
       ${p.tasks.length ? `<div class="field"><span class="lb">START AFTER THESE TASKS HAND OFF</span><div class="tabs">${p.tasks.map((t) => `<label class="check" style="min-height:38px"><input type="checkbox" name="dep" value="${t.id}">${t.id} ${h(t.title.slice(0, 30))}</label>`).join('')}</div></div>` : ''}
       <label class="check" style="align-self:flex-start"><input type="checkbox" name="pilot">Pilot first: make 2 examples and stop for my approval</label>
+      ${canCtl ? `<label class="check ctlcheck" style="align-self:flex-start" id="ctlWrap"><input type="checkbox" name="control">Let this task control the computer (screen, mouse, keyboard, apps). Claude Code, Codex and Gemini CLI only.</label>` : ''}
       <div class="err" id="formErr"></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" name="go" value="run">Add and run</button><button class="btn2" name="go" value="add">Add to board</button><button type="button" class="btn2" data-act="handbook" data-id="${p.id}">Write the project handbook</button></div>
-    </form>` : `<span class="muted small">Connect Claude Code or Codex to add tasks. <a href="#/settings/engines">Connect an engine</a></span>`}</section>`;
+    </form>` : `<span class="muted small">Connect an engine to add tasks. <a href="#/settings/engines">Connect an engine</a></span>`}</section>`;
+  } else if (tab === 'github') {
+    let g = null; try { g = await api(`/api/projects/${p.id}/git`); } catch {}
+    const st = g ? g.status : {}; const tl = g ? g.tools : {};
+    body = !st.git ? `<section class="pn col"><span class="lb">GITHUB</span><span class="muted small">Install Git on this computer first: <a href="https://git-scm.com/downloads" target="_blank" rel="noopener noreferrer">git-scm.com</a>. For one-click sign-in, also install the <a href="https://cli.github.com" target="_blank" rel="noopener noreferrer">GitHub CLI</a> and run "gh auth login" once.</span></section>`
+      : `<section class="pn col" style="max-width:820px"><span class="lb okc">GITHUB</span>
+      ${st.repo && st.remote ? `<div class="spread"><span><b>${h(st.remote.replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, ''))}</b><br><span class="mono small" style="color:var(--mut)">branch ${h(st.branch)} \u00b7 ${st.changes} unsaved change${st.changes === 1 ? '' : 's'}${st.last ? ' \u00b7 last: ' + h(st.last) : ''}</span></span><a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="${h(st.remote.replace(/\.git$/, ''))}">Open on GitHub \u2197</a></div>
+        <form data-form="git-push" data-id="${p.id}" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 300px"><label class="lb" for="gm">WHAT CHANGED (OPTIONAL)</label><input id="gm" name="message" class="inp" placeholder="e.g. Layouts for every building type"></div><button class="btn">Save & push to GitHub</button></form><div class="err" id="formErr"></div>`
+      : `<span class="muted small">Link this project folder to a GitHub repo. Engines can then work on it, and you push their work with one click.</span>
+        <form data-form="git-link" data-id="${p.id}" class="col" style="gap:10px"><div class="field"><label class="lb" for="gr">REPO (OWNER/NAME)</label><input id="gr" name="repo" class="inp mono" placeholder="${h(tl.ghUser || 'DNALabs-1')}/${h(p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" required></div>
+        ${tl.gh ? '<label class="check" style="align-self:flex-start"><input type="checkbox" name="create">Create it as a new private repo</label>' : '<span class="muted small">Create the empty repo on github.com first, or install the GitHub CLI to create it from here.</span>'}
+        <div class="err" id="formErr"></div><div><button class="btn">Link repo</button></div></form>`}
+      <span class="muted small">${tl.gh ? (tl.ghUser ? `Signed in to GitHub as ${h(tl.ghUser)}.` : 'GitHub CLI found, but not signed in. Run "gh auth login" once in a terminal.') : 'Tip: install the GitHub CLI (cli.github.com) so pushing just works.'}</span></section>`;
   } else if (tab === 'handoffs') {
     body = handoffs.length ? `<div class="col">${handoffs.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="mono">${h(x.file)}</span><span class="mono small" style="color:var(--mut)">${ago(x.at)}</span></div><pre class="note">${h(x.text)}</pre></section>`).join('')}</div>` : `<div class="empty"><span class="muted">No handoffs yet. Each finished task writes one into 02_handoffs, and ${h(sysName())} starts the next task when it appears.</span></div>`;
   } else {
@@ -367,7 +421,8 @@ async function vRun(id) {
   const live = ['running', 'queued'].includes(run.status);
   return `<div><a href="#/workers" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← Workers</a></div>
   <section class="pn col"><div class="spread"><span class="hd" style="font-size:20px">${h(run.title)}</span>${statusTag(run.status)}</div>
-  <span class="mono small" style="color:var(--mut)">${h(ENG[run.engine])} · ${h(run.cwd)} · ${dur(run.durationMs)}${run.usage.input || run.usage.output ? ` · ${fmtN(run.usage.input)} in / ${fmtN(run.usage.output)} out tokens` : ''}</span>
+  ${run.control ? `<div class="ctlbar"><b>\u{1F5A5} Computer control${['running', 'queued'].includes(run.status) ? ' is ON' : ' was used'}</b><span class="small">${['running', 'queued'].includes(run.status) ? 'This engine can see the screen and use the mouse and keyboard. Press Stop to end it right away.' : 'Every action is in the log below.'}</span></div>` : ''}
+  <span class="mono small" style="color:var(--mut)">${h(run.engineName || ENG[run.engine])} \u00b7 ${h(run.cwd)} · ${dur(run.durationMs)}${run.usage.input || run.usage.output ? ` · ${fmtN(run.usage.input)} in / ${fmtN(run.usage.output)} out tokens` : ''}</span>
   ${run.error ? `<div class="err">${h(run.error)}</div>` : ''}
   ${live ? `<div><button class="btn-danger" data-act="run-stop" data-id="${run.id}">Stop</button></div>` : ''}
   <span class="lb">${live ? 'LIVE LOG' : 'LOG'}</span><div class="log" id="log-${run.id}">${h(log.join('\n'))}</div>
@@ -400,31 +455,43 @@ async function vPlaybook() {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
     body = `<section class="pn col" style="max-width:720px"><span class="lb">PROFILE</span>
     <form data-form="profile" class="col" style="gap:12px"><div class="field"><label class="lb" for="pn">NAME</label><input id="pn" name="name" class="inp" value="${h(S.user.name)}"></div>
     <div class="field"><span class="lb">EMAIL</span><span>${h(S.user.email)} ${S.user.role === 'admin' ? '<span class="tag okc">ADMIN</span>' : ''}</span></div>
-    <div class="field"><label class="lb" for="de">DEFAULT ENGINE</label><select id="de" name="defaultEngine" class="inp"><option value="claude" ${pr.defaultEngine !== 'codex' ? 'selected' : ''}>Claude Code</option><option value="codex" ${pr.defaultEngine === 'codex' ? 'selected' : ''}>Codex</option></select><span class="muted small">${h(sysName())} always uses your choice. It never switches engines on its own.</span></div>
+    <div class="field"><label class="lb" for="de">DEFAULT ENGINE</label><select id="de" name="defaultEngine" class="inp">${engOptions((await engineChoices()).list || [], prefEngine(await engineChoices()))}</select><span class="muted small">${h(sysName())} always uses your choice. It never switches engines on its own.</span></div>
     <div class="field"><label class="lb" for="as">ANSWER STYLE</label><select id="as" name="style" class="inp"><option value="short" ${pr.style !== 'detailed' ? 'selected' : ''}>Short and simple</option><option value="detailed" ${pr.style === 'detailed' ? 'selected' : ''}>More detail</option></select></div>
     <div><button class="btn">Save</button></div></form></section>
     <section class="pn col" style="max-width:720px"><span class="lb">PASSWORD</span><form data-form="chpw" class="col" style="gap:12px"><div class="field"><label class="lb" for="op">CURRENT PASSWORD</label><input id="op" name="old" type="password" class="inp" autocomplete="current-password"></div><div class="field"><label class="lb" for="np">NEW PASSWORD</label><input id="np" name="password" type="password" class="inp" autocomplete="new-password" minlength="8"></div><div class="err" id="formErr"></div><div><button class="btn2">Change password</button></div></form></section>
     <div><button class="btn2" data-act="logout">Sign out</button></div>`;
   } else if (tab === 'engines') {
-    const e = await api('/api/engines');
+    const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
     const { providers } = await api('/api/vault/providers');
-    body = `<section class="pn col"><div class="spread"><span class="lb okc">CODING AGENTS ON THIS COMPUTER</span><button class="btn2 sm" data-act="eng-refresh">Check again</button></div>
-    <span class="muted small">These run on the plans you already pay for. ${h(sysName())} starts them inside your project folders and hands them each task.</span>
-    <div class="grid">${['claude', 'codex'].map((k) => { const c = e.cli[k]; return `<div class="card"><div class="spread"><span class="hd" style="font-size:18px">${h(c.name)}</span><span class="mono small ${c.installed ? 'okc' : ''}" style="${c.installed ? '' : 'color:var(--amber)'}">${c.installed ? '✓ FOUND' : 'NOT FOUND'}</span></div>${c.installed ? `<span class="mono small" style="color:var(--mut)">${h(c.version || c.path)}</span><span class="muted small">${h(c.plan)}. If you haven’t signed in yet, open it once and sign in.</span>` : `<span class="muted small">Install it, open it once to sign in with your plan, then press Check again.</span><a href="${h(c.install)}" target="_blank" rel="noopener noreferrer" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none;align-self:flex-start">How to install ↗</a>`}</div>`; }).join('')}</div></section>
-    ${REMOTE ? '<section class="pn"><span class="muted small">Add API keys on your computer, so keys are never typed on a phone.</span></section>' : `<section class="pn col" style="max-width:860px"><span class="lb okc">ADD AN API KEY</span><span class="muted small">Paste any key. ${h(sysName())} recognizes the service and loads the models your key can use. Keys are encrypted and stored only on this computer. Engines connected by key show here now; using them for chats and tasks arrives in the next update.</span>
+    const agentCard = (k) => { const c = e.cli[k]; return `<div class="card"><div class="spread"><span class="hd" style="font-size:18px">${h(c.name)}</span><span class="mono small ${c.installed ? 'okc' : ''}" style="${c.installed ? '' : 'color:var(--amber)'}">${c.installed ? '✓ FOUND' : 'NOT FOUND'}</span></div>${c.installed ? `<span class="mono small" style="color:var(--mut)">${h(c.version || c.path)}</span><span class="muted small">${h(c.plan)}. If you haven’t signed in yet, open it once and sign in.</span>` : `<span class="muted small">Install it, open it once to sign in, then press Check again.</span><a href="${h(c.install)}" target="_blank" rel="noopener noreferrer" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none;align-self:flex-start">How to install ↗</a>`}</div>`; };
+    const localList = e.list.filter((x) => x.kind === 'local');
+    body = `<section class="pn col"><div class="spread"><span class="lb okc">READY TO WORK · ${e.list.length} ENGINE${e.list.length === 1 ? '' : 'S'}</span><button class="btn2 sm" data-act="eng-refresh">Check again</button></div>
+    ${e.list.length ? `<div class="tabs">${e.list.map((x) => `<span class="chip on" style="cursor:default">${h(x.name)}</span>`).join('')}</div>` : '<span class="muted small">Nothing connected yet. Use any of the options below.</span>'}
+    <span class="muted small">Pick any of these for a chat or a task. ${h(sysName())} always uses the engine you choose.</span></section>
+    <section class="pn col"><span class="lb okc">AI AGENTS ON THIS COMPUTER</span><span class="muted small">They work inside your project folders on the plans you already pay for: read and edit files, run commands and, if you allow it, control the computer.</span>
+    <div class="grid">${['claude', 'codex', 'gemini'].map(agentCard).join('')}</div></section>
+    <section class="pn col"><span class="lb okc">ANY OTHER COMMAND-LINE AI</span><span class="muted small">${h(sysName())} looks for Aider, OpenCode, GitHub Copilot CLI, Cursor Agent, Qwen Code, Goose, Amp and Crush. You can also add any tool that takes a prompt.</span>
+    ${e.extras.length ? `<div class="col" style="gap:8px">${e.extras.map((x) => `<div class="spread card" style="flex-direction:row"><span><b>Found: ${h(x.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(x.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn sm" data-act="custom-add" data-n="${h(x.name)}" data-v="${h(x.template)}">Add as engine</button>` : ''}</div>`).join('')}</div>` : ''}
+    ${e.custom.length ? e.custom.map((c) => `<div class="spread" style="padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(c.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(c.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn-danger" data-act="custom-del" data-id="${h(c.id)}">Remove</button>` : ''}</div>`).join('') : ''}
+    ${S.user.role === 'admin' && !REMOTE ? `<form data-form="custom-engine" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 160px"><label class="lb" for="cn">NAME</label><input id="cn" name="name" class="inp" placeholder="My AI tool"></div><div class="field" style="flex:3 1 320px"><label class="lb" for="ct">COMMAND (USE {prompt} WHERE THE TASK GOES)</label><input id="ct" name="template" class="inp mono" placeholder="mytool --yes --message {prompt}"></div><button class="btn2">Add</button></form><div class="err" id="formErr2"></div><span class="muted small">It runs inside the project folder. Only add tools you trust.</span>` : ''}</section>
+    <section class="pn col"><span class="lb okc">LOCAL MODELS</span><span class="muted small">${localList.length ? `${localList.length} local model${localList.length === 1 ? '' : 's'} ready: ${localList.map((x) => h(x.name.replace(/^Local · /, ''))).join(', ')}.` : 'Free models that run on your graphics card show up here once Ollama is running.'} <a href="#/settings/local">Manage local models</a></span></section>
+    ${REMOTE ? '<section class="pn"><span class="muted small">Add API keys on your computer, so keys are never typed on a phone.</span></section>' : `<section class="pn col" style="max-width:860px"><span class="lb okc">ADD AN API KEY</span><span class="muted small">Paste any key: Grok, Gemini, ChatGPT, Claude, Perplexity, OpenRouter, Groq, or any OpenAI-compatible service. ${h(sysName())} recognizes it and picks a good model. Keys are encrypted and stay on this computer.</span>
     <form data-form="add-key" class="col" style="gap:10px"><label for="nk" class="sr">API key</label><input id="nk" name="key" type="password" class="inp mono" placeholder="Paste an API key" autocomplete="off">
     <div class="row" style="gap:10px"><div class="field" style="flex:1 1 220px"><label class="lb" for="kp">SERVICE (AUTO-DETECTED IF BLANK)</label><select id="kp" name="provider" class="inp"><option value="">Detect from the key</option>${providers.map((p) => `<option value="${p.id}">${h(p.name)}</option>`).join('')}</select></div><div class="field" style="flex:2 1 260px"><label class="lb" for="kb">BASE URL (CUSTOM SERVICES ONLY)</label><input id="kb" name="baseUrl" class="inp mono" placeholder="https://api.example.com/v1"></div></div>
     <div class="err" id="formErr"></div><div><button class="btn">Connect</button></div></form>
     <div class="small muted">Where to get keys: ${providers.filter((p) => p.keyUrl).map((p) => `<a href="${h(p.keyUrl)}" target="_blank" rel="noopener noreferrer">${h(p.name)}</a>`).join(' · ')}</div></section>`}
     ${e.keys.length ? `<section class="pn col"><span class="lb">CONNECTED BY KEY</span>${e.keys.map((k) => `<div class="card"><div class="spread"><span style="font-weight:600">${h(k.name)}</span><span class="mono small" style="color:var(--mut)">${h(k.mask)}</span><span style="display:flex;gap:6px"><button class="btn2 sm" data-act="key-refresh" data-id="${k.id}">Refresh models</button><button class="btn-danger" data-act="key-del" data-id="${k.id}">Disconnect</button></span></div>
-      ${k.models.length ? `<div class="tabs">${k.models.slice(0, 60).map((m) => { const off = k.disabledModels.includes(m); return `<button class="chip${off ? '' : ' on'}" style="min-height:32px;font-size:12px" data-act="key-model" data-id="${k.id}" data-v="${h(m)}" aria-pressed="${!off}">${off ? '' : '✓ '}${h(m)}</button>`; }).join('')}${k.models.length > 60 ? `<span class="muted small">+${k.models.length - 60} more</span>` : ''}</div>` : `<span class="muted small">${h(k.note || 'No models listed.')}</span>`}</div>`).join('')}</section>` : ''}`;
+      <div class="field"><label class="lb" for="km-${k.id}">MODEL ${h(sysName().toUpperCase())} USES</label>${k.models.length ? `<select id="km-${k.id}" class="inp" style="max-width:420px" data-change="key-model" data-id="${k.id}">${k.models.map((m) => `<option ${m === k.model ? 'selected' : ''}>${h(m)}</option>`).join('')}</select>` : `<input id="km-${k.id}" class="inp mono" style="max-width:420px" data-change="key-model" data-id="${k.id}" value="${h(k.model || '')}" placeholder="model name">`}</div></div>`).join('')}</section>` : ''}
+    <section class="pn col"><span class="lb okc">TOOLS</span>
+    <div class="spread"><span><b>GitHub</b><br><span class="muted small">${e.git.git ? (e.git.gh ? (e.git.ghUser ? `Git and GitHub CLI ready, signed in as ${h(e.git.ghUser)}.` : 'Git and GitHub CLI found. Run "gh auth login" once to sign in.') : 'Git found. Install the GitHub CLI for one-click sign-in.') : 'Git isn’t installed.'} Link projects to repos on each project’s GitHub tab.</span></span>${e.git.git && e.git.gh ? '<span class="mono small okc">✓ READY</span>' : `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="${e.git.git ? e.git.ghDownload : e.git.gitDownload}">Install ↗</a>`}</div>
+    <div class="spread"><span><b>Computer control</b><br><span class="muted small">Lets Claude Code, Codex and Gemini CLI use the screen, mouse and keyboard when a task allows it.</span></span>${e.control.enabled && e.control.ready ? '<span class="mono small okc">✓ ON</span>' : S.user.role === 'admin' && !REMOTE ? '<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/settings/control">Set up</a>' : '<span class="mono small" style="color:var(--mut)">OFF</span>'}</div></section>`;
   } else if (tab === 'local') {
     const l = await api('/api/local');
     const rec = l.recommend;
@@ -455,6 +522,7 @@ async function vSettings(tab) {
     <div class="spread"><span><b>Auto-start the next task on handoff</b><br><span class="muted small">Projects can still turn this off one by one.</span></span>${sw(s.features.autoRun, `data-act="feature" data-k="autoRun" data-v="${s.features.autoRun ? 0 : 1}" aria-label="Auto-start" ${dis}`)}</div>
     <div class="field"><label class="lb" for="mp">TASKS RUNNING AT THE SAME TIME</label><select id="mp" class="inp" style="max-width:200px" data-change="guard-max" ${dis}>${[1, 2, 3, 4, 6, 8].map((n) => `<option ${g.maxParallel === n ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="muted small">Fewer runs at once makes your plan limits last longer.</span></div>
     <div class="field"><label class="lb" for="cpm">CLAUDE CODE PERMISSION MODE</label><select id="cpm" class="inp" style="max-width:320px" data-change="guard-cpm" ${dis}>${[['acceptEdits', 'Edit files, ask for anything else (recommended)'], ['dontAsk', 'Refuse anything not pre-approved'], ['plan', 'Plan only, no changes'], ['default', 'Default']].map(([v, l]) => `<option value="${v}" ${g.claudePermissionMode === v ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="muted small">Unattended runs can’t answer questions, so anything that needs approval is skipped and noted in the log.</span></div>
+    <div class="field"><label class="lb" for="ga">GEMINI CLI APPROVALS</label><select id="ga" class="inp" style="max-width:360px" data-change="guard-ga" ${dis}>${[['auto_edit', 'Edit files automatically, skip anything else (recommended)'], ['yolo', 'Allow everything, including commands'], ['plan', 'Plan only, no changes'], ['default', 'Default']].map(([v, l]) => `<option value="${v}" ${(g.geminiApproval || 'auto_edit') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="field"><label class="lb" for="cs">CODEX SANDBOX</label><select id="cs" class="inp" style="max-width:320px" data-change="guard-cs" ${dis}><option value="workspace-write" ${g.codexSandbox === 'workspace-write' ? 'selected' : ''}>Edit inside the project only (recommended)</option><option value="read-only" ${g.codexSandbox === 'read-only' ? 'selected' : ''}>Read only</option></select></div></section>`;
   } else if (tab === 'data') {
     const s = await api('/api/settings');
@@ -465,6 +533,19 @@ async function vSettings(tab) {
     body = `<section class="pn col" style="max-width:720px"><span class="lb okc">YOUR COMPUTERS</span><span class="muted small">This app can reach every computer you paired. Each one runs its own projects.</span>
     ${pairs().map((p) => `<div class="spread" style="padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(p.name)}</b>${p.channel === cur ? ' <span class="tag okc">IN USE</span>' : ''}<br><span class="mono small" style="color:var(--mut)">${h(p.platform === 'win32' ? 'Windows' : p.platform === 'darwin' ? 'Mac' : p.platform || '')}</span></span><span style="display:flex;gap:6px">${p.channel === cur ? '' : `<button class="btn sm" data-act="switch-pc" data-v="${h(p.channel)}">Switch</button>`}${p.channel === cur ? '<button class="btn-danger" data-act="unpair">Forget</button>' : ''}</span></div>`).join('')}
     <span class="lb" style="margin-top:8px">ADD ANOTHER COMPUTER</span><span class="muted small">Install Milo on it, open <b>Settings \u203a Phone</b>, turn on phone access and scan its QR code with this phone.</span></section>`;
+  } else if (tab === 'control' && admin && !REMOTE) {
+    const c = await api('/api/control');
+    body = `<section class="pn col" style="max-width:860px;border-color:rgba(255,138,122,.4)"><div class="spread"><span><b>Computer control</b><br><span class="muted small">Lets an engine see the screen and use the mouse, keyboard and apps on this computer, for things like Unreal, Blender or any app without a better connection.</span></span>${c.ready ? sw(c.enabled, `data-act="control-on" data-v="${c.enabled ? 0 : 1}" aria-label="Computer control"`) : ''}</div>
+    ${c.ready ? `<span class="mono small ${c.enabled ? 'okc' : ''}" style="${c.enabled ? '' : 'color:var(--mut)'}">${c.enabled ? '\u25cf ON: tasks can opt in' : 'OFF'}</span>` : `<span class="muted small">First, ${h(sysName())} installs a small free desktop tool (computer-control-mcp, open source). It takes a minute.</span><div><button class="btn" data-act="control-setup" ${c.busy ? 'disabled' : ''}>${c.busy ? 'Installing\u2026' : 'Install the desktop tool'}</button></div>`}
+    ${c.log ? `<div class="log" style="max-height:220px">${h(c.log)}</div>` : ''}</section>
+    <section class="pn col" style="max-width:860px"><span class="lb" style="color:var(--amber)">HOW IT STAYS SAFE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
+    <li>Off until you turn it on here, and each task must also tick \u201cLet this task control the computer.\u201d</li>
+    <li>When a control task starts, ${h(sysName())} opens its live page with a red banner and a <b>Stop</b> button. Stop also works from your phone.</li>
+    <li>Engines are told to stop and ask before sending, buying, deleting or signing in, and never to type passwords.</li>
+    <li>Every click and keystroke is listed in the run\u2019s log.</li>
+    ${c.platform === 'darwin' ? '<li><b>Mac:</b> the first time, macOS asks you to allow <b>Accessibility</b> and <b>Screen Recording</b> for Terminal (or the app running Milo). Allow both in System Settings \u203a Privacy & Security.</li>' : ''}
+    ${c.platform === 'win32' ? '<li><b>Windows:</b> it can\u2019t click inside windows that run as administrator unless Milo does too.</li>' : ''}
+    <li>Only use it while you\u2019re around, and don\u2019t leave sensitive accounts open on screen.</li></ul></section>`;
   } else if (tab === 'phone' && admin && !REMOTE) {
     body = await vPhone();
   } else if (tab === 'admin' && admin) {
@@ -524,7 +605,10 @@ function vHelp() {
     ['Handoffs and chaining', `When a task can start only after others, tick them under "Start after these tasks hand off". The moment a handoff note appears, ${n} starts the next task. Turn this off per project with the switch on the task board.`],
     ['Pilots', 'Tick "Pilot first" and the engine makes only 2 examples, then stops for your look. Run it again without the pilot box to do the rest.'],
     ['Project handbook', `On any project, press "Write the project handbook". The engine reads the folder and writes 00_brief/HANDBOOK.md: what it is, how it’s built, how to run and fix it. That file becomes ${n}’s memory for the project.`],
-    ['Chats', `Chats run on Claude Code or Codex on this computer. Attach a project to give the chat that project’s files and rules.`],
+    ['Engines', `Settings, Engines shows every AI ${n} can use: Claude Code, Codex and Gemini CLI on this computer, any other command-line AI, free local models, and anything with an API key (Grok, Gemini, ChatGPT, Perplexity and more). You pick the engine for each chat and task.`],
+    ['Chats', `Chats run on any engine. Attach a project to give the chat that project\u2019s files and rules.`],
+    ['Computer control', `Admins can turn it on in Settings, Computer control. Then tick \u201cLet this task control the computer\u201d on a task, and Claude Code, Codex or Gemini CLI can use the screen, mouse and keyboard. A red banner with a Stop button shows the whole time.`],
+    ['GitHub', `Open a project, then its GitHub tab. Link it to a repo and press \u201cSave & push\u201d whenever you want the work on GitHub.`],
     ['Folders and safety', `${n} only sees folders you add in Settings, Files & folders. Each run is locked to its project folder (Guardrails).`],
     ['Local models', 'Settings, Local models. Install Ollama, then install the size marked best fit for your computer.'],
     ['Usage', `Your plans don’t share their remaining limits with other apps, so ${n} tracks what it ran: runs, time and tokens.`],
@@ -555,9 +639,8 @@ document.addEventListener('submit', async (ev) => {
       S.user = r.user; setTheme((S.user.prefs || {}).theme || S.meta.theme); connect(); location.hash = '/home'; render();
     } else if (kind === 'cmd') {
       const text = (v.text || '').trim(); if (!text) return;
-      const eng = await engineChoices(); const pref = (S.user.prefs || {}).defaultEngine || 'claude';
-      const engine = eng.cli[pref].installed ? pref : eng.cli.claude.installed ? 'claude' : eng.cli.codex.installed ? 'codex' : '';
-      if (!engine) { toast('Connect Claude Code or Codex first.'); go('settings/engines'); return; }
+      const eng = await engineChoices(); const engine = prefEngine(eng);
+      if (!engine) { toast('Connect an engine first.'); go('settings/engines'); return; }
       const r = await api('/api/chats', { method: 'POST', body: { engine, text } }); go('chats/' + r.id);
     } else if (kind === 'chat-send') {
       await api(`/api/chats/${f.dataset.id}/send`, { method: 'POST', body: { text: v.text } }); render(true);
@@ -568,7 +651,7 @@ document.addEventListener('submit', async (ev) => {
     } else if (kind === 'add-task') {
       const deps = fd.getAll('dep');
       const runNow = ev.submitter && ev.submitter.value === 'run';
-      const r = await api(`/api/projects/${f.dataset.id}/tasks`, { method: 'POST', body: { title: v.title, engine: v.engine, goal: v.goal, inputs: v.inputs, outputs: v.outputs, checks: v.checks, dependsOn: deps, pilot: !!v.pilot } });
+      const r = await api(`/api/projects/${f.dataset.id}/tasks`, { method: 'POST', body: { title: v.title, engine: v.engine, goal: v.goal, inputs: v.inputs, outputs: v.outputs, checks: v.checks, dependsOn: deps, pilot: !!v.pilot, control: !!v.control } });
       if (runNow && !deps.length) { try { await api(`/api/projects/${f.dataset.id}/tasks/${r.task.id}/run`, { method: 'POST' }); toast(`${r.task.id} started.`); } catch (e) { toast(e.message); } }
       else toast(deps.length ? `${r.task.id} added. It starts when ${deps.join(', ')} hand off.` : `${r.task.id} added to the board.`);
       render();
@@ -579,6 +662,13 @@ document.addEventListener('submit', async (ev) => {
     } else if (kind === 'add-key') {
       try { const r = await api('/api/vault', { method: 'POST', body: v }); toast(`Connected ${r.entry.name}. ${r.entry.models.length} models found.`); S.cache.eng = null; render(); }
       catch (e) { fail(e); }
+    } else if (kind === 'custom-engine') {
+      try { await api('/api/engines/custom', { method: 'POST', body: v }); S.cache.eng = null; toast(`${v.name} added. Pick it for any chat or task.`); render(true); } catch (e) { document.getElementById('formErr2').textContent = e.message; }
+    } else if (kind === 'git-link') {
+      await api(`/api/projects/${f.dataset.id}/git/link`, { method: 'POST', body: { repo: v.repo, create: !!v.create } }); toast('Linked to GitHub.'); render(true);
+    } else if (kind === 'git-push') {
+      if (!confirmBox('Save every change in this project folder and push it to GitHub?')) return;
+      await api(`/api/projects/${f.dataset.id}/git/push`, { method: 'POST', body: { message: v.message } }); toast('Pushed to GitHub.'); render(true);
     } else if (kind === 'add-folder') {
       const r = await api('/api/folders', { method: 'POST', body: v }); if (r.warn) toast(r.warn); render();
     } else if (kind === 'admin-brand') {
@@ -619,7 +709,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tour-start') { S.tour = 0; go('home'); render(); }
     else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; if (REMOTE) LS.set(tokKey(), null); if (S.es) S.es.close(); location.hash = '/'; render(); }
     else if (a === 'mic') toggleMic();
-    else if (a === 'chat-new') { const eng = await engineChoices(); const pref = (S.user.prefs || {}).defaultEngine || 'claude'; const engine = eng.cli[pref].installed ? pref : (eng.cli.claude.installed ? 'claude' : 'codex'); const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
+    else if (a === 'chat-new') { const eng = await engineChoices(); const engine = prefEngine(eng); if (!engine) { toast('Connect an engine first.'); go('settings/engines'); return; } const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
     else if (a === 'proj-auto') { await api('/api/projects/' + d.id, { method: 'PATCH', body: { auto: d.v === '1' } }); render(true); }
@@ -630,10 +720,13 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'handbook') { const eng = document.getElementById('te'); await api(`/api/projects/${d.id}/handbook`, { method: 'POST', body: { engine: eng ? eng.value : 'claude' } }); toast('Handbook task started.'); render(true); }
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
-    else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); render(true); }
+    else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
-    else if (a === 'key-model') { await api(`/api/vault/${d.id}/model`, { method: 'POST', body: { model: d.v } }); render(true); }
+    else if (a === 'custom-add') { await api('/api/engines/custom', { method: 'POST', body: { name: d.n, template: d.v } }); S.cache.eng = null; toast(`${d.n} added.`); render(true); }
+    else if (a === 'custom-del') { if (!confirmBox('Remove this engine? Tasks that use it will need another engine.')) return; await api('/api/engines/custom/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
+    else if (a === 'control-on') { if (d.v === '1' && !confirmBox('Turn on computer control? Tasks you allow will be able to use the screen, mouse and keyboard on this computer.')) return; await api('/api/control', { method: 'POST', body: { enabled: d.v === '1' } }); S.cache.eng = null; render(true); }
+    else if (a === 'control-setup') { await api('/api/control/setup', { method: 'POST' }); toast('Installing. This takes a minute.'); render(true); const tick = setInterval(async () => { if (route()[1] !== 'control') return clearInterval(tick); const c = await api('/api/control'); if (!c.busy) { clearInterval(tick); S.cache.eng = null; } render(true); }, 2500); }
     else if (a === 'pull') { b.disabled = true; await api('/api/local/pull', { method: 'POST', body: { model: d.v } }); toast('Download started. You can keep using the app.'); }
     else if (a === 'folder-del') { await api('/api/folders/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'theme') { setTheme(d.v); const r = await api('/api/profile', { method: 'POST', body: { prefs: { theme: d.v } } }); S.user = r.user; render(true); }
@@ -657,6 +750,9 @@ document.addEventListener('change', async (ev) => {
     else if (k === 'folder-access') { await api('/api/folders/' + el.dataset.id, { method: 'PATCH', body: { access: el.value } }); toast('Access updated.'); }
     else if (k === 'guard-max') { await api('/api/admin/settings', { method: 'POST', body: { guard: { maxParallel: Number(el.value) } } }); toast('Saved.'); }
     else if (k === 'guard-cpm') { await api('/api/admin/settings', { method: 'POST', body: { guard: { claudePermissionMode: el.value } } }); toast('Saved.'); }
+    else if (k === 'key-model') { await api(`/api/vault/${el.dataset.id}/default`, { method: 'POST', body: { model: el.value } }); S.cache.eng = null; toast('Model saved.'); }
+    else if (k === 'task-engine') { const e = ((S.cache.eng || {}).list || []).find((x) => x.id === el.value); const n = document.getElementById('engNote'); if (n) n.textContent = engNote(e); const w = document.getElementById('ctlWrap'); if (w) { w.style.display = e && e.canControl ? '' : 'none'; if (!(e && e.canControl)) w.querySelector('input').checked = false; } }
+    else if (k === 'guard-ga') { await api('/api/admin/settings', { method: 'POST', body: { guard: { geminiApproval: el.value } } }); toast('Saved.'); }
     else if (k === 'guard-cs') { await api('/api/admin/settings', { method: 'POST', body: { guard: { codexSandbox: el.value } } }); toast('Saved.'); }
     else if (k === 'admin-role') { await api('/api/admin/users/' + el.dataset.id, { method: 'PATCH', body: { role: el.value } }); toast('Role updated.'); render(true); }
   } catch (e) { toast(e.message); render(true); }
