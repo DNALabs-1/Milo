@@ -1,7 +1,7 @@
 {
-  "buildCommand": "npm run build --prefix site && npm run build --prefix board && npm run build --prefix demos/routing && npm run build --prefix demos/flow && node scripts/build-web.mjs",
+  "buildCommand": "npm run build --prefix site && npm run build --prefix board && npm run build --prefix demos/flow && node scripts/build-web.mjs",
   "outputDirectory": "dist",
-  "installCommand": "npm ci --prefix site && npm ci --prefix board && npm ci --prefix demos/routing && npm ci --prefix demos/flow",
+  "installCommand": "npm ci --prefix site && npm ci --prefix board && npm ci --prefix demos/flow",
   "framework": null,
   "headers": [
     {

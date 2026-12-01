@@ -7,7 +7,7 @@ export const DESCRIPTION =
 
 /** Top bar */
 export const CRUMB = "Workflows";
-export const WORKFLOW = "YouTube Shorts · built by you";
+export const WORKFLOW = new URLSearchParams(location.search).has("auto") ? "YouTube Shorts · built by Milo" : "YouTube Shorts · built by you";
 export const VERSION = "v3";
 export const ACTIVE_LABEL = "Active";
 export const HISTORY = "History";

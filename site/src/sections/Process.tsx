@@ -25,23 +25,30 @@ const BRAND: Record<string, { mark: string; c1: string; c2: string; label: strin
 const brand = (ai: string) => BRAND[ai] || (/free/i.test(ai) ? BRAND.free : BRAND.Claude);
 const HELPERS = [3, 2, 4, 3, 2];
 
-function timeline(prompt: string) {
+type Variant = 0 | 1 | 2; // 0 use Milo's team · 1 pick my own AIs · 2 Think Tank first
+const CHOICES = ["Use Milo’s team", "Pick my own AIs", "Think Tank first"];
+const ALT: Record<string, string> = { Claude: "ChatGPT", ChatGPT: "Claude", Gemini: "Higgsfield", Higgsfield: "Gemini", Grok: "Claude", Codex: "Claude", Tripo: "Gemini" };
+
+function timeline(prompt: string, variant: Variant) {
   const plan = planFor(prompt);
   const steps: Step[] = [...plan.steps, { title: "Check the work", ai: "ChatGPT", doing: "Double-checking everything…", out: "Quality check ✓" }];
   const TYPE = Math.min(1800, prompt.length * 26);
   const THINK = TYPE + 900;
   const REPLY = THINK + 300;
   const PICK = REPLY + 1300;
-  const CARD = PICK + 400;
+  const TANK = variant === 2 ? 4200 : 0; // the panel reviews the plan before anyone starts
+  const OWN = variant === 1 ? 1700 : 0; // you swap one AI before the team starts
+  const CARD = PICK + 400 + TANK;
   const jobs = steps.map((_, i) => {
-    if (i < 4) { const start = CARD + 500 + i * 450; return { show: CARD + i * 220, start, end: start + 2600 + i * 500 }; }
+    if (i < 4) { const start = CARD + 500 + OWN + i * 450; return { show: CARD + i * 220, start, end: start + 2600 + i * 500 }; }
     return { show: CARD + 4 * 220, start: 0, end: 0 };
   });
   const lastEnd = Math.max(...jobs.slice(0, 4).map((j) => j.end));
   jobs[4].start = lastEnd + 200; jobs[4].end = lastEnd + 1700;
   const DONE = jobs[4].end + 300;
   const TOTAL = DONE + 6500;
-  return { plan, steps, TYPE, THINK, REPLY, PICK, jobs, DONE, TOTAL, helpers: plan.helpers };
+  if (variant === 1) steps[3] = { ...steps[3], ai: ALT[steps[3].ai] || "Claude", mine: true } as Step & { mine?: boolean };
+  return { plan, steps, TYPE, THINK, REPLY, PICK, CARD, TANK, OWN, jobs, DONE, TOTAL, helpers: plan.helpers, variant, was: plan.steps[3].ai };
 }
 
 function useClock(active: boolean, runKey: number, total: number, rest: number) {
@@ -65,7 +72,7 @@ function useClock(active: boolean, runKey: number, total: number, rest: number) 
 
 const MODES = [
   { k: "ask", n: "1", t: "Say what you want", d: "Milo suggests a team", url: "" },
-  { k: "pick", n: "2", t: "Milo picks the best AI", d: "For every single job", url: "Milo · matching each job to the best AI", src: "/demos/routing/", secs: 13.6 },
+  { k: "pick", n: "2", t: "Milo builds it for you", d: "Best AI for every step", url: "Milo · building your workflow", src: "/demos/flow/?auto=1", secs: 22.9 },
   { k: "build", n: "3", t: "Or build your own", d: "Drag, drop, connect", url: "Milo · your workflow", src: "/demos/flow/", secs: 22.9 },
 ] as const;
 type Mode = (typeof MODES)[number]["k"];
@@ -76,21 +83,26 @@ export default function Process({ runKey, prompt }: { runKey: number; prompt?: s
   useEffect(() => { if (runKey) setMode("ask"); }, [runKey]);
   const swarm = useSwarm();
   const ask = (prompt || PROMPTS[0]).replace(/…$/, "");
-  const tl = useMemo(() => timeline(ask), [ask]);
+  const [variant, setVariant] = useState<Variant>(() => (Number(new URLSearchParams(location.search).get("film")) % 3) as Variant);
+  const [loopKey, setLoopKey] = useState(0);
+  const tl = useMemo(() => timeline(ask, variant), [ask, variant]);
   const stage = useRef<HTMLDivElement>(null);
   useScrollProgress(stage, { start: 1, end: 0.42 });
   const onScreen = useInView(stage, { once: false, margin: "0px", threshold: 0.2 });
-  const t = useClock(onScreen && mode === "ask", runKey, tl.TOTAL, tl.DONE + 1000);
+  const t = useClock(onScreen && mode === "ask", runKey * 100 + loopKey, tl.TOTAL, tl.DONE + 1000);
   // Auto-play the three steps in turn while on screen, until the visitor picks one themselves.
   useEffect(() => {
     if (!auto || !onScreen || mode === "ask") return;
     const m = MODES.find((x) => x.k === mode)!;
-    const id = setTimeout(() => setMode(mode === "pick" ? "build" : "ask"), ("secs" in m ? m.secs : 14) * 1000);
+    const id = setTimeout(() => { if (mode === "build") { setVariant((v) => ((v + 1) % 3) as Variant); setLoopKey((k) => k + 1); } setMode(mode === "pick" ? "build" : "ask"); }, ("secs" in m ? m.secs : 14) * 1000);
     return () => clearTimeout(id);
   }, [auto, onScreen, mode]);
   useEffect(() => { if (auto && mode === "ask" && t > tl.TOTAL - 700) setMode("pick"); }, [auto, mode, t, tl.TOTAL]);
   const cur = MODES.find((x) => x.k === mode)!;
   const done = t >= tl.DONE;
+  const lastT = useRef(0);
+  useEffect(() => { lastT.current = 0; }, [loopKey]);
+  useEffect(() => { if (t < lastT.current - 1000) setVariant((v) => ((v + 1) % 3) as Variant); lastT.current = t; }, [t]);
   useEffect(() => { if (done) swarm.hatch(0, 0); }, [done, swarm]);
 
   const typed = ask.slice(0, Math.floor((t / Math.max(1, tl.TYPE)) * ask.length));
@@ -149,11 +161,14 @@ export default function Process({ runKey, prompt }: { runKey: number; prompt?: s
                 <div className="pw-bubble milo in">
                   <span className="pw-orb" />
                   <div>
-                    Here’s the team I’d use — {tl.steps.length} jobs, {tl.helpers} helpers. Want to change anyone?
+                    Here’s the team I’d suggest — {tl.steps.length} jobs, {tl.helpers} helpers. How do you want to go?
                     <div className="pw-modeline">◎ Fast &amp; cheap · up to 12 helpers · $5 cap</div>
                     <div className="pw-choice">
-                      <span className={cx("pw-pill on", t >= tl.PICK && "pressed")}>{t >= tl.PICK ? "✓ Team picked" : "Use this team"}</span>
-                      <span className="pw-pill">Customize</span>
+                      {CHOICES.map((c, i) => (
+                        <span key={c} className={cx("pw-pill", i === 0 && "on", i === 2 && "tank", t >= tl.PICK - 500 && i === variant && "aim", t >= tl.PICK && i === variant && "pressed")}>
+                          {t >= tl.PICK && i === variant ? "✓ " + c : c}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -173,6 +188,19 @@ export default function Process({ runKey, prompt }: { runKey: number; prompt?: s
                 <span className={cx("pw-live", working > 0 && "on")}>{working > 0 ? `● ${helpersNow} helpers working` : finished === tl.steps.length ? "✓ Finished" : "Ready"}</span>
               </div>
               {t < tl.REPLY && <p className="pw-empty">Milo is picking the right AI for each job…</p>}
+              {tl.variant === 2 && t >= tl.PICK && t < tl.CARD && (
+                <div className="pw-tank">
+                  <p className="pw-tank-head"><b>Think Tank</b> · 3 AIs pressure-test the plan first</p>
+                  {[["Claude", "Strong", "Good plan. Add Spanish captions too."], ["ChatGPT", "Promising", "Post at 6 pm for the most views."], ["Gemini", "Risky", "Thumbnails need a face to get clicks."]].map(([who, v, note], i) => t >= tl.PICK + 500 + i * 650 && (
+                    <div className={cx("pw-verdict", `v${i}`)} key={who} style={{ "--c1": brand(who).c1, "--c2": brand(who).c2 }}>
+                      <span className="pw-ai">{brand(who).mark}</span>
+                      <div><b>{who}</b><small>{note}</small></div>
+                      <em>{v}</em>
+                    </div>
+                  ))}
+                  {t >= tl.PICK + 2700 && <p className="pw-agree">✓ The panel agrees — Milo updated the team with 2 changes</p>}
+                </div>
+              )}
               <div className="pw-cards">
                 {tl.steps.map((s, i) => {
                   if (t < tl.jobs[i].show) return null;
@@ -191,6 +219,13 @@ export default function Process({ runKey, prompt }: { runKey: number; prompt?: s
                       </div>
                       <div className="pw-bar"><i style={{ width: `${Math.round(p * 100)}%` }} /></div>
                       <p className="pw-doing">{st === "done" ? `Made: ${s.out}` : st === "work" ? s.doing : "Waiting for its turn"}</p>
+                      {tl.variant === 1 && i === 3 && t >= tl.CARD + 200 && t < tl.CARD + tl.OWN && (
+                        <div className="pw-picker">
+                          <small>Pick the AI for this job</small>
+                          {[tl.was, s.ai, "Free AI on your PC"].map((o, k) => <span key={o} className={cx(k === 1 && t >= tl.CARD + 900 && "on")}>{k === 0 ? `${o} · Milo’s pick` : o}</span>)}
+                        </div>
+                      )}
+                      {"mine" in s && t >= tl.CARD + tl.OWN && <span className="pw-mine">Your pick</span>}
                     </div>
                   );
                 })}
