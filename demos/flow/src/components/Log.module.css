@@ -1,0 +1,48 @@
+/* The execution log, centred above the controls */
+.log {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 96px;
+  width: 620px;
+  border-radius: var(--r-panel);
+  padding: 14px 16px;
+  background: var(--log);
+  box-shadow: var(--glass-ring);
+  opacity: 0;
+  z-index: 5;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--chip);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 10px var(--mint);
+}
+
+.meta {
+  margin-left: auto;
+  font-family: var(--mono);
+  color: var(--text-45);
+  font-size: var(--log-size);
+}
+
+.lines {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: var(--log-size);
+  line-height: 1.75;
+  color: var(--text-55);
+}
+
+.result {
+  color: var(--text);
+}

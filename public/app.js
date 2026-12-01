@@ -368,14 +368,17 @@ async function vThinkTank(id) {
   const pick = []; const seen = new Set();
   for (const e of installed) { const fam = e.id.split(':')[0] + (e.id.startsWith('key:') ? e.name.split(' ')[0] : ''); if (!seen.has(fam) && pick.length < 3) { seen.add(fam); pick.push(e.id); } }
   const past = tanks.length ? `<section class="pn col"><span class="lb">PAST THINK TANKS</span>${tanks.map((t) => `<a class="card" href="#/thinktank/${t.id}" style="text-decoration:none;color:var(--ink)"><div class="spread"><span style="font-weight:500">${h(t.title)}</span>${ttStatus(t.status)}</div><span class="mono small" style="color:var(--mut)">${t.engines.map((e) => h(ENG[e])).join(' · ')} · ${ago(t.createdAt)}</span></a>`).join('')}</section>` : '';
-  const Q = [['goal', 'What does success look like?', 'e.g. 5 paying customers a week by March'], ['who', 'Who is it for?', 'e.g. busy parents in Tampa with SUVs'], ['budget', 'What budget and time do you have?', 'e.g. $8k and weekends for 3 months'], ['focus', 'What should they focus on, or what worries you?', 'e.g. is $150 too much? will Instagram be enough?']];
+  const kind = draft.kind || 'idea';
+  const Q = kind === 'idea'
+    ? [['q1', 'What sparked it?', 'e.g. I keep seeing people struggle with…'], ['q2', 'Who might want it?', 'e.g. busy parents, gamers, small shops'], ['q3', 'What are you unsure about?', 'e.g. would anyone pay for this?'], ['q4', 'Anything you know you don’t want?', 'e.g. no app, keep it simple']]
+    : [['q1', 'What does success look like?', 'e.g. 5 paying customers a week by March'], ['q2', 'Who is it for?', 'e.g. busy parents in Tampa with SUVs'], ['q3', 'What budget and time do you have?', 'e.g. $8k and weekends for 3 months'], ['q4', 'What should they focus on, or what worries you?', 'e.g. is $150 too much? will Instagram be enough?']];
   const ans = draft.answers || {};
   return `<h1 class="h1">Think Tank</h1>
   <section class="pn col" style="gap:8px"><span class="say" style="font-size:19px">Get a second, third and fourth opinion.</span><span class="muted small">Tell Milo your idea, answer a few quick questions, and pick your panel. Each AI reviews it on its own, then they check each other’s work. You get one easy report: what each AI said differently, and what they all agreed on.</span></section>
   ${installed.length ? `<form data-form="tt-deploy" class="col" id="ttForm">
-    <section class="pn col"><div class="field"><label class="lb" for="ttI">1 · YOUR IDEA OR PLAN</label><textarea id="ttI" name="idea" class="inp" style="min-height:150px" data-tt-meter placeholder="Describe it like you’d tell a friend. e.g. I want to start a mobile car-detailing business in Tampa…" required>${h(draft.idea)}</textarea></div></section>
-    <section class="pn col"><span class="lb">2 · A FEW QUICK QUESTIONS <span style="color:var(--mut)">(OPTIONAL — BETTER ANSWERS, BETTER ADVICE)</span></span>
-      <div class="ttq">${Q.map(([k, q, ph]) => `<div class="field"><label class="small" for="tq-${k}" style="font-weight:600">${q}</label><input id="tq-${k}" name="q_${k}" class="inp" data-tt-meter placeholder="${h(ph)}" value="${h(ans[k] || '')}"></div>`).join('')}</div>
+    <section class="pn col"><div class="spread"><span class="lb">1 · WHAT IS IT?</span><div class="tabs ttkind">${[['idea', 'Just an idea'], ['plan', 'A plan with a goal']].map(([k, l]) => `<button type="button" class="chip${kind === k ? ' on' : ''}" data-act="tt-kind" data-v="${k}">${l}</button>`).join('')}</div></div><input type="hidden" name="kind" value="${kind}"><div class="field"><label class="lb" for="ttI">${kind === 'idea' ? 'YOUR IDEA — EVEN ONE SENTENCE IS FINE' : 'YOUR PLAN'}</label><textarea id="ttI" name="idea" class="inp" style="min-height:150px" data-tt-meter placeholder="Describe it like you’d tell a friend. e.g. I want to start a mobile car-detailing business in Tampa…" required>${h(draft.idea)}</textarea></div></section>
+    <section class="pn col"><span class="lb">2 · ${kind === 'idea' ? 'ANYTHING ELSE? (ALL OPTIONAL)' : 'A FEW QUICK QUESTIONS (OPTIONAL — BETTER ANSWERS, BETTER ADVICE)'}</span>
+      <div class="ttq">${Q.map(([k, q, ph]) => `<div class="field"><label class="small" for="tq-${k}" style="font-weight:600">${q}</label><input id="tq-${k}" name="q_${k}" data-q="${h(q)}" class="inp" data-tt-meter placeholder="${h(ph)}" value="${h(ans[k] || '')}"></div>`).join('')}</div>
       <div class="ttmeter"><div class="bar"><div id="ttBar" style="width:0%"></div></div><span class="small" id="ttMeterTxt"></span></div></section>
     <section class="pn col"><span class="lb">3 · WHO’S ON THE PANEL? (TWO OR MORE IS BEST)</span><div class="ttpick">${installed.map((e) => `<label class="check${pick.includes(e.id) ? ' on' : ''}"><input type="checkbox" name="eng" value="${h(e.id)}" ${pick.includes(e.id) ? 'checked' : ''}>${h(e.name)}</label>`).join('')}</div>
     <div class="row" style="gap:12px"><div class="field" style="flex:2 1 260px"><label class="lb" for="ttT">NAME (OPTIONAL)</label><input id="ttT" name="title" class="inp" value="${h(draft.title)}" placeholder="Short name for this Think Tank"></div>
@@ -388,11 +391,13 @@ async function vThinkTank(id) {
 function ttMeter() {
   const f = document.getElementById('ttForm'); if (!f) return;
   const idea = (f.idea.value || '').trim(); const words = idea ? idea.split(/\s+/).length : 0;
-  const answered = ['goal', 'who', 'budget', 'focus'].filter((k) => (f['q_' + k].value || '').trim().length > 2).length;
-  const score = Math.min(100, Math.round(Math.min(words, 60) / 60 * 55 + answered * 11.25));
+  const answered = ['q1', 'q2', 'q3', 'q4'].filter((k) => (f['q_' + k].value || '').trim().length > 2).length;
+  const isIdea = f.kind.value === 'idea';
+  // an idea needs only a sentence or two; a plan needs more to judge it fairly
+  const score = isIdea ? Math.min(100, Math.round(Math.min(words, 12) / 12 * 75 + answered * 8)) : Math.min(100, Math.round(Math.min(words, 60) / 60 * 55 + answered * 11.25));
   const bar = document.getElementById('ttBar'), txt = document.getElementById('ttMeterTxt');
   bar.style.width = score + '%';
-  txt.textContent = score >= 75 ? 'Milo has plenty to go on.' : score >= 45 ? 'Good start. One or two more answers will sharpen the advice.' : 'Add a bit more so the AIs don’t have to guess.';
+  txt.textContent = score >= 75 ? 'Milo has plenty to go on.' : score >= 45 ? (isIdea ? 'That’s enough to explore. More detail is a bonus.' : 'Good start. One or two more answers will sharpen the advice.') : (isIdea ? 'A sentence or two about the idea is all it needs.' : 'Add a bit more so the AIs don’t have to guess.');
   f.dataset.score = score;
 }
 const ttStatus = (s) => ({ round1: '<span class="tag" style="color:var(--b)">REVIEWING</span>', round2: '<span class="tag" style="color:var(--b)">AUDITING EACH OTHER</span>', round3: '<span class="tag" style="color:var(--b)">WRITING CONSENSUS</span>', done: '<span class="tag" style="color:var(--a)">DONE</span>', partial: '<span class="tag" style="color:var(--amber)">PARTLY DONE</span>', failed: '<span class="tag" style="color:var(--red)">FAILED</span>' }[s] || '');
@@ -407,8 +412,8 @@ function ttSections(md0) {
   for (const line of diff.split('\n')) { const m = line.match(/^###\s+(.*)/); if (m) { who = m[1].trim(); per[who] = ''; } else if (who) per[who] += line + '\n'; }
   return { bottom: find('bottom line'), per, agreed: find('agreed', 'agree'), plan: find('game plan', 'plan'), risks: find('risk') };
 }
-const verdictTone = (v) => /don.?t|do not|avoid|no-go/i.test(v) ? 'bad' : /risky|risk|caution/i.test(v) ? 'warn' : /strong|go for it|yes/i.test(v) ? 'good' : 'ok';
-const verdictWord = (v) => (v.match(/^\**\s*(strong|promising|risky|don.?t do it)/i) || [])[1] || '';
+const verdictTone = (v) => /don.?t|do not|avoid|no-go|^\W*skip/i.test(v) ? 'bad' : /risky|risk|caution|^\W*weak/i.test(v) ? 'warn' : /strong|go for it|worth exploring|yes/i.test(v) ? 'good' : 'ok';
+const verdictWord = (v) => (v.match(/^\**\s*(strong|promising|risky|don.?t do it|worth exploring|interesting|weak|skip)/i) || [])[1] || '';
 
 async function vTank(id) {
   const { tank: t } = await api('/api/thinktank/' + id);
@@ -419,7 +424,7 @@ async function vTank(id) {
   const card = (pnl) => {
     const parts = Object.entries(sec.per).find(([k]) => k.toLowerCase().includes(pnl.name.toLowerCase()) || pnl.name.toLowerCase().includes(k.toLowerCase()));
     const tone = verdictTone(pnl.verdict); const word = verdictWord(pnl.verdict);
-    return `<div class="ttai t-${tone}"><div class="spread"><b>${h(pnl.name)}</b>${word ? `<span class="ttv">${h(word.toUpperCase())}</span>` : ''}</div>${pnl.verdict ? `<p class="ttvline">${h(pnl.verdict.replace(/^\**\s*(strong|promising|risky|don.?t do it)\**\s*[—–:-]?\s*/i, ''))}</p>` : ''}${parts ? `<div class="mdoc small">${md(parts[1])}</div>` : ''}</div>`;
+    return `<div class="ttai t-${tone}"><div class="spread"><b>${h(pnl.name)}</b>${word ? `<span class="ttv">${h(word.toUpperCase())}</span>` : ''}</div>${pnl.verdict ? `<p class="ttvline">${h(pnl.verdict.replace(/^\**\s*(strong|promising|risky|don.?t do it|worth exploring|interesting|weak|skip)\**\s*[—–:-]?\s*/i, ''))}</p>` : ''}${parts ? `<div class="mdoc small">${md(parts[1])}</div>` : ''}</div>`;
   };
   const progress = `<div class="ttrounds">${[[1, 'Own review'], [2, 'Check each other'], [3, 'Final report']].map(([n, l]) => { const who = n === 3 ? (lead ? [lead] : []) : t.engines; const done = who.length && who.every((e) => t.steps[`${n}:${e}`] && t.steps[`${n}:${e}`].status !== 'running'); const on = who.some((e) => t.steps[`${n}:${e}`]); return `<div class="ttround${done ? ' done' : on ? ' on' : ''}"><span class="n">${done ? '✓' : n}</span><div><b>${l}</b><div class="ttdots">${t.engines.map((e) => { const [c, x] = stepTxt(n, e); return n === 3 && e !== lead ? '' : `<span class="ttdot d-${c}" title="${h(ENG[e])}: ${h(x)}">${h(ENG[e])}</span>`; }).join('')}</div></div></div>`; }).join('')}</div>`;
   return `<div><a href="#/thinktank" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← Think Tank</a></div>
@@ -885,16 +890,16 @@ document.addEventListener('submit', async (ev) => {
       toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); return;
     } else if (kind === 'tt-deploy') {
       const mode = ev.submitter ? ev.submitter.value : 'send';
-      const answers = { goal: v.q_goal, who: v.q_who, budget: v.q_budget, focus: v.q_focus };
+      const answers = [...f.querySelectorAll('[data-q]')].map((el) => [el.dataset.q, el.value]);
       if (mode === 'think') {
         const eng0 = (await engineChoices()); const engine = prefEngine(eng0);
-        const qa = Object.entries({ 'Success looks like': v.q_goal, 'For': v.q_who, 'Budget/time': v.q_budget, 'Worried about': v.q_focus }).filter(([, x]) => x && x.trim()).map(([k, x]) => `${k}: ${x}`).join('\n');
+        const qa = answers.filter(([, x]) => x && x.trim()).map(([k, x]) => `${k} ${x}`).join('\n');
         const text = `I want to think this idea through before I send it to my Think Tank (a panel of AIs that will pressure-test it). Ask me the most important questions one or two at a time, point out gaps, and help me shape it into a clear plan. Keep it short and plain.\n\nMy idea:\n${v.idea}${qa ? '\n\n' + qa : ''}`;
         const r = await api('/api/chats', { method: 'POST', body: { engine, projectId: v.projectId || null, text } });
         S.tt = null; toast('Chat started. Press Think Tank at the top of the chat when you’re ready to send it.'); location.hash = '/chats/' + r.id; return;
       }
       if (Number(f.dataset.score || 0) < 45 && !confirmBox('Milo only has a little to go on, so the advice will be more general. Send anyway?')) { if (btn) btn.disabled = false; return; }
-      const r = await api('/api/thinktank', { method: 'POST', body: { idea: v.idea, title: v.title, projectId: v.projectId, engines: fd.getAll('eng'), answers } });
+      const r = await api('/api/thinktank', { method: 'POST', body: { idea: v.idea, kind: v.kind, title: v.title, projectId: v.projectId, engines: fd.getAll('eng'), answers } });
       S.tt = null; toast('Think Tank sent. Each AI is reviewing it now.'); go('thinktank/' + r.id); return;
     } else if (kind === 'register') {
       S.signup.email = v.email;
@@ -978,6 +983,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'conn-sync') { b.disabled = true; await api('/api/connections/sync', { method: 'POST' }); toast('Done.'); render(true); }
     else if (a === 'tt-from-chat') { const { chat } = await api('/api/chats/' + d.id); S.tt = { idea: chat.messages.filter((m) => !m.pending && !m.error).map((m) => `${m.role === 'you' ? 'Me' : 'AI'}: ${m.text}`).join('\n\n').slice(-20000), projectId: chat.projectId || '', title: chat.title }; go('thinktank/new'); }
     else if (a === 'tt-from-project') { S.tt = { idea: '', projectId: d.id, title: '' }; go('thinktank/new'); }
+    else if (a === 'tt-kind') { const f = document.getElementById('ttForm'); S.tt = { ...(S.tt || {}), idea: f.idea.value, title: f.title.value, projectId: f.projectId.value, kind: d.v }; render(true); }
     else if (a === 'tt-del') { if (!confirmBox('Remove this Think Tank from the list? The files it saved stay on your computer.')) return; await api('/api/thinktank/' + d.id, { method: 'DELETE' }); go('thinktank'); }
     else if (a === 'tt-copy') { const t = document.getElementById('ttRaw'); if (t) { await navigator.clipboard.writeText(t.textContent); toast('Copied.'); } }
     else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }

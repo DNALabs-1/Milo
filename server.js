@@ -231,7 +231,7 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/projects\/([^/]+)$/))) {
     const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
     if (m === 'GET') return ok(res, { project: pr, handoffs: projects.handoffs(user.id, pr.id), runs: db.runs.filter((x) => x.projectId === pr.id).slice(0, 50) });
-    if (m === 'PATCH') { if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); return ok(res); }
+    if (m === 'PATCH') { if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); if ('mode' in b || 'maxHelpers' in b || 'maxSpend' in b) projects.setMode(user.id, pr.id, b); return ok(res); }
     if (m === 'DELETE') { projects.archive(user.id, pr.id); return ok(res); }
   }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/git(\/link|\/push)?$/))) {

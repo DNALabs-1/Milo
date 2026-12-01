@@ -282,3 +282,7 @@ main{width:100%}
 .ttagree{border-color:color-mix(in srgb,#6ee7aa 35%,transparent)}
 .ttagree li::marker{content:"✓  ";color:#6ee7aa}
 @media (max-width:700px){.ttq,.ttrounds{grid-template-columns:1fr}}
+.wf-mode{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wf-mode .inp{min-height:34px;padding:0 10px;width:auto;border-radius:10px;font-size:13px}
+.wf-mode input.inp{width:80px}
+.wf-mode label{color:var(--ink2)}

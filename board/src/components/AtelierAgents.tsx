@@ -1,7 +1,7 @@
 /** The board: header, the edges and nodes of the agent workflow, the panel layer, the activity log, the KPIs and the
  *  demo cursor. Rendered once; lib/engine.ts moves everything from there. */
 import { useEffect, useRef } from "react";
-import { AGENT_IDS, AGENTS, HEADER, KPI, PEOPLE, SOCIAL, STORE, TRIGGER, url, type PhotoKey } from "../content";
+import { AGENT_IDS, AGENTS, HEADER, KPI, PEOPLE, SCENE, SOCIAL, STORE, TRIGGER, tx, url, type PhotoKey } from "../content";
 import { EDGES, NODES, edgePath, type NodeId } from "../lib/board";
 import { createEngine } from "../lib/engine";
 import { Icon, Status, Tile } from "./Parts";
@@ -115,6 +115,11 @@ export function AtelierAgents() {
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const q = new URLSearchParams(location.search);
+    // fixed words in the panels follow the business on show
+    if (SCENE !== "store") {
+      const walk = document.createTreeWalker(stage.current!, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) { const v = n.nodeValue || ""; const w = tx(v); if (w !== v) n.nodeValue = w; }
+    }
     const engine = createEngine(stage.current!, {
       rec: q.has("rec"),
       reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,

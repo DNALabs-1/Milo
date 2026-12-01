@@ -1,0 +1,93 @@
+/* Design tokens. Every size is a pixel of the 1920 × 1080 stage: the stage scales as a whole to fit the window
+   (components/Stage.tsx), so nothing here needs a viewport unit. Node and wire positions live in src/lib/layout.ts,
+   every motion number in src/lib/timeline.ts, and the colours the animation writes per frame (glows, the toggle,
+   the false branch) in src/lib/palette.ts. */
+
+:root {
+  /* Stage */
+  --stage-w: 1920px;
+  --stage-h: 1080px;
+  --bar-h: 64px; /* top bar */
+  --rail-w: 72px; /* left rail */
+
+  /* Palette: near-black canvas, off-white type, one mint accent for live data */
+  --page: #050607; /* around the stage */
+  --stage: #08090a;
+  --text: #eef1f0;
+  --mint: #b9f5df;
+  --ink: #08090a; /* type and icons on the light buttons */
+  --ink-mint: #06130e; /* the check on a mint badge */
+  --white: #fff;
+  --icon: #d6dcd9; /* node and picker icons */
+  --icon-sub: #c8d0cd; /* sub-node icons */
+  --node-top: #17191b; /* node and sub-node fill, top to bottom */
+  --node-bottom: #111314;
+  --sub-bottom: #101112;
+  --port: #0b0c0d;
+  --spinner-tile: #1b1d1f;
+  --cursor-edge: #111; /* the pointer's outline */
+  --items: rgba(185, 245, 223, 0.8); /* a node's result under it */
+
+  /* Type at lower emphasis (the text colour at an alpha) */
+  --text-80: rgba(238, 241, 240, 0.8);
+  --text-55: rgba(238, 241, 240, 0.55);
+  --text-50: rgba(238, 241, 240, 0.5);
+  --text-45: rgba(238, 241, 240, 0.45);
+  --text-42: rgba(238, 241, 240, 0.42);
+  --text-40: rgba(238, 241, 240, 0.4);
+  --text-35: rgba(238, 241, 240, 0.35);
+  --text-30: rgba(238, 241, 240, 0.3);
+
+  /* Translucent white fills and hairlines */
+  --wash-4: rgba(255, 255, 255, 0.04); /* the picker's search field */
+  --wash-5: rgba(255, 255, 255, 0.05); /* icon tiles, the version chip */
+  --wash-8: rgba(255, 255, 255, 0.08); /* the current rail item */
+  --wash-10: rgba(255, 255, 255, 0.1); /* the top bar's divider, the switch when off */
+  --hair-6: rgba(255, 255, 255, 0.06); /* top bar and rail edges */
+  --hair-7: rgba(255, 255, 255, 0.07); /* a node's top highlight */
+  --hair-8: rgba(255, 255, 255, 0.08); /* glass and icon-tile rings */
+  --hair-9: rgba(255, 255, 255, 0.09); /* node rings */
+  --hair-12: rgba(255, 255, 255, 0.12); /* the spinner badge's ring */
+  --hair-20: rgba(255, 255, 255, 0.2); /* the spinner's track */
+  --hair-35: rgba(255, 255, 255, 0.35); /* port rings */
+  --dot: rgba(255, 255, 255, 0.075); /* the canvas dot grid */
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  --glass-ring: inset 0 0 0 1px var(--hair-8), inset 0 1px 0 var(--hair-8);
+  --bar: rgba(8, 9, 10, 0.7); /* the top bar over the canvas */
+  --picker: rgba(18, 20, 21, 0.92);
+  --log: rgba(16, 18, 19, 0.92);
+  --mist-low: rgba(120, 175, 170, 0.28); /* bottom left */
+  --mist-high: rgba(160, 185, 200, 0.18); /* top right */
+
+  /* Shadows */
+  --node-drop: 0 24px 40px -20px rgba(0, 0, 0, 0.95);
+  --sub-drop: 0 18px 30px -16px rgba(0, 0, 0, 0.9);
+  --cursor-drop: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+
+  /* Type: Geist for the interface, Geist Mono for data */
+  --font: Geist, ui-sans-serif, sans-serif;
+  --mono: "Geist Mono", monospace;
+  --title: 14.5px; /* node titles, the run button (500) */
+  --body: 14px; /* breadcrumb, picker */
+  --chip: 13.5px; /* chips, the Active label, the log's heading */
+  --log-size: 12px; /* log lines, labels, the log's meta */
+  --small: 11.5px; /* node subtitles, sub-node labels, picker descriptions */
+  --tiny: 11px; /* results under nodes, the version chip, the picker's section */
+
+  /* Radii */
+  --r-pill: 999px;
+  --r-node: 16px;
+  --r-panel: 18px; /* picker, log */
+  --r-tile: 12px; /* icon tiles, rail items, picker rows, the search field */
+  --r-tile-sm: 10px; /* picker icon tiles */
+
+  /* Sizes */
+  --node-h: 76px;
+  --tile: 44px; /* a node's icon tile, the + button, the run button's height */
+  --sub: 60px; /* a sub-node */
+  --port-size: 12px;
+  --badge: 22px;
+  --chip-h: 36px;
+  --chip-pad: 14px;
+  --chip-gap: 8px;
+}

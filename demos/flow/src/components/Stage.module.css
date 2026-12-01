@@ -1,0 +1,58 @@
+/* The 1920 × 1080 stage. Stage.tsx sets --s = min(window width / 1920, window height / 1080); around it the page is
+   a shade darker (--page), so a window of another shape shows a faint band, as in the design. */
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  overflow: hidden;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+  background: var(--stage);
+}
+
+/* Soft colour in two corners, under everything */
+.mist {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+.mistLow {
+  left: -200px;
+  top: 700px;
+  width: 900px;
+  height: 600px;
+  background: radial-gradient(closest-side, var(--mist-low), transparent);
+}
+
+.mistHigh {
+  left: 1400px;
+  top: -200px;
+  width: 800px;
+  height: 600px;
+  background: radial-gradient(closest-side, var(--mist-high), transparent);
+}
+
+/* The canvas right of the rail and under the top bar: a 24 px dot grid */
+.canvas {
+  position: absolute;
+  left: var(--rail-w);
+  top: var(--bar-h);
+  right: 0;
+  bottom: 0;
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+/* Film grain: fractal noise tiles, 6% overlay. It sits in the stage's stacking order after the canvas layers and
+   before the raised ones (controls, picker, log: z-index 5–6; pointer: 20), so those stay clean. */
+.grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}

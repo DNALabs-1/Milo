@@ -1,11 +1,11 @@
 {
-  "buildCommand": "npm run build --prefix site && npm run build --prefix board && node scripts/build-web.mjs",
+  "buildCommand": "npm run build --prefix site && npm run build --prefix board && npm run build --prefix demos/routing && npm run build --prefix demos/flow && node scripts/build-web.mjs",
   "outputDirectory": "dist",
-  "installCommand": "npm ci --prefix site && npm ci --prefix board",
+  "installCommand": "npm ci --prefix site && npm ci --prefix board && npm ci --prefix demos/routing && npm ci --prefix demos/flow",
   "framework": null,
   "headers": [
     {
-      "source": "/((?!board/).*)",
+      "source": "/((?!board/|demos/).*)",
       "headers": [
         {
           "key": "X-Frame-Options",
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "source": "/board/(.*)",
+      "source": "/(board|demos)/(.*)",
       "headers": [
         {
           "key": "X-Frame-Options",
@@ -42,7 +42,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"
         }
       ]
     },

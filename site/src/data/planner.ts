@@ -16,7 +16,7 @@ const KINDS: Array<{ test: RegExp; project: string; done: string; steps: Step[] 
       { title: "Pick the best moments", ai: "Claude", doing: "Watching the footage…", out: "12 best moments" },
       { title: "Write titles & script", ai: "Claude", doing: "Writing title 3 of 5…", out: "5 titles + scripts" },
       { title: "Add captions", ai: FREE, doing: "Timing captions…", out: "Captions for 5 Shorts" },
-      { title: "Make thumbnails", ai: "Gemini", doing: "Drawing thumbnail 2 of 5…", out: "5 thumbnails" },
+      { title: "Make thumbnails", ai: "Higgsfield", doing: "Drawing thumbnail 2 of 5…", out: "5 thumbnails" },
     ],
   },
   {
@@ -47,7 +47,7 @@ const KINDS: Array<{ test: RegExp; project: string; done: string; steps: Step[] 
     done: "first playable ready",
     steps: [
       { title: "Plan the world", ai: "Claude", doing: "Mapping the island…", out: "World map" },
-      { title: "Make 3D art", ai: "Gemini", doing: "Shaping the castle…", out: "14 3D models" },
+      { title: "Make 3D art", ai: "Tripo", doing: "Shaping the castle…", out: "14 3D models" },
       { title: "Write the game code", ai: "Codex", doing: "Coding the jump…", out: "Playable build" },
       { title: "Play-test it", ai: "ChatGPT", doing: "Playing level 2…", out: "Bug list" },
     ],
@@ -70,7 +70,7 @@ const KINDS: Array<{ test: RegExp; project: string; done: string; steps: Step[] 
     steps: [
       { title: "Find what’s trending", ai: "Grok", doing: "Scanning this week…", out: "10 trending ideas" },
       { title: "Write the posts", ai: "Claude", doing: "Writing post 4 of 10…", out: "10 posts" },
-      { title: "Make the images", ai: "Gemini", doing: "Making image 3 of 10…", out: "10 images" },
+      { title: "Make the images", ai: "Higgsfield", doing: "Making image 3 of 10…", out: "10 images" },
       { title: "Plan the schedule", ai: FREE, doing: "Picking the best times…", out: "2-week schedule" },
     ],
   },
@@ -80,7 +80,7 @@ const KINDS: Array<{ test: RegExp; project: string; done: string; steps: Step[] 
     done: "designs ready to pick",
     steps: [
       { title: "Write the creative brief", ai: "Claude", doing: "Writing the brief…", out: "Creative brief" },
-      { title: "Make 6 options", ai: "Gemini", doing: "Making option 4 of 6…", out: "6 designs" },
+      { title: "Make 6 options", ai: "Higgsfield", doing: "Making option 4 of 6…", out: "6 designs" },
       { title: "Clean them up", ai: FREE, doing: "Sharpening edges…", out: "Print-ready files" },
       { title: "Pick the best 2", ai: "ChatGPT", doing: "Comparing options…", out: "Top 2 picks" },
     ],

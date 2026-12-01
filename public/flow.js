@@ -102,6 +102,9 @@ export function flowHtml(p, ctx) {
     <button class="btn2 sm" data-wf="add-you">+ My OK</button>
     <button class="btn2 sm" data-wf="templates">Templates</button>
     <label class="wf-auto small"><input type="checkbox" data-wf-auto ${p.auto ? 'checked' : ''}> Keep going on its own</label>
+    <span class="wf-mode"><label class="small" for="wfMode">Team mode</label><select id="wfMode" class="inp" data-wf-mode>${[['', 'Normal'], ['rush', '⚡ Fast & premium'], ['craft', '◆ Best quality, no rush'], ['swarm', '◎ Fast & cheap']].map(([v, l]) => `<option value="${v}" ${(p.mode || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="small" for="wfCap">Max helpers</label><input id="wfCap" class="inp" type="number" min="1" max="20" value="${p.maxHelpers || 4}" data-wf-cap>
+      <label class="small" for="wfSpend">Max $ per step</label><input id="wfSpend" class="inp" type="number" min="0" max="1000" value="${p.maxSpend || ''}" placeholder="no cap" data-wf-spend></span>
     <span class="wf-zoom"><button class="wf-zb" data-wf="out" aria-label="Zoom out">−</button><span id="wfPct">${Math.round(s.k * 100)}%</span><button class="wf-zb" data-wf="in" aria-label="Zoom in">+</button><button class="wf-zb wide" data-wf="fit">Fit</button></span>
   </div>
   <div class="wf-view" id="wfView">
@@ -261,6 +264,11 @@ export function mountFlow() {
       else if (a === 'icon') { root.querySelectorAll('[data-wf=icon]').forEach((x) => x.classList.toggle('on', x === b)); }
     } catch (err) { ctx.toast(err.message); b.disabled = false; }
   });
+  const saveMode = async () => {
+    const body = { mode: root.querySelector('[data-wf-mode]').value || null, maxHelpers: +root.querySelector('[data-wf-cap]').value || 4, maxSpend: +root.querySelector('[data-wf-spend]').value || 0 };
+    try { await ctx.api('/api/projects/' + p.id, { method: 'PATCH', body }); ctx.toast(body.mode ? 'Team mode saved. Every step gets these limits.' : 'Limits saved.'); } catch (err) { ctx.toast(err.message); }
+  };
+  root.querySelectorAll('[data-wf-mode],[data-wf-cap],[data-wf-spend]').forEach((el) => el.addEventListener('change', saveMode));
   root.querySelector('[data-wf-auto]')?.addEventListener('change', async (e) => { await ctx.api('/api/projects/' + p.id, { method: 'PATCH', body: { auto: e.target.checked } }); ctx.toast(e.target.checked ? 'Milo will start each next step on its own.' : 'Milo will wait for you to start each step.'); });
 
   // ---- side drawer: edit or add a step ----

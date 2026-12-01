@@ -1,0 +1,15 @@
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  filter: var(--cursor-drop);
+  z-index: 20;
+}
+
+.arrow {
+  fill: var(--white);
+  stroke: var(--cursor-edge);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}

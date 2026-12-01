@@ -1,0 +1,109 @@
+.bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  height: var(--bar-h);
+  border-bottom: 1px solid var(--hair-6);
+  background: var(--bar);
+  display: flex;
+  align-items: center;
+  padding: 0 22px 0 22px;
+  gap: 14px;
+}
+
+.divider {
+  width: 1px;
+  height: 22px;
+  background: var(--wash-10);
+  margin: 0 6px;
+}
+
+.crumb {
+  font-size: var(--body);
+  color: var(--text-45);
+}
+
+.chevron {
+  color: var(--text-30);
+}
+
+.workflow {
+  font-size: var(--body);
+}
+
+.version {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chip-gap);
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  font-family: var(--mono);
+  font-size: var(--tiny);
+  white-space: nowrap;
+  background: var(--wash-5);
+  color: var(--text-50);
+}
+
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.active {
+  font-size: var(--chip);
+  color: var(--text-55);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The switch: its track colour and knob are written per frame (TopBar.tsx) */
+.track {
+  width: 34px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: var(--wash-10);
+  position: relative;
+}
+
+.knob {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.history {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chip-gap);
+  height: var(--chip-h);
+  padding: 0 var(--chip-pad);
+  border-radius: var(--r-pill);
+  font-size: var(--chip);
+  white-space: nowrap;
+  background: var(--glass);
+  box-shadow: var(--glass-ring);
+  color: var(--text-80);
+}
+
+.save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chip-gap);
+  height: var(--chip-h);
+  padding: 0 var(--chip-pad);
+  border-radius: var(--r-pill);
+  font-size: var(--chip);
+  white-space: nowrap;
+  background: var(--text);
+  color: var(--ink);
+  font-weight: 500;
+}

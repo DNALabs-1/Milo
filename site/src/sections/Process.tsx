@@ -19,6 +19,8 @@ const BRAND: Record<string, { mark: string; c1: string; c2: string; label: strin
   Gemini: { mark: "✦", c1: "#8ab4ff", c2: "#4b6bff", label: "Gemini" },
   Grok: { mark: "X", c1: "#cfd3dc", c2: "#5d6270", label: "Grok" },
   free: { mark: "★", c1: "#c4b5fd", c2: "#7c3aed", label: "Free AI on your PC" },
+  Higgsfield: { mark: "H", c1: "#f5f5f5", c2: "#6b6b75", label: "Higgsfield plug-in" },
+  Tripo: { mark: "T", c1: "#fde68a", c2: "#f59e0b", label: "Tripo 3D plug-in" },
 };
 const brand = (ai: string) => BRAND[ai] || (/free/i.test(ai) ? BRAND.free : BRAND.Claude);
 const HELPERS = [3, 2, 4, 3, 2];
@@ -61,14 +63,33 @@ function useClock(active: boolean, runKey: number, total: number, rest: number) 
   return t;
 }
 
+const MODES = [
+  { k: "ask", n: "1", t: "Say what you want", d: "Milo suggests a team", url: "" },
+  { k: "pick", n: "2", t: "Milo picks the best AI", d: "For every single job", url: "Milo · matching each job to the best AI", src: "/demos/routing/", secs: 13.6 },
+  { k: "build", n: "3", t: "Or build your own", d: "Drag, drop, connect", url: "Milo · your workflow", src: "/demos/flow/", secs: 22.9 },
+] as const;
+type Mode = (typeof MODES)[number]["k"];
+
 export default function Process({ runKey, prompt }: { runKey: number; prompt?: string }) {
+  const [mode, setMode] = useState<Mode>("ask");
+  const [auto, setAuto] = useState(true);
+  useEffect(() => { if (runKey) setMode("ask"); }, [runKey]);
   const swarm = useSwarm();
   const ask = (prompt || PROMPTS[0]).replace(/…$/, "");
   const tl = useMemo(() => timeline(ask), [ask]);
   const stage = useRef<HTMLDivElement>(null);
   useScrollProgress(stage, { start: 1, end: 0.42 });
   const onScreen = useInView(stage, { once: false, margin: "0px", threshold: 0.2 });
-  const t = useClock(onScreen, runKey, tl.TOTAL, tl.DONE + 1000);
+  const t = useClock(onScreen && mode === "ask", runKey, tl.TOTAL, tl.DONE + 1000);
+  // Auto-play the three steps in turn while on screen, until the visitor picks one themselves.
+  useEffect(() => {
+    if (!auto || !onScreen || mode === "ask") return;
+    const m = MODES.find((x) => x.k === mode)!;
+    const id = setTimeout(() => setMode(mode === "pick" ? "build" : "ask"), ("secs" in m ? m.secs : 14) * 1000);
+    return () => clearTimeout(id);
+  }, [auto, onScreen, mode]);
+  useEffect(() => { if (auto && mode === "ask" && t > tl.TOTAL - 700) setMode("pick"); }, [auto, mode, t, tl.TOTAL]);
+  const cur = MODES.find((x) => x.k === mode)!;
   const done = t >= tl.DONE;
   useEffect(() => { if (done) swarm.hatch(0, 0); }, [done, swarm]);
 
@@ -91,7 +112,23 @@ export default function Process({ runKey, prompt }: { runKey: number; prompt?: s
         </Reveal>
       </div>
 
-      <div className="product-stage" ref={stage}>
+      <div className="hw-steps" role="tablist" aria-label="How Milo works">
+        {MODES.map((m) => (
+          <button key={m.k} role="tab" aria-selected={mode === m.k} className={cx("hw-step", mode === m.k && "on")} onClick={() => { setAuto(false); setMode(m.k); }}>
+            <span className="hw-n">{m.n}</span>
+            <span className="hw-t"><b>{m.t}</b><small>{m.d}</small></span>
+            {auto && mode === m.k && <i className="hw-prog" style={{ animationDuration: `${"secs" in m ? m.secs : tl.TOTAL / 1000}s` }} />}
+          </button>
+        ))}
+      </div>
+
+      <div className={cx("product-stage", mode !== "ask" && "is-demo")} ref={stage}>
+        {mode !== "ask" && "src" in cur ? (
+          <div className="product glass pw">
+            <div className="product-bar"><WindowDots /><div className="product-url is-live"><Lock /><span>{cur.url}</span></div><span className="product-bar-spacer" /></div>
+            <div className="hw-demo"><iframe key={cur.k} src={cur.src} title={cur.t} loading="lazy" /></div>
+          </div>
+        ) : (
         <div className={cx("product glass pw", fade && "is-resetting")}>
           <div className="product-bar">
             <WindowDots />
@@ -113,6 +150,7 @@ export default function Process({ runKey, prompt }: { runKey: number; prompt?: s
                   <span className="pw-orb" />
                   <div>
                     Here’s the team I’d use — {tl.steps.length} jobs, {tl.helpers} helpers. Want to change anyone?
+                    <div className="pw-modeline">◎ Fast &amp; cheap · up to 12 helpers · $5 cap</div>
                     <div className="pw-choice">
                       <span className={cx("pw-pill on", t >= tl.PICK && "pressed")}>{t >= tl.PICK ? "✓ Team picked" : "Use this team"}</span>
                       <span className="pw-pill">Customize</span>
@@ -175,6 +213,7 @@ export default function Process({ runKey, prompt }: { runKey: number; prompt?: s
             </div>
           </div>
         </div>
+        )}
         <div className="product-fade" aria-hidden="true" />
       </div>
     </section>

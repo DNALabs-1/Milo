@@ -1,0 +1,11 @@
+/* One SVG the size of the stage, under the nodes */
+.wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+
+.label {
+  font-family: var(--mono);
+}

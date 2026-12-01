@@ -1,0 +1,73 @@
+/* The node picker, right of the trigger's port */
+.picker {
+  position: absolute;
+  left: 560px;
+  top: 420px;
+  width: 300px;
+  border-radius: var(--r-panel);
+  padding: 10px;
+  background: var(--picker);
+  box-shadow: var(--glass-ring);
+  opacity: 0;
+  z-index: 6;
+}
+
+.search {
+  height: 40px;
+  border-radius: var(--r-tile);
+  background: var(--wash-4);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  font-size: var(--body);
+}
+
+.searchIcon {
+  color: var(--text-45);
+}
+
+.caret {
+  width: 1.5px;
+  height: 16px;
+  background: var(--text);
+}
+
+.section {
+  font-family: var(--mono);
+  font-size: var(--tiny);
+  color: var(--text-35);
+  margin: 10px 6px 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: var(--r-tile);
+}
+
+/* The row the query matches */
+.lit {
+  background: var(--hair-7);
+}
+
+.tile {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-tile-sm);
+  display: grid;
+  place-items: center;
+  background: var(--wash-5);
+  color: var(--icon);
+}
+
+.name {
+  font-size: var(--body);
+}
+
+.desc {
+  font-size: var(--small);
+  color: var(--text-40);
+}

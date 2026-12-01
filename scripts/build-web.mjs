@@ -24,6 +24,7 @@ const SITE = fs.existsSync(path.join(ROOT, 'site/dist/index.html'));
 if (SITE) copyDir('site/dist', '.');
 else for (const f of fs.readdirSync(path.join(ROOT, 'web'))) cp('web/' + f, f);
 if (fs.existsSync(path.join(ROOT, 'board/dist/index.html'))) copyDir('board/dist', 'board');
+for (const d of ['routing', 'flow']) if (fs.existsSync(path.join(ROOT, `demos/${d}/dist/index.html`))) copyDir(`demos/${d}/dist`, `demos/${d}`);
 else console.warn('board/dist is missing: run `npm run build` in board/ to include the live agent board.');
 for (const f of ['app.js', 'flow.js', 'app.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
 for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) if (fs.existsSync(path.join(ROOT, 'web', f))) cp('web/' + f, 'app/' + f);

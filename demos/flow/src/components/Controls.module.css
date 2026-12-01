@@ -1,0 +1,36 @@
+.controls {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 36px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  z-index: 5;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  background: var(--glass);
+  box-shadow: var(--glass-ring);
+}
+
+.run {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chip-gap);
+  height: var(--tile);
+  padding: 0 20px;
+  border-radius: var(--r-pill);
+  font-size: var(--title);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--text);
+  color: var(--ink);
+}

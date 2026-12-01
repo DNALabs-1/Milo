@@ -1,0 +1,120 @@
+/* A node, 76 tall (left, top and width from src/lib/layout.ts). Its ring turns mint while the flow runs (Node.tsx). */
+.node {
+  position: absolute;
+  height: var(--node-h);
+  border-radius: var(--r-node);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  background: linear-gradient(180deg, var(--node-top), var(--node-bottom));
+  box-shadow: inset 0 0 0 1px var(--hair-9), inset 0 1px 0 var(--hair-7), var(--node-drop);
+}
+
+.icon {
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: var(--r-tile);
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--wash-5);
+  box-shadow: inset 0 0 0 1px var(--hair-8);
+  color: var(--icon);
+}
+
+.title {
+  font-size: var(--title);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sub {
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--text-42);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+
+/* Ports: 12 px rings centred on the node's edges */
+.port {
+  position: absolute;
+  width: var(--port-size);
+  height: var(--port-size);
+  border-radius: 50%;
+  background: var(--port);
+  box-shadow: inset 0 0 0 1.5px var(--hair-35);
+}
+
+.in {
+  left: -6px;
+  top: 32px;
+}
+
+.out {
+  right: -6px;
+  top: 32px;
+}
+
+/* The condition's two outputs: true above, false below */
+.outTrue {
+  right: -6px;
+  top: 12px;
+}
+
+.outFalse {
+  right: -6px;
+  top: 52px;
+}
+
+/* The badge on the top-right corner */
+.badge {
+  position: absolute;
+  right: -9px;
+  top: -9px;
+  width: var(--badge);
+  height: var(--badge);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.running {
+  width: var(--badge);
+  height: var(--badge);
+  border-radius: 50%;
+  background: var(--spinner-tile);
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px var(--hair-12);
+}
+
+.spinTrack {
+  stroke: var(--hair-20);
+}
+
+.spinArc {
+  stroke: var(--text);
+}
+
+.done {
+  width: var(--badge);
+  height: var(--badge);
+  border-radius: 50%;
+  background: var(--mint);
+  display: grid;
+  place-items: center;
+  color: var(--ink-mint);
+}
+
+/* The node's result, under its bottom-right corner */
+.items {
+  position: absolute;
+  right: 12px;
+  bottom: -22px;
+  font-family: var(--mono);
+  font-size: var(--tiny);
+  color: var(--items);
+  white-space: nowrap;
+}

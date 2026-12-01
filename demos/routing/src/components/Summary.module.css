@@ -1,0 +1,19 @@
+.summary {
+  position: absolute;
+  width: var(--summary-width);
+  margin-left: calc(var(--summary-width) / -2);
+  text-align: center;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.title {
+  font: var(--summary-title);
+  letter-spacing: var(--summary-tracking);
+}
+
+.note {
+  font-size: var(--summary-note);
+  color: var(--muted);
+  margin-top: var(--summary-gap);
+}

@@ -9,6 +9,7 @@
  * by stepping the state from 0 at 1/60 s (so a moment is always the same), window.__ready resolves when the fonts are
  * in and the photos decoded, window.__LOOP = 30. Reduced motion: one still of the demo (STILL_AT) until the visitor takes over.
  */
+import { tx } from "../content";
 import { AGENT_IDS, GRADES, KPI, LOG, LOOKS, PRODUCT, QUEUE_DOING, SCORES, type LogLine } from "../content";
 import { ASK_GROW, BRANCH, EDGES, LOOP, NODE_IDS, NODE_W, NODES, OPENS, PANEL_TYPES, STAGE_H, STAGE_W, panelBox, type NodeId, type PanelType } from "./board";
 import { assetsIn } from "./assets";
@@ -92,6 +93,7 @@ export function createEngine(stage: HTMLElement, opts: { rec: boolean; reduced: 
   };
   const texts = new WeakMap<Node, string>();
   const txt = (el: Node, v: string) => {
+    v = tx(v);
     if (texts.get(el) !== v) {
       texts.set(el, v);
       el.textContent = v;

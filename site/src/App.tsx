@@ -9,6 +9,7 @@ import Impact from "./sections/Impact";
 import Preloader from "./sections/Preloader";
 import Pricing from "./sections/Pricing";
 import Process from "./sections/Process";
+import Modes from "./sections/Modes";
 import Swarms from "./sections/Swarms";
 
 export default function App() {
@@ -43,6 +44,7 @@ export default function App() {
           <main>
             <Hero onBuild={build} />
             <Process runKey={run} prompt={asked} />
+            <Modes />
             <Swarms />
             <Capabilities />
             <Connect />

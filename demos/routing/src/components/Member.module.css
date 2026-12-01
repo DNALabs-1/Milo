@@ -1,0 +1,85 @@
+.avatar {
+  position: absolute;
+  width: var(--avatar-box);
+  height: var(--avatar-box);
+  margin: calc(var(--avatar-box) / -2) 0 0 calc(var(--avatar-box) / -2);
+}
+
+.rings {
+  position: absolute;
+  inset: 0;
+}
+
+.track,
+.load,
+.glow {
+  fill: none;
+  stroke-width: var(--load-width);
+}
+
+.track {
+  stroke: var(--load-track);
+}
+
+.load,
+.glow {
+  stroke-linecap: round;
+}
+
+.load {
+  stroke: var(--load-fill);
+}
+
+.glow {
+  stroke: var(--accent);
+}
+
+.photo {
+  position: absolute;
+  left: calc((var(--avatar-box) - var(--photo)) / 2);
+  top: calc((var(--avatar-box) - var(--photo)) / 2);
+  width: var(--photo);
+  height: var(--photo);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: var(--photo-ring);
+}
+
+.label {
+  position: absolute;
+  width: var(--label-width);
+  margin-left: calc(var(--label-width) / -2);
+  text-align: center;
+}
+
+.name {
+  display: block;
+  font: var(--name);
+  letter-spacing: var(--name-tracking);
+}
+
+.role {
+  display: block;
+  font-size: var(--small);
+  color: var(--muted);
+  margin-top: var(--role-gap);
+}
+
+.percent {
+  font-family: var(--font-mono);
+}
+
+.chip {
+  position: absolute;
+  margin: calc(var(--chip-height) / -2) 0 0 calc(var(--chip-width) / -2);
+  width: var(--chip-width);
+  height: var(--chip-height);
+  border-radius: var(--pill);
+  display: grid;
+  place-items: center;
+  font: var(--chip);
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: var(--chip-ring);
+  color: var(--text);
+  opacity: 0;
+}

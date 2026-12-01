@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
 import { SWARMS } from "../data/content";
-import { BOARDS } from "../data/boards";
 import { Reveal, cx, useInView } from "../motion/index";
-import Board from "./Board";
 
 /*
  * Teams: a live board you can switch between four kinds of business, then four projects
  * written as cards — each with its team, the AI on every job and how many helpers it runs.
  */
 const BRAND = (model: string) =>
-  /opus|sonnet|haiku|claude/i.test(model) ? { mark: "C", c1: "#ff9a62", c2: "#d9603b", who: "Claude" }
+  /higgsfield/i.test(model) ? { mark: "H", c1: "#f5f5f5", c2: "#6b6b75", who: "Higgsfield" }
+  : /tripo/i.test(model) ? { mark: "T", c1: "#fde68a", c2: "#f59e0b", who: "Tripo" }
+  : /opus|sonnet|haiku|claude/i.test(model) ? { mark: "C", c1: "#ff9a62", c2: "#d9603b", who: "Claude" }
   : /gpt|codex|chatgpt/i.test(model) ? { mark: "G", c1: "#5ee0a8", c2: "#10a37f", who: "ChatGPT" }
   : /gemini/i.test(model) ? { mark: "✦", c1: "#8ab4ff", c2: "#4b6bff", who: "Gemini" }
   : /grok/i.test(model) ? { mark: "X", c1: "#cfd3dc", c2: "#5d6270", who: "Grok" }
@@ -22,9 +22,8 @@ export default function Swarms() {
   const wrap = useRef<HTMLDivElement>(null);
   const near = useInView(wrap, { once: true, margin: "400px", threshold: 0 });
   const [loaded, setLoaded] = useState(false);
-  const tabs = [{ key: "store", label: "Online store" }, ...BOARDS.map((b) => ({ key: b.key, label: b.label }))];
+  const tabs = [{ key: "store", label: "Online store" }, { key: "app", label: "App launch" }, { key: "game", label: "Game studio" }, { key: "biz", label: "Local business" }];
   const [tab, setTab] = useState("store");
-  const board = BOARDS.find((b) => b.key === tab);
 
   const total = SWARMS.reduce((a, p) => a + p.roles.reduce((b, r) => b + r.n, 0), 0);
   const jobs = SWARMS.reduce((a, p) => a + p.roles.length, 0);
@@ -37,22 +36,20 @@ export default function Swarms() {
           <Reveal as="span" effect="mask" delay={80}><span>A team of AI helpers for every project</span></Reveal>
         </h2>
         <Reveal as="p" effect="fade-up" delay={220} className="t-body2 muted">
-          Each project gets its own team. You can watch every helper work, and they only stop to check with you when something needs your OK.
+          Every project gets its own team — the one Milo suggests, or one you build yourself. Watch every helper work; they only stop to check with you when something needs your OK.
         </Reveal>
       </div>
 
       <Reveal effect="fade-up" className="board-embed">
         <div className="bd-tabs" role="tablist" aria-label="Example teams">
           {tabs.map((x) => (
-            <button key={x.key} role="tab" aria-selected={tab === x.key} className={cx("bd-tab", tab === x.key && "on")} onClick={() => setTab(x.key)}>{x.label}</button>
+            <button key={x.key} role="tab" aria-selected={tab === x.key} className={cx("bd-tab", tab === x.key && "on")} onClick={() => { setLoaded(false); setTab(x.key); }}>{x.label}</button>
           ))}
         </div>
         <div ref={wrap} className="board-shell">
-          {tab === "store" ? (
-            <div className={loaded ? "board-frame is-loaded" : "board-frame"}>
-              {near && <iframe src="/board/" title="A Milo team running an online store" loading="lazy" onLoad={() => setLoaded(true)} />}
-            </div>
-          ) : board && <Board data={board} key={board.key} />}
+          <div className={loaded ? "board-frame is-loaded" : "board-frame"}>
+            {near && <iframe key={tab} src={`/board/?s=${tab}`} title={`A Milo team at work: ${tabs.find((x) => x.key === tab)!.label}`} loading="lazy" onLoad={() => setLoaded(true)} />}
+          </div>
         </div>
       </Reveal>
 

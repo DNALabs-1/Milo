@@ -1,0 +1,26 @@
+.toast {
+  position: absolute;
+  margin: calc(var(--toast-height) / -2) 0 0 calc(var(--toast-width) / -2);
+  width: var(--toast-width);
+  height: var(--toast-height);
+  border-radius: var(--pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--toast-gap);
+  font-size: var(--toast-text);
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--toast-shadow);
+  opacity: 0;
+}
+
+.check {
+  width: var(--check-size);
+  height: var(--check-size);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
