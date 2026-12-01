@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckSmall, Lock, Ring, WindowDots } from "../icons";
 import { useSwarm } from "../effects/SwarmProvider";
 import { Reveal, cx, reducedMotion, useInView, useScrollProgress } from "../motion/index";
+import { PROMPTS } from "../data/content";
+import { planFor, type Step } from "../data/planner";
 
 /*
  * The product window is a small scripted "build" that loops while on screen:
@@ -18,61 +20,63 @@ import { Reveal, cx, reducedMotion, useInView, useScrollProgress } from "../moti
 
 const STEPS = [
   "Reading what you asked",
-  "Making a plan",
-  "Choosing the best AI for each job",
+  "Suggesting a team",
+  "Picking the best AI for each job",
   "Working on it",
   "Double-checking the work",
   "Done — ready for you",
 ];
 
-// tone: dim | hi | accent — the three line colours in the design
-const CODE = [
-  { text: "You: Make 5 Shorts from this week’s video", tone: "hi" },
-  { text: "", tone: "dim" },
-  { text: "Milo’s plan:", tone: "dim" },
-  { text: "  1. Pick the best moments  → Claude", tone: "hi" },
-  { text: "  2. Write the titles       → Claude", tone: "hi" },
-  { text: "  3. Add captions           → Claude (fast)", tone: "hi" },
-  { text: "  4. Make thumbnails        → Gemini", tone: "hi" },
-  { text: "Starting 12 helpers…", tone: "accent" },
-  { text: "  5. Voice-over             → free AI on your PC", tone: "dim" },
-  { text: "  6. Check everything       → ChatGPT", tone: "dim" },
-  { text: "  ...", tone: "dim" },
-];
-
-const URL = "5 Shorts ready for you";
-
 type TaskId = "system" | "research" | "landing" | "setup";
-
-const TASKS: Record<TaskId, { title: string; note: string }> = {
-  system: { title: "Thumbnails", note: "Gemini" },
-  research: { title: "Captions", note: "Claude" },
-  landing: { title: "Titles", note: "Working now" },
-  setup: { title: "Clip picks", note: "Done" },
-};
 
 const CHAR_MS = 15; // typing speed
 const LINE_PAUSE = 5; // extra "characters" of pause at each line break
+const LIVE = 7200; // time the finished board stays on screen
+const FADE = 450;
+const LINE_GRID = 7; // the "team ready" line — columns appear when it is typed
+const LINE_CARDS = 9; // the last step line — cards appear when it is typed
 
-const LINE_START: number[] = [];
-let CODE_LENGTH = 0;
-for (const line of CODE) {
-  LINE_START.push(CODE_LENGTH);
-  CODE_LENGTH += line.text.length + LINE_PAUSE;
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
+
+/** Everything the window shows, worked out from the request that was typed. */
+function script(prompt: string) {
+  const plan = planFor(prompt);
+  const [a, b, c, d] = plan.steps;
+  const row = (n: number, st: Step) => `  ${n}. ${st.title.padEnd(24)}→ ${st.ai}`;
+  // tone: dim | hi | accent — the three line colours in the design
+  const CODE = [
+    { text: `You: ${cut(prompt.replace(/…$/, ""), 54)}`, tone: "hi" },
+    { text: "", tone: "dim" },
+    { text: "Milo suggests a team:", tone: "dim" },
+    { text: row(1, a), tone: "hi" },
+    { text: row(2, b), tone: "hi" },
+    { text: row(3, c), tone: "hi" },
+    { text: row(4, d), tone: "hi" },
+    { text: `Team ready · starting ${plan.helpers} helpers…`, tone: "accent" },
+    { text: "  Change anything: swap an AI, add a step", tone: "dim" },
+    { text: row(5, { title: "Check the work", ai: "ChatGPT" }), tone: "dim" },
+    { text: "  ...", tone: "dim" },
+  ];
+  const LINE_START: number[] = [];
+  let CODE_LENGTH = 0;
+  for (const line of CODE) {
+    LINE_START.push(CODE_LENGTH);
+    CODE_LENGTH += line.text.length + LINE_PAUSE;
+  }
+  // How long each log step stays "in progress". Step 3 lasts as long as the typing.
+  const DUR = [900, 800, CODE_LENGTH * CHAR_MS, 800, 800, 1500];
+  const START = DUR.map((_, i) => DUR.slice(0, i).reduce((x, y) => x + y, 0));
+  const PUBLISHED = START[5] + DUR[5];
+  const TASKS: Record<TaskId, { title: string; note: string }> = {
+    setup: { title: a.title, note: "Done" },
+    landing: { title: b.title, note: "Working now" },
+    research: { title: c.title, note: c.ai },
+    system: { title: d.title, note: d.ai },
+  };
+  return { CODE, LINE_START, CODE_LENGTH, START, PUBLISHED, TOTAL: PUBLISHED + LIVE, TASKS, URL: `${plan.project} · ${plan.done}`, project: plan.project };
 }
 
-// How long each log step stays "in progress". Step 3 lasts as long as the typing.
-const DUR = [900, 800, CODE_LENGTH * CHAR_MS, 800, 800, 1500];
-const START = DUR.map((_, i) => DUR.slice(0, i).reduce((a, b) => a + b, 0));
-const PUBLISHED = START[5] + DUR[5];
-const LIVE = 7200; // time the finished app stays on screen
-const TOTAL = PUBLISHED + LIVE;
-const FADE = 450;
-
-const LINE_GRID = 7; // the "swarm start" line — columns appear when it is typed
-const LINE_CARDS = 9; // the audit line — cards appear when it is typed
-
-function useBuildClock(active: boolean, runKey: number) {
+function useBuildClock(active: boolean, runKey: number, PUBLISHED: number, TOTAL: number) {
   const [elapsed, setElapsed] = useState(reducedMotion() ? PUBLISHED + 5000 : 0);
   const clock = useRef(0);
 
@@ -100,18 +104,19 @@ function useBuildClock(active: boolean, runKey: number) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [active]);
+  }, [active, TOTAL]);
 
   return elapsed;
 }
 
-export default function Process({ runKey }: { runKey: number }) {
+export default function Process({ runKey, prompt }: { runKey: number; prompt?: string }) {
+  const { CODE, LINE_START, CODE_LENGTH, START, PUBLISHED, TOTAL, TASKS, URL, project } = useMemo(() => script(prompt || PROMPTS[0]), [prompt]);
   const swarm = useSwarm();
   const stage = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLDivElement>(null);
   useScrollProgress(stage, { start: 1, end: 0.42 });
   const onScreen = useInView(stage, { once: false, margin: "0px", threshold: 0.2 });
-  const t = useBuildClock(onScreen, runKey);
+  const t = useBuildClock(onScreen, runKey, PUBLISHED, TOTAL);
 
   // ---- everything below is derived from t ----
   const step = t >= PUBLISHED ? 6 : START.filter((s) => t >= s).length - 1;
@@ -127,7 +132,7 @@ export default function Process({ runKey }: { runKey: number }) {
     const top = address.current!.closest(".product")!.getBoundingClientRect().top; // the window's top edge
     if (top < 100 || top > window.innerHeight - 60) return; // that edge is off screen or under the header
     swarm.hatch(bar.left + bar.width / 2, top, { glyphs: URL, puff: 12 });
-  }, [published, swarm]);
+  }, [published, swarm, URL]);
 
   const hasApp = t >= START[2];
   const hasColumns = lineDone(LINE_GRID);
@@ -153,10 +158,10 @@ export default function Process({ runKey }: { runKey: number }) {
       <div className="section-head" data-swarm-quiet>
         <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[How it works]</Reveal>
         <h2 className="t-h1">
-          <Reveal as="span" effect="mask" delay={80}><span>Just say what you want</span></Reveal>
+          <Reveal as="span" effect="mask" delay={80}><span>Say what you want. Milo builds the team.</span></Reveal>
         </h2>
         <Reveal as="p" effect="fade-up" delay={220} className="t-body2 muted">
-          Milo breaks it into small jobs, gives each one to the best AI, and lets you know when it’s done.
+          Milo suggests a team of AIs for the job — or design your own. Every project and every task is yours to change.
         </Reveal>
       </div>
 
@@ -166,7 +171,7 @@ export default function Process({ runKey }: { runKey: number }) {
             <WindowDots />
             <div ref={address} className={cx("product-url", url && "is-live")}>
               <Lock />
-              <span>{url || "milo · YouTube channel"}</span>
+              <span>{url || `milo · ${project}`}</span>
             </div>
             <span className="product-bar-spacer" />
           </div>
@@ -201,7 +206,7 @@ export default function Process({ runKey }: { runKey: number }) {
             {/* 2 — code being written */}
             <div className="panel panel-code">
               <div className="code-head">
-                <span className="code-file">The plan</span>
+                <span className="code-file">Suggested team</span>
                 <span className="code-lang">In plain English</span>
               </div>
               <pre className="code" aria-label="The plan Milo writes">
@@ -222,7 +227,7 @@ export default function Process({ runKey }: { runKey: number }) {
             {/* 3 — the app assembling itself */}
             <div className="panel panel-app">
               <div className="app-head">
-                <p className={cx("app-title", hasApp && "is-in")}>YouTube channel</p>
+                <p className={cx("app-title", hasApp && "is-in")}>{project}</p>
                 <span className={cx("app-team", hasTeam && "is-in")}><i /><i /></span>
               </div>
               {!hasApp && <p className="app-empty">Waiting for the plan…</p>}

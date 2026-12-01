@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { CTA, CTA_TILES, FOOTER_LINKS, GITHUB_URL } from "../data/content";
+import { CTA, CTA_TILES, FOOTER_LINKS } from "../data/content";
 import { PixelFieldCanvas } from "../effects/PixelFieldCanvas";
 import { Reveal, Scramble, useScrollProgress } from "../motion/index";
 import { InfoTile } from "./VideoTile";
@@ -52,9 +52,6 @@ export default function Closing() {
                   Where all your projects live. All your AI in one simple app, on your own computer — we never
                   see any of your info.
                 </p>
-                <div className="footer-social">
-                  <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub ↗</a>
-                </div>
               </div>
               <nav className="footer-links" aria-label="Footer">
                 {FOOTER_LINKS.map((group, g) => (

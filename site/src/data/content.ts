@@ -80,7 +80,6 @@ export const CTA_TILES: Array<{ tile: TileData; w: number; h: number; depth: num
 export const DOWNLOAD_URL = "/download/milo.zip";
 export const WEB_APP_URL = "/app/";
 export const NODE_URL = "https://nodejs.org/en/download";
-export const GITHUB_URL = "https://github.com/DNALabs-1/Milo";
 
 /* ---------- Copy ---------- */
 export const NAV: Array<{ label: string; href: string }> = [
@@ -184,7 +183,6 @@ export const CTA = {
 export const FOOTER_LINKS = [
   { title: "Milo", links: [{ label: "How it works", href: "#product" }, { label: "Teams", href: "#swarms" }, { label: "Features", href: "#features" }] },
   { title: "Get it", links: [{ label: "Download", href: "#download" }, { label: "Use on your phone", href: WEB_APP_URL }, { label: "Get Node.js", href: NODE_URL }] },
-  { title: "Code", links: [{ label: "GitHub", href: GITHUB_URL }] },
 ];
 
 /* ---------- Swarms ---------- */

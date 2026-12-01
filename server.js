@@ -20,6 +20,8 @@ import * as git from './lib/git.js';
 import * as installer from './lib/installer.js';
 import * as repos from './lib/repos.js';
 import * as boards from './lib/boards.js';
+import * as thinktank from './lib/thinktank.js';
+import * as connections from './lib/connections.js';
 installer.extendPath();
 
 const VERSION = '1.0.0';
@@ -257,6 +259,19 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/playbook' && m === 'GET') return ok(res, { engines: playbook(user.id) });
 
   // ---- chats ----
+  // ---- connections (MCP servers) ----
+  if (p === '/api/connections' && m === 'GET') return ok(res, connections.view());
+  if (p === '/api/connections' && m === 'POST') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can add connections.' }); r = connections.add(b); if (r.error) return bad(res, r.error); store.log(user.id, 'connections', 'Connected ' + (b.name || b.preset)); return ok(res, r); }
+  if (p === '/api/connections/sync' && m === 'POST') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can do that.' }); return ok(res, connections.sync()); }
+  if ((mm = p.match(/^\/api\/connections\/([^/]+)\/signin$/)) && m === 'POST') { r = connections.signIn(mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/connections\/([^/]+)$/)) && m === 'DELETE') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can remove connections.' }); connections.remove(mm[1]); return ok(res); }
+  // ---- think tank ----
+  if (p === '/api/thinktank' && m === 'GET') return ok(res, { tanks: thinktank.all(user.id) });
+  if (p === '/api/thinktank' && m === 'POST') { r = thinktank.deploy(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/thinktank\/([^/]+)$/))) {
+    if (m === 'GET') { const t = thinktank.get(user.id, mm[1]); if (!t) return send(res, 404, { error: 'Not found' }); return ok(res, { tank: t }); }
+    if (m === 'DELETE') { thinktank.remove(user.id, mm[1]); return ok(res); }
+  }
   if (p === '/api/chats' && m === 'GET') return ok(res, { chats: chats.list(user.id) });
   if (p === '/api/chats' && m === 'POST') { const c = chats.create(user.id, b.engine, b.projectId); if (b.text) chats.send(user.id, c.id, b.text); return ok(res, { id: c.id }); }
   if ((mm = p.match(/^\/api\/chats\/([^/]+)$/))) {
@@ -363,7 +378,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {

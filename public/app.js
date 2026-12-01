@@ -65,6 +65,7 @@ const statusTag = (s) => `<span class="tag st-${h(s)}">${h(String(s || '').repla
 const sw = (on, attrs) => `<button type="button" role="switch" aria-checked="${on}" class="sw${on ? ' on' : ''}" ${attrs}></button>`;
 
 const ICON = {
+  thinktank: 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9.6 9.6l1.4 5.5M14.4 9.6L13 15.1M11 7h2',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', chats: 'M4 5h16v11H9l-5 4z', projects: 'M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
   workers: 'M4 6h16M4 12h16M4 18h10', reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', usage: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   playbook: 'M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5v3h7v-3c1-1 2.5-2.5 2.5-5a6 6 0 0 0-6-6zM9.5 21h5', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4',
@@ -86,7 +87,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -117,6 +118,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
   S_es.addEventListener('project', () => { if (['project', 'projects', 'home'].includes(route()[0])) softRefresh(); });
   S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(d.ask ? `${d.project}: “${d.title}” is waiting for your OK.` : `${d.project}: “${d.title}” is done.`); });
+  S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error) { toast(d.model + ' installed.'); softRefresh(); } });
 }
@@ -168,6 +170,7 @@ async function render(soft) {
     else if (view === 'chats') html = await vChats(r[1]);
     else if (view === 'projects') html = r[1] === 'new' ? await vNewProject() : await vProjects();
     else if (view === 'project') html = await vProject(r[1], r[2] || 'flow');
+    else if (view === 'thinktank') html = await vThinkTank(r[1]);
     else if (view === 'workers') html = await vWorkers();
     else if (view === 'run') html = await vRun(r[1]);
     else if (view === 'reports') html = await vReports(r[1]);
@@ -188,7 +191,7 @@ async function render(soft) {
 }
 
 function shell(view, inner) {
-  const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['settings', 'Settings']];
+  const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['thinktank', 'Think Tank'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['settings', 'Settings']];
   const cur = view === 'project' ? 'projects' : view === 'run' ? 'workers' : view;
   return `<div class="shell">
 <nav class="side pn" aria-label="Main">
@@ -330,12 +333,68 @@ async function vChats(id) {
   if (!chat) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">Start a chat</span><span class="muted small">Pick a chat on the left, press New chat, or just type in the bar at the top.</span></div></section></div>`;
   const pending = chat.messages.find((m) => m.pending);
   return `<div class="row">${list}<section class="pn col" style="flex:3 1 480px;min-width:0;gap:12px">
-  <div class="spread"><span class="hd" style="font-size:20px">${h(chat.title)}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="btn-danger" data-act="chat-del" data-id="${chat.id}">Delete</button></div></div>
+  <div class="spread"><span class="hd" style="font-size:20px">${h(chat.title)}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="tt-from-chat" data-id="${chat.id}" title="Send this conversation to several AIs to pressure-test it">Think Tank</button><button class="btn2 sm" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="btn-danger" data-act="chat-del" data-id="${chat.id}">Delete</button></div></div>
   <div class="row" style="gap:10px"><div class="field" style="flex:1 1 200px"><label class="lb" for="chE">ENGINE</label><select id="chE" class="inp" data-change="chat-engine" data-id="${chat.id}">${engOptions(installed, chat.engine)}</select></div>
   <div class="field" style="flex:1 1 200px"><label class="lb" for="chP">PROJECT KNOWLEDGE</label><select id="chP" class="inp" data-change="chat-project" data-id="${chat.id}"><option value="">Not in a project</option>${prj.projects.map((p) => `<option value="${p.id}" ${chat.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div>
   <div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai"><span class="typing" id="typing-${m.runId}">${h(ENG[m.engine] || '')} is working…</span></div>` : `<div class="msg ${m.role}" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${h(m.text)}</div>`).join('') : `<span class="muted small">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine])} and shows the reply here.</span>`}</div>
   <form data-form="chat-send" data-id="${chat.id}" style="display:flex;gap:10px;align-items:flex-end"><label for="chIn" class="sr">Message</label><textarea id="chIn" name="text" rows="2" class="inp" style="min-height:52px" placeholder="Message ${h(ENG[chat.engine])}" ${pending ? 'disabled' : ''}></textarea><button class="btn" style="border-radius:12px" ${pending ? 'disabled' : ''}>Send</button></form>
   </section></div>`;
+}
+
+// ---------- think tank ----------
+function md(src) {
+  const inline = (t) => h(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])_(.+?)_(?=[\s).,]|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const out = []; let list = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const line of String(src || '').split('\n')) {
+    let m;
+    if ((m = line.match(/^(#{1,4})\s+(.*)/))) { close(); const n = Math.min(4, m[1].length + 1); out.push(`<h${n}>${inline(m[2])}</h${n}>`); }
+    else if (/^\s*---+\s*$/.test(line)) { close(); out.push('<hr>'); }
+    else if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(m[1])}</li>`); }
+    else if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(m[1])}</li>`); }
+    else if (!line.trim()) close();
+    else { close(); out.push(`<p>${inline(line)}</p>`); }
+  }
+  close(); return out.join('');
+}
+
+async function vThinkTank(id) {
+  if (id && id !== 'new') return vTank(id);
+  const [{ tanks }, eng, prj] = await Promise.all([api('/api/thinktank'), engineChoices(), api('/api/projects')]);
+  const installed = eng.list || [];
+  const draft = S.tt || { idea: '', projectId: '', title: '' };
+  // tick up to three, preferring different makers so the panel doesn't all think alike
+  const pick = []; const seen = new Set();
+  for (const e of installed) { const fam = e.id.split(':')[0] + (e.id.startsWith('key:') ? e.name.split(' ')[0] : ''); if (!seen.has(fam) && pick.length < 3) { seen.add(fam); pick.push(e.id); } }
+  const past = tanks.length ? `<section class="pn col"><span class="lb">PAST THINK TANKS</span>${tanks.map((t) => `<a class="card" href="#/thinktank/${t.id}" style="text-decoration:none;color:var(--ink)"><div class="spread"><span style="font-weight:500">${h(t.title)}</span>${ttStatus(t.status)}</div><span class="mono small" style="color:var(--mut)">${t.engines.map((e) => h(ENG[e])).join(' · ')} · ${ago(t.createdAt)}</span></a>`).join('')}</section>` : '';
+  return `<h1 class="h1">Think Tank</h1>
+  <section class="pn col" style="gap:8px"><span class="say" style="font-size:19px">Get a second, third and fourth opinion.</span><span class="muted small">Milo sends your idea or plan to every AI you pick. <b>1.</b> Each one reviews it on its own: pressure test, ideas to make it stronger, pros and cons, a game plan. <b>2.</b> They read each other’s reviews and point out what they agree on and what the others missed. <b>3.</b> You get one document: the final consensus, plus what each AI said on its own.</span></section>
+  ${installed.length ? `<form data-form="tt-deploy" class="pn col">
+    <div class="field"><label class="lb" for="ttI">YOUR IDEA OR PLAN</label><textarea id="ttI" name="idea" class="inp" style="min-height:180px" placeholder="e.g. I want to start a mobile car-detailing business in Tampa. Here’s my plan…" required>${h(draft.idea)}</textarea></div>
+    <div class="row" style="gap:12px"><div class="field" style="flex:2 1 260px"><label class="lb" for="ttT">NAME (OPTIONAL)</label><input id="ttT" name="title" class="inp" value="${h(draft.title)}" placeholder="Short name for this Think Tank"></div>
+    <div class="field" style="flex:1 1 200px"><label class="lb" for="ttP">PROJECT (OPTIONAL)</label><select id="ttP" name="projectId" class="inp"><option value="">None</option>${prj.projects.map((p) => `<option value="${p.id}" ${draft.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div>
+    <div class="field"><span class="lb">WHO’S ON THE PANEL? (TWO OR MORE IS BEST)</span><div class="ttpick">${installed.map((e) => `<label class="check${pick.includes(e.id) ? ' on' : ''}"><input type="checkbox" name="eng" value="${h(e.id)}" ${pick.includes(e.id) ? 'checked' : ''}>${h(e.name)}</label>`).join('')}</div></div>
+    <span class="muted small">If you pick a project, the AIs also read its brief, and the final document is saved in the project’s 08_reports folder.</span>
+    <div class="err" id="formErr"></div>
+    <div><button class="btn">Deploy Think Tank</button></div>
+  </form>` : `<div class="empty"><span class="muted">Connect at least one AI first.</span><a href="#/settings/engines" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Connect an AI</a></div>`}
+  ${past}`;
+}
+const ttStatus = (s) => ({ round1: '<span class="tag" style="color:var(--b)">REVIEWING</span>', round2: '<span class="tag" style="color:var(--b)">AUDITING EACH OTHER</span>', round3: '<span class="tag" style="color:var(--b)">WRITING CONSENSUS</span>', done: '<span class="tag" style="color:var(--a)">DONE</span>', partial: '<span class="tag" style="color:var(--amber)">PARTLY DONE</span>', failed: '<span class="tag" style="color:var(--red)">FAILED</span>' }[s] || '');
+
+async function vTank(id) {
+  const { tank: t } = await api('/api/thinktank/' + id);
+  const live = /^round/.test(t.status);
+  const cell = (n, e) => { const st = t.steps[`${n}:${e}`]; if (!st) return '<span class="muted small">—</span>'; const lbl = { running: 'Working…', done: 'Done', failed: 'Didn’t finish' }[st.status]; const col = st.status === 'done' ? 'var(--a)' : st.status === 'failed' ? 'var(--red)' : 'var(--b)'; return st.runId ? `<a href="#/run/${st.runId}" class="tag" style="color:${col};text-decoration:none">${lbl.toUpperCase()}</a>` : `<span class="tag" style="color:${col}">${lbl.toUpperCase()}</span>`; };
+  const lead = t.engines.find((e) => t.steps[`3:${e}`]);
+  return `<div><a href="#/thinktank" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← Think Tank</a></div>
+  <section class="pn col" style="gap:10px"><div class="spread"><h1 class="h1" style="font-size:26px;margin:0">${h(t.title)}</h1>${ttStatus(t.status)}</div>
+  ${t.error ? `<div class="err">${h(t.error)}</div>` : ''}
+  <div class="tablewrap"><table><thead><tr><th>AI</th><th>1 · OWN REVIEW</th><th>2 · AUDIT OF OTHERS</th><th>3 · CONSENSUS</th></tr></thead><tbody>${t.engines.map((e) => `<tr><td>${h(ENG[e])}</td><td>${cell(1, e)}</td><td>${cell(2, e)}</td><td>${e === lead ? cell(3, e) : '<span class="muted small">—</span>'}</td></tr>`).join('')}</tbody></table></div>
+  ${live ? `<span class="muted small">This takes a few minutes. You can leave this page — Milo lets you know when it’s done.</span>` : ''}
+  ${t.savedTo ? `<span class="muted small">Saved in your project: <span class="mono">${h(t.savedTo)}</span></span>` : ''}
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${t.final ? `<button class="btn sm" data-act="tt-download" data-name="Think Tank - ${h(t.title)}">Download</button><button class="btn2 sm" data-act="tt-copy">Copy text</button>` : ''}${!REMOTE ? `<button class="btn2 sm" data-act="open-folder" data-path="${h(t.dir)}">Open folder</button>` : ''}<button class="btn-danger" data-act="tt-del" data-id="${t.id}">Remove</button></div></section>
+  ${t.final ? `<section class="pn mdoc">${md(t.final)}</section><pre id="ttRaw" hidden>${h(t.final)}</pre>` : ''}`;
 }
 
 // ---------- projects ----------
@@ -424,7 +483,7 @@ async function vProject(id, tab) {
   }
   return `<div><a href="#/projects" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← All projects</a></div>
   <section class="pn spread" style="padding:22px 24px"><div style="min-width:0;flex:1 1 300px"><h1 class="h1" style="font-size:30px">${h(p.name)}</h1><span class="mono small" style="color:var(--mut);word-break:break-all">${h(p.dir)}</span></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="open-folder" data-path="${h(p.dir)}">Open folder</button><button class="btn-danger" data-act="proj-archive" data-id="${p.id}">Remove from ${h(sysName())}</button></div></section>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="tt-from-project" data-id="${p.id}">Deploy Think Tank</button><button class="btn2 sm" data-act="open-folder" data-path="${h(p.dir)}">Open folder</button><button class="btn-danger" data-act="proj-archive" data-id="${p.id}">Remove from ${h(sysName())}</button></div></section>
   <div class="tabs" role="group" aria-label="Project view">${tabs.map(([k, l]) => `<a href="#/project/${p.id}/${k}" class="chip${tab === k ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${l}${k === 'handoffs' && handoffs.length ? ' · ' + handoffs.length : ''}</a>`).join('')}</div>
   ${body}`;
 }
@@ -478,7 +537,7 @@ async function vPlaybook() {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -559,6 +618,18 @@ async function vSettings(tab) {
     body = `<section class="pn col" style="max-width:720px"><span class="lb okc">YOUR COMPUTERS</span><span class="muted small">This app can reach every computer you paired. Each one runs its own projects.</span>
     ${pairs().map((p) => `<div class="spread" style="padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(p.name)}</b>${p.channel === cur ? ' <span class="tag okc">IN USE</span>' : ''}<br><span class="mono small" style="color:var(--mut)">${h(p.platform === 'win32' ? 'Windows' : p.platform === 'darwin' ? 'Mac' : p.platform || '')}</span></span><span style="display:flex;gap:6px">${p.channel === cur ? '' : `<button class="btn sm" data-act="switch-pc" data-v="${h(p.channel)}">Switch</button>`}${p.channel === cur ? '<button class="btn-danger" data-act="unpair">Forget</button>' : ''}</span></div>`).join('')}
     <span class="lb" style="margin-top:8px">ADD ANOTHER COMPUTER</span><span class="muted small">Install Milo on it, open <b>Settings \u203a Phone</b>, turn on phone access and scan its QR code with this phone.</span></section>`;
+  } else if (tab === 'connections' && admin && !REMOTE) {
+    const c = await api('/api/connections');
+    const AIN = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
+    body = `<section class="pn col" style="gap:8px"><span class="lb okc">CONNECTIONS</span><span class="muted small">Plug outside services into your AIs — make images and video with Higgsfield, 3D models with Tripo, scenes in Blender, or anything else that offers an <b>MCP server</b> (most AI tools do now). ${h(sysName())} adds each one to ${c.ais.length ? c.ais.map((a) => AIN[a]).join(', ') : 'Claude Code, Codex and Gemini CLI'}, so every task can use it. Connections work with those three AIs.</span>
+      ${c.ais.length ? '' : `<div class="err">Install Claude Code, Codex or Gemini CLI first: <a href="#/settings/engines">Settings › Engines</a>.</div>`}</section>
+    ${c.connections.length ? `<section class="pn col"><div class="spread"><span class="lb">CONNECTED</span><button class="btn2 sm" data-act="conn-sync">Re-connect to my AIs</button></div>${c.connections.map((x) => `<div class="card"><div class="spread"><span style="font-weight:600">${h(x.name)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${x.signIn ? `<button class="btn sm" data-act="conn-signin" data-id="${x.id}">Sign in</button>` : ''}<button class="btn-danger" data-act="conn-del" data-id="${x.id}" data-name="${h(x.name)}">Remove</button></span></div>${x.what ? `<span class="muted small">${h(x.what)}</span>` : ''}<span class="mono small" style="color:var(--mut);word-break:break-all">${h(x.url || x.command)}</span><span class="small">${Object.entries(x.results).map(([a, v]) => v === 'ok' ? `<span class="tag" style="color:var(--a)">${h(AIN[a] || a)} ✓</span>` : `<span class="tag" style="color:var(--amber)" title="${h(v)}">${h(AIN[a] || a)} — didn’t connect</span>`).join(' ')}</span></div>`).join('')}</section>` : ''}
+    <section class="pn col"><span class="lb">READY TO CONNECT</span><div class="grid">${c.presets.map((x) => `<div class="card"><span style="font-weight:600">${h(x.name)}</span><span class="muted small">${h(x.what)}</span>${x.needs && !c.tools[x.needs] ? `<span class="small" style="color:var(--amber)">Needs ${x.needs === 'uv' ? '“uv” (free, from astral.sh/uv)' : 'Node.js'} on this computer.</span>` : ''}<div style="display:flex;gap:8px;margin-top:auto">${x.added ? '<span class="tag" style="color:var(--a)">CONNECTED</span>' : `<button class="btn sm" data-act="conn-add" data-v="${x.key}" ${c.ais.length ? '' : 'disabled'}>Connect</button>`}<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="${h(x.site)}" target="_blank" rel="noopener noreferrer">About</a></div></div>`).join('')}</div></section>
+    <section class="pn col" style="max-width:820px"><span class="lb">ADD ANY MCP SERVER</span><span class="muted small">Find a service’s MCP details on its website (look for “MCP” or “connect to Claude”). Paste its web address, or the command it says to run.</span>
+      <form data-form="conn-custom" class="col" style="gap:12px"><div class="field"><label class="lb" for="cn">NAME</label><input id="cn" name="name" class="inp" placeholder="e.g. My CRM" required></div>
+      <div class="row" style="gap:12px"><div class="field" style="flex:1 1 280px"><label class="lb" for="cu">WEB ADDRESS</label><input id="cu" name="url" class="inp mono" placeholder="https://example.com/mcp"></div><div class="field" style="flex:1 1 280px"><label class="lb" for="cc">OR COMMAND</label><input id="cc" name="command" class="inp mono" placeholder="npx -y some-mcp-server"></div></div>
+      <details><summary class="small">It needs an API key</summary><div class="row" style="gap:12px;margin-top:10px"><div class="field" style="flex:1 1 200px"><label class="lb" for="ckn">KEY NAME</label><input id="ckn" name="secretName" class="inp mono" placeholder="Authorization (web) or API_KEY (command)"></div><div class="field" style="flex:2 1 280px"><label class="lb" for="ckv">KEY</label><input id="ckv" name="secret" type="password" class="inp mono" autocomplete="off"></div></div><span class="muted small">The key is stored encrypted in ${h(sysName())} and in your AIs’ own settings on this computer.</span></details>
+      <div class="err" id="formErr"></div><div><button class="btn" ${c.ais.length ? '' : 'disabled'}>Connect</button></div></form></section>`;
   } else if (tab === 'repos') {
     body = await vRepos(route()[2] || 'tools');
   } else if (tab === 'control' && admin && !REMOTE) {
@@ -769,7 +840,13 @@ document.addEventListener('submit', async (ev) => {
   const fail = (e) => { if (errEl) errEl.textContent = e.message; else toast(e.message); };
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   try {
-    if (kind === 'register') {
+    if (kind === 'conn-custom') {
+      const r = await api('/api/connections', { method: 'POST', body: v });
+      toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); return;
+    } else if (kind === 'tt-deploy') {
+      const r = await api('/api/thinktank', { method: 'POST', body: { idea: v.idea, title: v.title, projectId: v.projectId, engines: fd.getAll('eng') } });
+      S.tt = null; toast('Think Tank deployed. Each AI is reviewing it now.'); go('thinktank/' + r.id); return;
+    } else if (kind === 'register') {
       S.signup.email = v.email;
       if (v.password !== v.password2) throw new Error('The two passwords don\u2019t match.');
       try { const r = await api('/api/auth/register', { method: 'POST', body: { email: v.email, password: v.password, invite: v.invite } }); S.user = r.user; S.meta.hasUsers = true; connect(); location.hash = '/'; render(); }
@@ -845,6 +922,15 @@ document.addEventListener('click', async (ev) => {
   const a = b.dataset.act, d = b.dataset;
   try {
     if (a === 'retry') { boot(); }
+    else if (a === 'conn-add') { b.disabled = true; b.textContent = 'Connecting…'; const r = await api('/api/connections', { method: 'POST', body: { preset: d.v } }); toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); }
+    else if (a === 'conn-del') { if (!confirmBox(`Disconnect ${d.name} from your AIs?`)) return; await api('/api/connections/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'conn-signin') { const r = await api(`/api/connections/${d.id}/signin`, { method: 'POST' }); toast(r.note); }
+    else if (a === 'conn-sync') { b.disabled = true; await api('/api/connections/sync', { method: 'POST' }); toast('Done.'); render(true); }
+    else if (a === 'tt-from-chat') { const { chat } = await api('/api/chats/' + d.id); S.tt = { idea: chat.messages.filter((m) => !m.pending && !m.error).map((m) => `${m.role === 'you' ? 'Me' : 'AI'}: ${m.text}`).join('\n\n').slice(-20000), projectId: chat.projectId || '', title: chat.title }; go('thinktank/new'); }
+    else if (a === 'tt-from-project') { S.tt = { idea: '', projectId: d.id, title: '' }; go('thinktank/new'); }
+    else if (a === 'tt-del') { if (!confirmBox('Remove this Think Tank from the list? The files it saved stay on your computer.')) return; await api('/api/thinktank/' + d.id, { method: 'DELETE' }); go('thinktank'); }
+    else if (a === 'tt-copy') { const t = document.getElementById('ttRaw'); if (t) { await navigator.clipboard.writeText(t.textContent); toast('Copied.'); } }
+    else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }
     else if (a === 'unpair') { if (!confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
     else if (a === 'switch-pc') { LS.set('active', d.v); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); }
     else if (a === 'always') { await api('/api/always', { method: 'POST', body: { [d.k]: d.v === '1' } }); render(true); }

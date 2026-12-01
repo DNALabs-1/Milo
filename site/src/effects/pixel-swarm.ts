@@ -1,5 +1,5 @@
 /*
- * Pixel Swarm — a pixel background for canvas 2D (drawn as a swarm of little drones for Milo).
+ * Pixel Swarm — a pixel background for canvas 2D (drawn as twinkling sparks of light for Milo).
  * © Ubernatural. Written from scratch; no third-party code.
  *
  * Usage:
@@ -61,37 +61,16 @@ function cellTint(i: number, j: number, k: number) {
 /* ------------------------------------------------------------------ */
 
 // Zones returned by anatomy(): 0 nothing, then the ids below.
-const Z_BODY = 1, Z_HEAD = 2, Z_FEELER = 3, Z_EDGE = 4, Z_WING = 5, Z_CORE = 6, Z_SPOT = 7, Z_VEIN = 8;
+const Z_HEAD = 2, Z_FEELER = 3, Z_EDGE = 4, Z_WING = 5, Z_CORE = 6, Z_SPOT = 7, Z_VEIN = 8;
 
-// Milo: the swarm is drawn as small pixel drones (agents) instead of butterflies.
-// A body with a front light, four arms, and four rotors whose blades turn as `open` changes.
-const ROTOR = 5.4; // rotor hub distance on each axis from the centre
-const ROTOR_R = 4.1;
+// Milo: the swarm is drawn as small twinkling sparks of light — no creatures.
+// A bright core, four rays that grow and shrink with the beat (`open`), and a faint halo.
 function anatomy(x: number, y: number, open: number): number {
   const ax = Math.abs(x), ay = Math.abs(y);
-
-  // body: a rounded block with a light at the front
-  if (ax < 2.7 && ay < 2.3 && !(ax > 2.0 && ay > 1.6)) {
-    if (x > 1.3 && ay < 0.75) return Z_SPOT;
-    if (ax > 2.0 || ay > 1.6) return Z_EDGE;
-    return Z_CORE;
-  }
-
-  // rotors
-  const dx = ax - ROTOR, dy = ay - ROTOR;
-  const d = Math.hypot(dx, dy);
-  if (d < ROTOR_R) {
-    if (d < 1.0) return Z_HEAD;
-    if (d > ROTOR_R - 0.55) return Z_EDGE;
-    // two blades, turning with the beat; mirrored rotors spin the other way
-    const turn = open * Math.PI + (Math.sign(x) * Math.sign(y) > 0 ? 0 : Math.PI / 2);
-    const across = Math.abs(dx * Math.sin(turn) - dy * Math.cos(turn));
-    if (across < 0.75) return Z_WING;
-    return 0;
-  }
-
-  // arms from the body to each rotor
-  if (ax < ROTOR && ay < ROTOR && Math.abs(ax - ay) < 0.8) return Z_BODY;
+  const ray = 2.2 + 2.6 * open;
+  if (ax + ay < 1.3) return Z_CORE;
+  if ((ay < 0.55 && ax < ray) || (ax < 0.55 && ay < ray)) return Z_WING;
+  if (ax + ay < 2.6) return Z_EDGE;
   return 0;
 }
 

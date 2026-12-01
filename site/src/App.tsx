@@ -14,6 +14,7 @@ import Swarms from "./sections/Swarms";
 export default function App() {
   // Bumped on every "Build" — restarts the scripted build in the product window.
   const [run, setRun] = useState(0);
+  const [asked, setAsked] = useState("");
 
   // The page mounts when the preloader hands over, so every entrance animation starts then.
   // With reduced motion there is no intro: the page is simply there.
@@ -22,7 +23,8 @@ export default function App() {
 
   // prompt: the text from the field; images: the attached File objects. Send them to your backend here
   // (they are prefixed with _ only because nothing reads them yet).
-  const build = (_prompt: string, _images: File[]) => {
+  const build = (prompt: string, _images: File[]) => {
+    setAsked(prompt);
     setRun((n) => n + 1);
     // let the butterflies scatter first, then bring the product window into view
     setTimeout(() => {
@@ -40,7 +42,7 @@ export default function App() {
           <Header />
           <main>
             <Hero onBuild={build} />
-            <Process runKey={run} />
+            <Process runKey={run} prompt={asked} />
             <Swarms />
             <Capabilities />
             <Impact />
