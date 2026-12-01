@@ -170,7 +170,7 @@ async function api(req, res, url, user, token, preBody) {
     if (r.error) return bad(res, r.error); store.log(user.id, 'install', `Installing ${tool}`); return ok(res, r);
   }
   if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login$/)) && m === 'POST') { r = installer.openLogin(mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
-  if (p === '/api/repos' && m === 'GET') return ok(res, { repos: repos.all(user.id), git: !!sys.which('git') });
+  if (p === '/api/repos' && m === 'GET') return ok(res, { repos: repos.all(user.id), categories: repos.CATEGORIES, git: !!sys.which('git') });
   if (p === '/api/repos' && m === 'POST') { r = await repos.add(user.id, b.repo); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/repos/install' && m === 'POST') { const uid = user.id; r = repos.install(user.id, String(b.full || ''), (x) => events.emit(uid, 'repo', x)); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/repos/uninstall' && m === 'POST') { r = repos.uninstall(user.id, String(b.full || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
