@@ -1167,6 +1167,13 @@ main {
 .orch-title { line-height: 1.02; }
 .orch-lead { max-width: 720px; margin: 18px auto 0; }
 .orch-stage { width: 100%; padding: 18px; border-radius: 28px; background: radial-gradient(60% 80% at 50% 50%, rgba(68,97,255,.10), transparent 70%), rgba(255,255,255,.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 40px 120px rgba(0,0,0,.45); }
+.orch-steps { display: flex; gap: 6px; padding: 2px 2px 12px; flex-wrap: wrap; }
+.orch-step { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; color: var(--mute); background: rgba(255,255,255,.04); transition: all .3s var(--spring); }
+.orch-step span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; background: rgba(255,255,255,.08); color: #cfd3e0; }
+.orch-step em { font-style: normal; }
+.orch-step.past { color: #cfd3e0; } .orch-step.past span { background: rgba(74,222,128,.2); color: #4ade80; }
+.orch-step.on { color: #fff; background: rgba(68,97,255,.22); box-shadow: inset 0 0 0 1px rgba(138,162,255,.5); } .orch-step.on span { background: #4461ff; color: #fff; }
+.orch-say { font-size: 15.5px; color: #dfe2ec; margin: 0; min-height: 2.6em; } .orch-say b { color: #8aa2ff; margin-right: 6px; }
 .orch-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 6px 10px; flex-wrap: wrap; }
 .orch-phase { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
 .orch-phase i { width: 8px; height: 8px; border-radius: 50%; background: #6b6f80; }
@@ -1198,4 +1205,4 @@ main {
 .orch-point b { font-size: 20px; letter-spacing: -.03em; }
 .orch-point p { font-size: 15px; color: var(--mute); line-height: 1.45; }
 @media (max-width: 1023px) { .orch-stats { grid-template-columns: 1fr 1fr; } .orch-points { grid-template-columns: 1fr; } .orch-label small { display: none; } .orch-label b { font-size: 11px; } .l-squad { display: none; } }
-@media (max-width: 699px) { .l-job, .l-done { display: none; } .orch-label b { font-size: 12px; } }
+@media (max-width: 699px) { .orch-steps { flex-wrap: nowrap; gap: 4px; } .orch-step { padding: 4px; } .orch-step em { display: none; } .orch-step.on { padding-right: 10px; } .orch-step.on em { display: inline; } .orch-say { font-size: 14.5px; min-height: 3.9em; } .orch-stage { padding: 12px; } }
