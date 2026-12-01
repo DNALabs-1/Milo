@@ -107,12 +107,12 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
     <section className="hero" id="top">
       <div className="hero-inner">
         <div className="hero-copy">
-          <Reveal as="p" effect="fade-up" delay={60} className="hero-badge"><i /> Free for now · Mac &amp; Windows · Works with every AI</Reveal>
+          <Reveal as="p" effect="fade-up" delay={60} className="hero-badge"><i /> Free for now · Orchestrated AI swarms · Mac &amp; Windows</Reveal>
           <h1 className="t-large" data-swarm-quiet>
             <SplitText text="Where all your projects live" effect="rise" stagger={22} delay={150} />
           </h1>
           <Reveal as="p" effect="blur" delay={650} className="t-body1 hero-lead" data-swarm-quiet>
-            All your AI in one simple app. Tell Milo what you want in plain words — it picks the right AI and gets it done for you. Free, and it stays on your computer.
+            All your AI in one simple app. Tell Milo what you want and it sends an orchestrated swarm of AI agents to get it done — fast, checked, and on your own computer.
           </Reveal>
         </div>
 

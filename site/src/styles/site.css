@@ -1161,3 +1161,41 @@ main {
 .pw-pill { font-size: 11.5px; padding: 6px 10px; }
 @media (max-width: 1023px) { .pw-panels { grid-template-columns: 1fr 1fr; height: auto; } }
 @media (max-width: 599px) { .pw-panels { grid-template-columns: 1fr; } }
+
+/* Orchestrated swarms */
+.orch .section-head { max-width: 900px; }
+.orch-title { line-height: 1.02; }
+.orch-lead { max-width: 720px; margin: 18px auto 0; }
+.orch-stage { width: 100%; padding: 18px; border-radius: 28px; background: radial-gradient(60% 80% at 50% 50%, rgba(68,97,255,.10), transparent 70%), rgba(255,255,255,.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 40px 120px rgba(0,0,0,.45); }
+.orch-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 6px 10px; flex-wrap: wrap; }
+.orch-phase { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.orch-phase i { width: 8px; height: 8px; border-radius: 50%; background: #6b6f80; }
+.orch-phase.on i { background: #4ade80; animation: live-ping 1.8s ease-out infinite; }
+.orch-mode { font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 99px; background: rgba(74,222,128,.1); color: #4ade80; }
+.orch-canvas { position: relative; width: 100%; border-radius: 20px; overflow: hidden; background: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px) 0 0 / 22px 22px, #07080d; }
+.orch-canvas canvas { display: block; width: 100%; }
+.orch-label { position: absolute; display: flex; flex-direction: column; line-height: 1.2; pointer-events: none; }
+.orch-label b { font-size: 14px; } .orch-label small { font-size: 12px; color: var(--mute); }
+.l-job { left: 2%; top: 50%; transform: translateY(-50%); padding: 10px 14px; border-radius: 14px; background: #fff; color: #0d1016; }
+.l-job small { color: #4b5060; }
+.l-milo { left: var(--mx, 25%); top: 61%; transform: translateX(-50%); text-align: center; align-items: center; }
+.l-squad { left: 39%; }
+.l-squad b { color: var(--c); }
+.l-squad em { font-style: normal; font-weight: 500; color: var(--mute); margin-left: 4px; }
+.l-audit { left: var(--ax, 75%); top: 61%; transform: translateX(-50%); text-align: center; align-items: center; }
+.l-audit b { color: #fbbf24; }
+.l-done { right: 2%; top: 50%; transform: translateY(-50%) scale(.9); padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.06); opacity: .35; transition: all .5s var(--spring); }
+.l-done.on { opacity: 1; transform: translateY(-50%) scale(1); background: #4ade80; color: #04220f; }
+.l-done.on small { color: #0b4a22; }
+.orch-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding-top: 12px; }
+.orch-stats div { padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.035); display: flex; flex-direction: column; gap: 4px; }
+.orch-stats b { font-size: 34px; font-weight: 600; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.orch-stats b i { font-style: normal; font-size: 16px; color: var(--mute); font-weight: 500; }
+.orch-stats small { font-size: 13px; color: var(--mute); }
+.orch-points { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.orch-point { padding: 20px; border-radius: 22px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 8px; }
+.orch-point span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-family: var(--mono); font-size: 13px; background: linear-gradient(140deg, #8aa2ff, #4461ff); }
+.orch-point b { font-size: 20px; letter-spacing: -.03em; }
+.orch-point p { font-size: 15px; color: var(--mute); line-height: 1.45; }
+@media (max-width: 1023px) { .orch-stats { grid-template-columns: 1fr 1fr; } .orch-points { grid-template-columns: 1fr; } .orch-label small { display: none; } .orch-label b { font-size: 11px; } .l-squad { display: none; } }
+@media (max-width: 699px) { .l-job, .l-done { display: none; } .orch-label b { font-size: 12px; } }

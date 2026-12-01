@@ -10,6 +10,7 @@ import Preloader from "./sections/Preloader";
 import Pricing from "./sections/Pricing";
 import Process from "./sections/Process";
 import Modes from "./sections/Modes";
+import Orchestra from "./sections/Orchestra";
 import Swarms from "./sections/Swarms";
 
 export default function App() {
@@ -43,6 +44,7 @@ export default function App() {
           <Header />
           <main>
             <Hero onBuild={build} />
+            <Orchestra />
             <Process runKey={run} prompt={asked} />
             <Modes />
             <Swarms />

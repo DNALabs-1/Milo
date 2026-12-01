@@ -84,6 +84,7 @@ export const NODE_URL = "https://nodejs.org/en/download";
 /* ---------- Copy ---------- */
 export const NAV: Array<{ label: string; href: string }> = [
   { label: "How it works", href: "#product" },
+  { label: "Swarms", href: "#swarms-power" },
   { label: "Teams", href: "#swarms" },
   { label: "Features", href: "#features" },
   { label: "Connections", href: "#connections" },
