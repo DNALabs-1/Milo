@@ -1,0 +1,29 @@
+@font-face {
+  font-family: "Host Grotesk";
+  src: url("/fonts/HostGrotesk-Variable.woff2") format("woff2");
+  font-weight: 300 800;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
+/* The window clips the 1440 × 1080 stage, so a phone never widens its layout to fit it; the engine centres and
+   scales the stage inside it */
+body {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  overflow: hidden;
+}

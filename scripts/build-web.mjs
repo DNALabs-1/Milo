@@ -1,8 +1,10 @@
 // Builds the website Vercel serves:
-//   /            landing + download page
+//   /            landing + download page (site/, a Vite + React build; falls back to web/index.html)
+//   /board/      the live agent board shown on the landing page (board/, a Vite + React build)
 //   /app/        the phone web app (same screens as Milo, talking through the encrypted relay)
 //   /download/milo.zip   the app people install, zipped fresh from this repo
-// No dependencies: run with `node scripts/build-web.mjs`.
+// Run `npm run build` inside site/ and board/ first (vercel.json does this); this script then
+// copies their output in. The app and the download need no dependencies.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -17,7 +19,12 @@ const cp = (from, to) => { fs.mkdirSync(path.dirname(path.join(OUT, to)), { recu
 
 // ---- website ----
 mk('app'); mk('download');
-for (const f of fs.readdirSync(path.join(ROOT, 'web'))) cp('web/' + f, f);
+const copyDir = (from, to) => fs.cpSync(path.join(ROOT, from), path.join(OUT, to), { recursive: true });
+const SITE = fs.existsSync(path.join(ROOT, 'site/dist/index.html'));
+if (SITE) copyDir('site/dist', '.');
+else for (const f of fs.readdirSync(path.join(ROOT, 'web'))) cp('web/' + f, f);
+if (fs.existsSync(path.join(ROOT, 'board/dist/index.html'))) copyDir('board/dist', 'board');
+else console.warn('board/dist is missing: run `npm run build` in board/ to include the live agent board.');
 for (const f of ['app.js', 'app.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
 for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) if (fs.existsSync(path.join(ROOT, 'web', f))) cp('web/' + f, 'app/' + f);
 fs.writeFileSync(path.join(OUT, 'app/config.js'), `window.MILO_REMOTE = true;\nwindow.MILO_RELAY = ${JSON.stringify({ url: RELAY.url, key: RELAY.key })};\n`);
@@ -70,4 +77,4 @@ const end = Buffer.alloc(22);
 end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
 end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
 fs.writeFileSync(path.join(OUT, 'download/milo.zip'), Buffer.concat([...local, cd, end]));
-console.log(`Built dist/ (${files.length} files in the download).`);
+console.log(`Built dist/ (${SITE ? 'new' : 'old'} landing page, ${files.length} files in the download).`);

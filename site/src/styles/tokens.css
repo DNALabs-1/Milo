@@ -1,0 +1,33 @@
+/* ==========================================================================
+   QIRA — landing page
+   1. Tokens (this file)
+   site.css: 2. Base   3. Type   4. Shared pieces   5. Sections   6. Motion
+   7. Smaller screens   8. Reduced motion
+   ========================================================================== */
+
+/* 1. TOKENS ---------------------------------------------------------------- */
+:root {
+  --bg: #0a0a0c;
+  --ink: #faf9f6;
+  --ink-dark: #0d1016;
+  --mute: #8f919b;
+  --dim: #71737d;
+  --accent: #4461ff;
+  --accent-soft: #7693ff;
+  --accent-text: #5875ff;
+  --panel: #0a0d13;
+  --surface: rgba(250, 249, 246, 0.02);
+  --surface-2: rgba(240, 239, 236, 0.08);
+
+  --sans: "Geist Variable", "Geist", system-ui, -apple-system, sans-serif;
+  --mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --code: "JetBrains Mono", var(--mono);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --pad: 80px;
+  --page: 1440px;
+  --anchor-gap: 120px; /* where a section stops under the fixed header when you jump to it */
+}
+

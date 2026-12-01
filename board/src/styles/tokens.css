@@ -1,0 +1,17 @@
+/* Atelier Nord: one dark board. Colours the stylesheet and the engine share (the engine mirrors them in lib/theme.ts) */
+:root {
+  --ui: "Host Grotesk", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+  /* ground and ink */
+  --bg: #09090a;
+  --ink: #0b0b0c;
+  /* text: primary, secondary, tertiary */
+  --t1: #ededec;
+  --t2: rgba(237, 237, 236, 0.56);
+  --t3: rgba(237, 237, 236, 0.34);
+  /* amber = needs a person, mint = done / live */
+  --am: #ffb547;
+  --mint: #7fe3b5;
+  /* hairlines */
+  --ln: rgba(255, 255, 255, 0.07);
+}

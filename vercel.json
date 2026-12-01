@@ -1,21 +1,59 @@
 {
-  "buildCommand": "node scripts/build-web.mjs",
+  "buildCommand": "npm run build --prefix site && npm run build --prefix board && node scripts/build-web.mjs",
   "outputDirectory": "dist",
-  "installCommand": "echo no-install",
+  "installCommand": "npm ci --prefix site && npm ci --prefix board",
   "framework": null,
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!board/).*)",
       "headers": [
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self' wss://tllqhibgtcyjdxpkxbdg.supabase.co; frame-ancestors 'none'" }
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' wss://tllqhibgtcyjdxpkxbdg.supabase.co; frame-src 'self'; frame-ancestors 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/board/(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"
+        }
       ]
     },
     {
       "source": "/download/(.*)",
-      "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"Milo.zip\"" }]
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"Milo.zip\""
+        }
+      ]
     }
   ]
 }
