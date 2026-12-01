@@ -1,0 +1,168 @@
+.pricing {
+  padding-block: clamp(110px, 12vw, 170px) clamp(60px, 8vw, 110px);
+}
+.plans {
+  margin: 56px auto 0;
+  max-width: 972px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* the reveal: until the cards are 35% on screen each white top waits below its card (--dy, measured) and the
+   body is hidden; then the tops rise (1 s, 0.12 s apart) and the body fades up line by line (--d0 / --d1 delays) */
+.plans .top {
+  transition: transform 1s var(--ease-out-soft);
+  transition-delay: var(--d0, 0s);
+}
+.plans .body > * {
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s var(--ease-out-soft);
+  transition-delay: var(--d1, 0s);
+}
+.plans[data-armed]:not([data-in]) .top {
+  transform: translateY(var(--dy, 320px));
+}
+.plans[data-armed]:not([data-in]) .body > * {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.plan {
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid #eeeeee;
+  border-radius: 22px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.top {
+  background: var(--white);
+  border-radius: 18px;
+  padding: 24px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mark {
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 16px;
+}
+.top h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 500 19px/1.2 var(--body);
+  letter-spacing: -0.015em;
+}
+.top p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  height: 2.8em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+}
+.body {
+  padding: 26px 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  flex: 1;
+}
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.price b {
+  font: 500 40px/1 var(--display);
+  letter-spacing: -0.05em;
+}
+.price span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.body .cta {
+  align-self: flex-start;
+  border-radius: 10px;
+}
+.rule {
+  border: 0;
+  border-top: 1.5px dotted #cfcfcf;
+  margin: 6px 0 0;
+}
+.inc {
+  font-size: 14px;
+  color: var(--muted);
+}
+.feat {
+  list-style: none;
+  margin: -6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 15px;
+}
+.feat li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.feat svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* the middle plan, in black */
+.plan.dark {
+  background: linear-gradient(180deg, #1b1b1b 0%, #000 100%);
+  border-color: #000;
+  color: var(--white);
+}
+.plan.dark .top {
+  background: #2b2b2b;
+}
+.plan.dark .top p,
+.plan.dark .price span,
+.plan.dark .inc {
+  color: var(--muted-dark);
+}
+.plan.dark .rule {
+  border-top-color: #444;
+}
+
+@media (max-width: 900px) {
+  .plans {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 420px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plans .top,
+  .plans .body > * {
+    transition: none;
+  }
+}
+
+.stepN {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font: 600 12px/1 var(--body);
+  background: rgba(127, 127, 127, 0.16);
+}

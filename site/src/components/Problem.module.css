@@ -1,0 +1,78 @@
+/* the black slab under the stage, with rounded bottom corners */
+.problem {
+  position: relative;
+  z-index: 2;
+  background: var(--black);
+  color: var(--white);
+  border-radius: 0 0 var(--slab-radius) var(--slab-radius);
+  padding-block: clamp(96px, 12vw, 150px);
+}
+.big {
+  margin: 0;
+  font: 500 clamp(38px, 6.9vw, 100px)/1.02 var(--display);
+  letter-spacing: -0.07em;
+}
+/* each word lights up as the headline scrolls through the screen */
+.w {
+  position: relative;
+  display: inline-block;
+  opacity: 0.16;
+  transition: opacity 0.5s ease;
+}
+.w[data-on] {
+  opacity: 1;
+}
+.ready {
+  background: linear-gradient(180deg, #ff8a1f 0%, #ffb12e 55%, #ffcf45 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.w.asleep {
+  color: #2a2a2a;
+  opacity: 1;
+}
+
+/* the two floating marks: an orange one over "companies.", the silver sleeping one over "The" */
+.tileOn {
+  position: absolute;
+  left: 20%;
+  top: -34%;
+  width: 0.52em;
+  height: 0.52em;
+  transform: rotate(-14deg);
+  filter: drop-shadow(0 0 0.22em rgba(255, 140, 30, 0.5));
+  animation: bob 5s ease-in-out infinite;
+  pointer-events: none;
+}
+.tileOff {
+  position: absolute;
+  left: 62%;
+  top: -36%;
+  width: 0.6em;
+  height: 0.6em;
+  transform: rotate(8deg);
+  filter: grayscale(1) brightness(0.75);
+  animation: bob 6s ease-in-out infinite reverse;
+  pointer-events: none;
+  filter: drop-shadow(0 0.05em 0.08em rgba(0, 0, 0, 0.6));
+}
+@keyframes bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -0.06em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tileOn,
+  .tileOff {
+    animation: none;
+  }
+  .w {
+    transition: none;
+  }
+}

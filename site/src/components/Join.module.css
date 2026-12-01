@@ -1,0 +1,70 @@
+.join {
+  position: relative;
+  padding-block: clamp(40px, 6vw, 80px) clamp(150px, 15vw, 220px);
+  overflow-x: clip;
+}
+/* the ASCII field: bottom and height are set in code so it runs on under the footer's rounded corners */
+.field {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(170px, 19vw, 270px);
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+.art {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.giant {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: 500 calc(clamp(96px, 17.7vw, 255px) * var(--name-fit)) / 0.92 var(--display);
+  letter-spacing: -0.05em;
+  text-align: center;
+}
+.ln {
+  position: relative;
+  display: block;
+}
+.tx {
+  position: relative;
+  display: block;
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
+  background: linear-gradient(180deg, #1a1a1a 10%, #474747 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* the metal mark, centred over the two lines; drag sideways to turn it */
+.logo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(620px, 92vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.logo.drag {
+  cursor: grabbing;
+}
+.cta {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: clamp(48px, 6vw, 80px);
+}

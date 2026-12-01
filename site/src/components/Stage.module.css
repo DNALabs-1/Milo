@@ -1,0 +1,82 @@
+/* The intro: 4.3 screens of scroll pinned to one screen. The meadow loop writes the opacity of .fadeOut and .cue,
+   the opacity and transform of .title (and the hero's and the board's). */
+.stage {
+  position: relative;
+  height: 430vh;
+  background: var(--night);
+}
+.sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* darkens the sky behind the nav and hero copy */
+.veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    #000 0%,
+    rgba(0, 0, 0, 0.92) 22%,
+    rgba(0, 0, 0, 0.35) 52%,
+    rgba(0, 0, 0, 0) 70%,
+    rgba(0, 0, 0, 0.35) 100%
+  );
+}
+/* black rising over the bottom of the meadow as the dashboard lands */
+.fadeOut {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 34vh;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.55) 45%, #000 100%);
+}
+
+.boardWrap {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 5vh, 60px);
+  padding-top: clamp(80px, 12vh, 120px);
+  padding-bottom: 40px;
+  pointer-events: none;
+}
+.title {
+  margin: 0;
+  font: 400 clamp(30px, 3.5vw, 50px)/1.05 var(--display);
+  letter-spacing: var(--track-display);
+  text-align: center;
+  opacity: 0;
+  background: linear-gradient(180deg, #fff 40%, #c4c4c4);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 4;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.45);
+}

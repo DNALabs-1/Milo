@@ -1,0 +1,48 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--btn-h);
+  padding: 0 var(--btn-pad);
+  border-radius: var(--btn-radius);
+  border: 0;
+  font: var(--btn-font);
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    background 0.2s ease,
+    opacity 0.2s;
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.white {
+  background: var(--white);
+  color: var(--black);
+}
+.white:hover {
+  background: #ececec;
+}
+.dark {
+  background: var(--btn-dark);
+  color: var(--white);
+}
+.dark:hover {
+  background: #3a3a3a;
+}
+.black {
+  background: var(--black);
+  color: var(--white);
+}
+.black:hover {
+  background: #222;
+}
+.light {
+  background: #efefef;
+  color: var(--black);
+}
+.light:hover {
+  background: #e3e3e3;
+}

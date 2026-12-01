@@ -1,0 +1,14 @@
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 19px/1 var(--display);
+  letter-spacing: var(--track-display);
+  color: var(--white);
+}
+.mark {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}

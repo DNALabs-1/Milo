@@ -1,0 +1,122 @@
+.remote {
+  padding-block: clamp(40px, 6vw, 80px) clamp(80px, 10vw, 140px);
+}
+.pair {
+  margin: 56px auto 0;
+  max-width: 860px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr);
+  align-items: center;
+}
+.card {
+  background: var(--card);
+  border-radius: 22px;
+  padding: 28px 26px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 220px;
+}
+.card h3 {
+  margin: 6px 0 0;
+  font: 500 22px/1.15 var(--display);
+  letter-spacing: var(--track-display);
+}
+.card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.dark {
+  background: linear-gradient(180deg, #1b1b1b 0%, #000 100%);
+  color: var(--white);
+}
+.dark p {
+  color: var(--muted-dark);
+}
+.ico {
+  width: 30px;
+  height: 30px;
+  color: var(--orange);
+}
+.link {
+  position: relative;
+  height: 2px;
+  margin: 0 -2px;
+  background: repeating-linear-gradient(90deg, #d6d6d6 0 6px, transparent 6px 12px);
+}
+.lock {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, 0.08);
+  color: var(--ink);
+  z-index: 1;
+}
+.lock svg {
+  width: 16px;
+  height: 16px;
+}
+.link i {
+  position: absolute;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 10px 2px rgba(255, 138, 31, 0.55);
+  animation: travel 3.6s linear infinite;
+  opacity: 0;
+}
+.link i:nth-of-type(2) {
+  animation-delay: -1.2s;
+  animation-direction: reverse;
+}
+.link i:nth-of-type(3) {
+  animation-delay: -2.4s;
+}
+@keyframes travel {
+  0% { left: 0; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { left: calc(100% - 8px); opacity: 0; }
+}
+@media (max-width: 720px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 90px auto;
+  }
+  .link {
+    width: 2px;
+    height: 100%;
+    margin: 0 auto;
+    background: repeating-linear-gradient(180deg, #d6d6d6 0 6px, transparent 6px 12px);
+  }
+  .link i {
+    left: -3px !important;
+    animation-name: travelY;
+  }
+  .card {
+    min-height: 0;
+  }
+}
+@keyframes travelY {
+  0% { top: 0; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { top: calc(100% - 8px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .link i {
+    animation: none;
+    opacity: 0;
+  }
+}
