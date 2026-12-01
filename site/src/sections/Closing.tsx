@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { CTA, CTA_TILES, FOOTER_LINKS } from "../data/content";
-import { PixelFieldCanvas } from "../effects/PixelFieldCanvas";
 import { Reveal, Scramble, useScrollProgress } from "../motion/index";
 import { InfoTile } from "./VideoTile";
 
@@ -14,7 +13,7 @@ export default function Closing() {
 
   return (
     <div className="closing">
-      <PixelFieldCanvas className="closing-field" />
+      <div className="closing-glow" aria-hidden="true" />
 
       <section className="cta">
         <div className="cta-copy" data-swarm-quiet>

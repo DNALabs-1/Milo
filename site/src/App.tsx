@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SwarmProvider } from "./effects/SwarmProvider";
-import { reducedMotion } from "./motion/index";
 import Capabilities from "./sections/Capabilities";
+import Connect from "./sections/Connect";
 import Closing from "./sections/Closing";
 import Header from "./sections/Header";
 import Hero from "./sections/Hero";
@@ -18,8 +18,8 @@ export default function App() {
 
   // The page mounts when the preloader hands over, so every entrance animation starts then.
   // With reduced motion there is no intro: the page is simply there.
-  const [intro] = useState(() => !reducedMotion());
-  const [ready, setReady] = useState(!intro);
+  // Milo: no preloader — the page is there at once.
+  const [ready, setReady] = useState(true);
 
   // prompt: the text from the field; images: the attached File objects. Send them to your backend here
   // (they are prefixed with _ only because nothing reads them yet).
@@ -35,7 +35,7 @@ export default function App() {
   // reveal: after the intro the butterflies dim, and the cursor lights them up within this radius (px).
   // Set it to 0 to keep them always visible.
   return (
-    <SwarmProvider options={{ count: 14, quietLevel: 0.3, intro, reveal: 560 }}>
+    <SwarmProvider>
       {!ready && <Preloader onDone={() => setReady(true)} />}
       {ready && (
         <>
@@ -45,6 +45,7 @@ export default function App() {
             <Process runKey={run} prompt={asked} />
             <Swarms />
             <Capabilities />
+            <Connect />
             <Impact />
             <Pricing />
             <Closing />

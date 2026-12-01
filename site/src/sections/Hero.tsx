@@ -5,6 +5,7 @@ import { useDictation } from "../hooks/useDictation";
 import { Mic, Plus } from "../icons";
 import { Reveal, SplitText, cx, useTypewriter } from "../motion/index";
 import { InfoTile } from "./VideoTile";
+import HeroOrbit from "../effects/HeroOrbit";
 
 /*
  * Motion: per-character rise (headline), blur reveal (lead), spring pop (field),
@@ -96,7 +97,7 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
     swarm.burst(...centre(), { radius: 1100, force: 1.35 });
     const prompt = value.trim() || PROMPTS[0];
     const r = field.current!.getBoundingClientRect();
-    swarm.hatch(r.left + r.width / 2, r.top, { glyphs: prompt }); // the idea becomes a butterfly
+    swarm.hatch(r.left + r.width / 2, r.top, { glyphs: prompt });
     onBuild?.(prompt, images.map((img) => img.file));
   };
 
@@ -106,6 +107,7 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
     <section className="hero" id="top">
       <div className="hero-inner">
         <div className="hero-copy">
+          <Reveal as="p" effect="fade-up" delay={60} className="hero-badge"><i /> Free for now · Mac &amp; Windows · Works with every AI</Reveal>
           <h1 className="t-large" data-swarm-quiet>
             <SplitText text="Where all your projects live" effect="rise" stagger={22} delay={150} />
           </h1>
@@ -114,6 +116,8 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
           </Reveal>
         </div>
 
+        <div className="hero-stage">
+        <HeroOrbit anchor={field} />
         <Reveal effect="pop-glass" delay={850} className="field-wrap">
           <form
             ref={field}
@@ -224,6 +228,7 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
             </div>
           </form>
         </Reveal>
+        </div>
 
         <div className="carousel">
           <Reveal effect="fade-up" delay={1050} className="tabs" role="tablist" aria-label="What lives in Milo">

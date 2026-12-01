@@ -1,71 +1,45 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { PixelSwarm, type AttractOptions, type BurstOptions, type HatchOptions, type SwarmOptions } from "./pixel-swarm";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 
+/*
+ * Milo: the pixel swarm is gone. The page keeps the same small API (so sections can still
+ * say "something is happening here"), but it now drives the hero's AI orbit through a window
+ * event, and the background is a calm aurora drawn in CSS (see .aurora in site.css).
+ */
 export interface SwarmApi {
-  attract: (x: number, y: number, opts?: AttractOptions) => void;
+  attract: (x: number, y: number, opts?: unknown) => void;
   release: () => void;
-  burst: (x: number, y: number, opts?: BurstOptions) => void;
-  hatch: (x: number, y: number, opts?: HatchOptions) => void;
+  burst: (x: number, y: number, opts?: unknown) => void;
+  hatch: (x: number, y: number, opts?: unknown) => void;
   flutter: () => void;
   takeoff: () => void;
 }
 
-const SwarmContext = createContext<SwarmApi>({ attract() {}, release() {}, burst() {}, hatch() {}, flutter() {}, takeoff() {} });
+export type Signal = "focus" | "idle" | "send" | "done";
+export const signal = (type: Signal) => window.dispatchEvent(new CustomEvent("milo:signal", { detail: type }));
 
-/** Any component can call useSwarm() to pull, release or scatter the butterflies, or hatch a new one. */
+const SwarmContext = createContext<SwarmApi>({ attract() {}, release() {}, burst() {}, hatch() {}, flutter() {}, takeoff() {} });
 export const useSwarm = () => useContext(SwarmContext);
 
-/**
- * Mounts the fixed butterfly canvas behind the page and shares its controls.
- * Coordinates passed to attract/burst/hatch are viewport px.
- * Elements matching `quiet` dim the swarm behind them so text stays readable.
- */
-export function SwarmProvider({
-  options,
-  quiet = "[data-swarm-quiet]",
-  children,
-}: {
-  options: Partial<SwarmOptions>;
-  quiet?: string;
-  children: ReactNode;
-}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const engine = useRef<PixelSwarm | null>(null);
-
-  useEffect(() => {
-    const narrow = window.innerWidth < 768;
-    const swarm = new PixelSwarm(canvas.current, { ...(narrow ? { cell: 6, count: 10 } : {}), ...options });
-    swarm.watchQuiet(quiet);
-    swarm.start();
-    engine.current = swarm;
-    // Last resort for a device that stays very slow even after the swarm has halved its own
-    // frame rate: the page drops its backdrop blur (see "is-lite" in styles.css), the most
-    // expensive effect on a weak GPU. Healthy devices never get here.
-    const goLite = () => document.documentElement.classList.add("is-lite");
-    window.addEventListener("swarm:strained", goLite);
-    return () => {
-      window.removeEventListener("swarm:strained", goLite);
-      swarm.destroy();
-    };
-    // options are read once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+export function SwarmProvider({ children }: { options?: unknown; children: ReactNode }) {
   const api = useMemo<SwarmApi>(
     () => ({
-      attract: (x, y, opts) => engine.current?.attract(x, y, opts),
-      release: () => engine.current?.release(),
-      burst: (x, y, opts) => engine.current?.burst(x, y, opts),
-      hatch: (x, y, opts) => engine.current?.hatch(x, y, opts),
-      flutter: () => engine.current?.flutter(),
-      takeoff: () => engine.current?.takeoff(),
+      attract: () => signal("focus"),
+      release: () => signal("idle"),
+      burst: () => signal("send"),
+      hatch: () => signal("done"),
+      flutter() {},
+      takeoff() {},
     }),
     []
   );
-
   return (
     <SwarmContext.Provider value={api}>
-      <canvas ref={canvas} className="swarm" aria-hidden="true" />
+      <div className="aurora" aria-hidden="true">
+        <i className="a1" />
+        <i className="a2" />
+        <i className="a3" />
+        <span className="aurora-grid" />
+      </div>
       {children}
     </SwarmContext.Provider>
   );

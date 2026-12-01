@@ -86,6 +86,7 @@ export const NAV: Array<{ label: string; href: string }> = [
   { label: "How it works", href: "#product" },
   { label: "Teams", href: "#swarms" },
   { label: "Features", href: "#features" },
+  { label: "Connections", href: "#connections" },
   { label: "Download", href: "#download" },
 ];
 
@@ -155,7 +156,7 @@ export const PLANS: Plan[] = [
   {
     title: "Milo for Mac",
     price: "$0",
-    per: "free",
+    per: "free for now",
     note: "Download → open the folder → double-click Start Milo.",
     features: ["Works on any recent Mac", "Use any AI you like", "One-click add-ons", "Use it from your phone too"],
     cta: "Download for Mac",
@@ -164,7 +165,7 @@ export const PLANS: Plan[] = [
   {
     title: "Milo for Windows",
     price: "$0",
-    per: "free",
+    per: "free for now",
     note: "Download → open the folder → double-click Start Milo.",
     features: ["Works on Windows 10 & 11", "Use any AI you like", "One-click add-ons", "Use it from your phone too"],
     cta: "Download for Windows",
@@ -238,4 +239,40 @@ export const SWARMS: SwarmProject[] = [
       { role: "Checks the work", model: "Sonnet 5.5", n: 2 },
     ],
   },
+];
+
+/* ---------- Hero orbit: the AIs and tools circling Milo ---------- */
+export const ORBIT: Array<{ name: string; sub: string; mark: string; c1: string; c2: string }> = [
+  { name: "Claude", sub: "Opus · Sonnet · Haiku", mark: "C", c1: "#ff9a62", c2: "#d9603b" },
+  { name: "ChatGPT", sub: "GPT-5 · Codex", mark: "G", c1: "#5ee0a8", c2: "#10a37f" },
+  { name: "Gemini", sub: "Pro · Flash", mark: "✦", c1: "#8ab4ff", c2: "#4b6bff" },
+  { name: "Higgsfield", sub: "Video & images", mark: "H", c1: "#f0f0f0", c2: "#8b8b95" },
+  { name: "Grok", sub: "xAI", mark: "X", c1: "#cfd3dc", c2: "#5d6270" },
+  { name: "Antigravity", sub: "Google", mark: "A", c1: "#7dd3fc", c2: "#6366f1" },
+  { name: "Free local AI", sub: "Qwen3 · gpt-oss", mark: "★", c1: "#c4b5fd", c2: "#7c3aed" },
+  { name: "Tripo 3D", sub: "3D models", mark: "T", c1: "#fde68a", c2: "#f59e0b" },
+  { name: "Notion", sub: "Your docs", mark: "N", c1: "#ffffff", c2: "#b9b9b9" },
+  { name: "Any MCP tool", sub: "Plug it in", mark: "+", c1: "#67e8f9", c2: "#0891b2" },
+];
+
+/* ---------- Connections section ---------- */
+export const CONNECT_ROWS: Array<Array<{ name: string; what: string; mark: string; c1: string; c2: string }>> = [
+  [
+    { name: "Claude Code", what: "Builds & edits", mark: "C", c1: "#ff9a62", c2: "#d9603b" },
+    { name: "Codex", what: "Writes code", mark: "G", c1: "#5ee0a8", c2: "#10a37f" },
+    { name: "Antigravity", what: "Google’s agent", mark: "A", c1: "#7dd3fc", c2: "#6366f1" },
+    { name: "Gemini", what: "Images & video", mark: "✦", c1: "#8ab4ff", c2: "#4b6bff" },
+    { name: "Grok", what: "Live web smarts", mark: "X", c1: "#cfd3dc", c2: "#5d6270" },
+    { name: "ChatGPT", what: "All-rounder", mark: "G", c1: "#5ee0a8", c2: "#10a37f" },
+    { name: "Local models", what: "Free on your PC", mark: "★", c1: "#c4b5fd", c2: "#7c3aed" },
+  ],
+  [
+    { name: "Higgsfield", what: "AI video & images", mark: "H", c1: "#f0f0f0", c2: "#8b8b95" },
+    { name: "Tripo 3D", what: "3D models", mark: "T", c1: "#fde68a", c2: "#f59e0b" },
+    { name: "Blender", what: "3D scenes", mark: "B", c1: "#fdba74", c2: "#ea580c" },
+    { name: "Notion", what: "Your docs", mark: "N", c1: "#ffffff", c2: "#b9b9b9" },
+    { name: "Web browser", what: "Clicks & forms", mark: "◎", c1: "#67e8f9", c2: "#0891b2" },
+    { name: "Unreal Engine", what: "Game worlds", mark: "U", c1: "#e5e7eb", c2: "#6b7280" },
+    { name: "Any MCP tool", what: "Paste & connect", mark: "+", c1: "#a5b4fc", c2: "#4461ff" },
+  ],
 ];

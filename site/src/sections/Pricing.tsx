@@ -12,10 +12,10 @@ export default function Pricing() {
       <div className="section-head" data-swarm-quiet>
         <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[Download]</Reveal>
         <h2 className="t-h1">
-          <Reveal as="span" effect="mask" delay={80}><span>Free for Mac and Windows</span></Reveal>
+          <Reveal as="span" effect="mask" delay={80}><span>Free for now</span></Reveal>
         </h2>
         <Reveal as="p" effect="fade-up" delay={260} className="t-body2 muted">
-          Download, open, done. No sign-up, no credit card.
+          Milo is free while we’re getting started. Download, open, done — no sign-up, no credit card.
         </Reveal>
       </div>
 

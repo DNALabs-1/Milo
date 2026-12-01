@@ -27,7 +27,7 @@ export default function Header() {
       </nav>
       <div className="header-actions">
         <a className="header-login" href={WEB_APP_URL}>Use on your phone</a>
-        <a className="btn btn-light" href="#download" onClick={close}>Download</a>
+        <a className="btn btn-light" href="#download" onClick={close}>Download free</a>
         <button
           type="button"
           className="header-burger"
