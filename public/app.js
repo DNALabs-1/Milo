@@ -1,11 +1,15 @@
-// Jarvis v1 interface. Plain JavaScript, no build step.
+// Milo v1 interface. Plain JavaScript, no build step.
 // The same screens run in two places: on the computer (talking to localhost) and in the
 // phone web app (talking to the computer through the encrypted relay).
 import { Relay } from './relay-client.js';
-const REMOTE = !!window.JARVIS_REMOTE;
+const REMOTE = !!window.MILO_REMOTE;
 const $app = document.getElementById('app');
-const LS = { get(k) { try { return JSON.parse(localStorage.getItem('jarvis.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('jarvis.' + k) : localStorage.setItem('jarvis.' + k, JSON.stringify(v)); } catch {} } };
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem('milo.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('milo.' + k) : localStorage.setItem('milo.' + k, JSON.stringify(v)); } catch {} } };
 let RL = null;
+// Phone web app can be linked to several computers; one is active at a time.
+const pairs = () => LS.get('pairs') || [];
+const activePair = () => { const ps = pairs(); return ps.find((p) => p.channel === LS.get('active')) || ps[0] || null; };
+const tokKey = () => 'token.' + ((activePair() || {}).channel || '');
 const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' } }, tour: -1, es: null, liveRun: null, mic: null };
 
 const THEMES = { cyan: ['Holo Cyan', '#5CFFE0', '#4CC9F0'], blue: ['Arc Blue', '#6CCBFF', '#8C9EFF'], green: ['Matrix Green', '#5CFF8A', '#B6FF5C'], ember: ['Ember', '#FFB547', '#FF7A59'], violet: ['Violet Pulse', '#C3A6FF', '#6EE7FF'] };
@@ -15,14 +19,14 @@ const ENG = { claude: 'Claude Code', codex: 'Codex' };
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function api(path, opts = {}) {
   if (REMOTE) {
-    const r = await RL.call({ t: 'req', method: opts.method || 'GET', path, body: opts.body, token: LS.get('token') || '' });
+    const r = await RL.call({ t: 'req', method: opts.method || 'GET', path, body: opts.body, token: LS.get(tokKey()) || '' });
     const j = r.body && typeof r.body === 'object' ? r.body : {};
-    if ('_token' in j) LS.set('token', j._token || null);
-    if (r.status === 401 && S.user) { S.user = null; LS.set('token', null); }
+    if ('_token' in j) LS.set(tokKey(), j._token || null);
+    if (r.status === 401 && S.user) { S.user = null; LS.set(tokKey(), null); }
     if (r.status >= 400) { const e = new Error(j.error || 'Something went wrong.'); e.data = j; e.status = r.status; throw e; }
     return j;
   }
-  const o = { method: opts.method || 'GET', headers: { 'x-jarvis': '1' } };
+  const o = { method: opts.method || 'GET', headers: { 'x-milo': '1' } };
   if (opts.body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opts.body); }
   const r = await fetch(path, o);
   let j = {}; try { j = await r.json(); } catch {}
@@ -36,7 +40,7 @@ const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3
 function setTheme(k) { const t = THEMES[k] || THEMES.cyan; document.documentElement.style.setProperty('--a', t[1]); document.documentElement.style.setProperty('--b', t[2]); }
 const route = () => (location.hash.replace(/^#\/?/, '') || '').split('/');
 const go = (r) => { if (location.hash === '#/' + r) render(); else location.hash = '/' + r; };
-const sysName = () => (S.meta && S.meta.sysName) || 'Jarvis';
+const sysName = () => (S.meta && S.meta.sysName) || 'Milo';
 const orb = (size, mini) => `<div class="orb${mini ? ' mini' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oc"></div></div>`;
 const statusTag = (s) => `<span class="tag st-${h(s)}">${h(String(s || '').replace('-', ' ').toUpperCase())}</span>`;
 const sw = (on, attrs) => `<button type="button" role="switch" aria-checked="${on}" class="sw${on ? ' on' : ''}" ${attrs}></button>`;
@@ -52,7 +56,7 @@ const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 // ---------- boot ----------
 async function boot() {
   if (REMOTE) { const okk = await remoteBoot(); if (!okk) return; }
-  try { S.meta = await api('/api/state'); } catch (e) { if (REMOTE) return offline(e.message); $app.innerHTML = '<div class="authbox pn"><p>Can’t reach Jarvis. Is the Jarvis window still open?</p></div>'; return; }
+  try { S.meta = await api('/api/state'); } catch (e) { if (REMOTE) return offline(e.message); $app.innerHTML = '<div class="authbox pn"><p>Can’t reach Milo. Is the Milo window still open?</p></div>'; return; }
   S.user = S.meta.user;
   setTheme(S.meta.theme);
   document.title = sysName();
@@ -79,35 +83,38 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
 // ---------- phone web app: pairing and connection ----------
 async function remoteBoot() {
   const m = /pair=([0-9a-f]{32})\.([A-Za-z0-9_-]{40,})/.exec(location.hash);
-  if (m) { LS.set('pair', { channel: m[1], secret: m[2] }); LS.set('token', null); history.replaceState(null, '', location.pathname + '#/'); }
-  const pair = LS.get('pair');
+  const old = LS.get('pair'); if (old && !LS.get('pairs')) { LS.set('pairs', [{ ...old, name: 'My computer' }]); LS.set('active', old.channel); const t = LS.get('token'); if (t) LS.set('token.' + old.channel, t); LS.set('pair', null); }
+  if (m) { const ps = pairs().filter((p) => p.channel !== m[1]); ps.push({ channel: m[1], secret: m[2], name: 'Computer ' + (ps.length + 1) }); LS.set('pairs', ps); LS.set('active', m[1]); LS.set('token.' + m[1], null); history.replaceState(null, '', location.pathname + '#/'); }
+  const pair = activePair();
   if (!pair) { pairScreen(); return false; }
   let dev = LS.get('device'); if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set('device', dev); }
   const ua = navigator.userAgent; const devName = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Mac/.test(ua) ? 'Mac browser' : /Windows/.test(ua) ? 'Windows browser' : 'Browser';
   if (RL) RL.close();
-  RL = new Relay({ url: window.JARVIS_RELAY.url, key: window.JARVIS_RELAY.key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName });
+  RL = new Relay({ url: window.MILO_RELAY.url, key: window.MILO_RELAY.key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName });
   RL.onEvent((msg) => { if (!S.user || (msg.uid && msg.uid !== S.user.id)) return; onEvent(msg.type, msg.data); });
   RL.onStatus((on) => { const b = document.getElementById('linkdot'); if (b) b.className = on ? 'linkdot on' : 'linkdot'; if (on && S.wasOffline) { S.wasOffline = false; render(true); } if (!on) S.wasOffline = true; });
   $app.innerHTML = `<section class="landing">${orb(180)}<span class="mono" style="color:var(--a);letter-spacing:.2em">CONNECTING TO YOUR COMPUTER<span class="caret">_</span></span></section>`;
-  try { await RL.init(); const hh = await RL.call({ t: 'hello' }, 10000); if (hh.sysName) document.title = hh.sysName; return true; }
+  try { await RL.init(); const hh = await RL.call({ t: 'hello' }, 10000); if (hh.sysName) document.title = hh.sysName;
+    if (hh.computer) { LS.set('pairs', pairs().map((p) => p.channel === pair.channel ? { ...p, name: hh.computer, platform: hh.platform } : p)); }
+    return true; }
   catch (e) { offline(e.message === 'offline' ? 'Can\u2019t reach the relay. Check your phone\u2019s internet connection.' : e.message); return false; }
 }
 function pairScreen() {
   $app.innerHTML = `<section class="landing"><div class="gridfx" aria-hidden="true"></div>${orb(170)}
   <h1 class="hd" style="margin:0;font-size:clamp(30px,7vw,48px);font-weight:500;color:#F2FFFC">Pair with your <span class="grad">computer</span></h1>
   <div class="pn col" style="max-width:460px;text-align:left;gap:10px"><ol class="muted" style="margin:0;padding-left:20px;line-height:1.8">
-  <li>On your computer, open Jarvis.</li><li>Go to <b>Settings \u203a Phone</b> and turn on phone access.</li><li>Scan the QR code with this phone\u2019s camera.</li></ol>
-  <span class="muted small">Don\u2019t have Jarvis yet? <a href="/">Download it free</a>.</span></div></section>`;
+  <li>On your computer, open Milo.</li><li>Go to <b>Settings \u203a Phone</b> and turn on phone access.</li><li>Scan the QR code with this phone\u2019s camera.</li></ol>
+  <span class="muted small">Don\u2019t have Milo yet? <a href="/">Download it free</a>.</span></div></section>`;
 }
 function offline(msg) {
   $app.innerHTML = `<section class="landing">${orb(150)}<h1 class="hd" style="margin:0;font-size:30px;font-weight:500;color:#F2FFFC">Your computer isn\u2019t answering</h1>
-  <p class="muted" style="max-width:440px;margin:0">${h(msg || '')} Make sure the computer is on, Jarvis is running, and phone access is on in Settings \u203a Phone.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn" data-act="retry">Try again</button><button class="btn2" data-act="unpair">Pair again</button></div></section>`;
+  <p class="muted" style="max-width:440px;margin:0">${h(msg || '')} Make sure the computer is on, Milo is running, and phone access is on in Settings \u203a Phone.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn" data-act="retry">Try again</button><button class="btn2" data-act="unpair">Pair again</button></div>${pairs().length > 1 ? `<div class="col" style="gap:8px;align-items:center"><span class="lb">OR SWITCH COMPUTER</span><div class="tabs" style="justify-content:center">${pairs().filter((p) => p.channel !== (activePair() || {}).channel).map((p) => `<button class="chip" data-act="switch-pc" data-v="${h(p.channel)}">${h(p.name)}</button>`).join('')}</div></div>` : ''}</section>`;
 }
 
 let softTimer = null;
 function softRefresh() { clearTimeout(softTimer); softTimer = setTimeout(() => { const a = document.activeElement; if (a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.value) return; render(true); }, 250); }
-window.addEventListener('hashchange', () => render());
+window.addEventListener('hashchange', () => { if (REMOTE && /pair=/.test(location.hash)) { if (RL) RL.close(); RL = null; S.user = null; boot(); } else render(); });
 
 // ---------- render ----------
 async function render(soft) {
@@ -149,7 +156,7 @@ function shell(view, inner) {
 </nav>
 <main>
   <form class="cmd" data-form="cmd" autocomplete="off">
-    ${REMOTE ? `<span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}" title="Link to your computer"></span>` : ''}<span class="mono" style="font-size:11px;letter-spacing:.18em;color:var(--a)">${S.mic ? 'LISTENING' : 'READY'}</span>
+    ${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Switch computer"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}<span class="mono" style="font-size:11px;letter-spacing:.18em;color:var(--a)">${S.mic ? 'LISTENING' : 'READY'}</span>
     <label for="cmdIn" class="sr">Talk to ${h(sysName())}</label>
     <input id="cmdIn" name="text" placeholder="Talk to ${h(sysName())}: ask anything, or start a chat">
     <button type="button" class="mic${S.mic ? ' live' : ''}" data-act="mic" aria-label="${S.mic ? 'Stop listening' : 'Speak'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -393,7 +400,7 @@ async function vPlaybook() {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -452,7 +459,12 @@ async function vSettings(tab) {
   } else if (tab === 'data') {
     const s = await api('/api/settings');
     body = `<div class="row"><section class="pn col" style="flex:1.3 1 340px"><span class="lb okc">SAVED ON THIS COMPUTER</span><span class="mono small" style="word-break:break-all">${h(s.dataDir)}</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Your account, chats, projects list, runs and logs</li><li>API keys, encrypted with a key that never leaves this computer</li><li>Project files stay in the folders you chose</li></ul><span class="muted small">AI requests go straight from this computer to the engines you use. Nothing passes through a ${h(sysName())} server.</span></section>
-    <section class="pn col" style="flex:1 1 300px"><span class="lb">YOUR DATA, YOUR CALL</span>${REMOTE ? '<span class="muted small">Export or delete your data from Jarvis on your computer.</span>' : '<a href="/api/export" class="btn2" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" download>Export my data</a><button class="btn-danger" data-act="delete-account">Delete my account</button>'}<span class="muted small">Deleting removes your account, keys, folders list and chats from ${h(sysName())}. Your project folders and files stay on your computer.</span></section></div>`;
+    <section class="pn col" style="flex:1 1 300px"><span class="lb">YOUR DATA, YOUR CALL</span>${REMOTE ? '<span class="muted small">Export or delete your data from Milo on your computer.</span>' : '<a href="/api/export" class="btn2" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" download>Export my data</a><button class="btn-danger" data-act="delete-account">Delete my account</button>'}<span class="muted small">Deleting removes your account, keys, folders list and chats from ${h(sysName())}. Your project folders and files stay on your computer.</span></section></div>`;
+  } else if (tab === 'computers' && REMOTE) {
+    const cur = (activePair() || {}).channel;
+    body = `<section class="pn col" style="max-width:720px"><span class="lb okc">YOUR COMPUTERS</span><span class="muted small">This app can reach every computer you paired. Each one runs its own projects.</span>
+    ${pairs().map((p) => `<div class="spread" style="padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(p.name)}</b>${p.channel === cur ? ' <span class="tag okc">IN USE</span>' : ''}<br><span class="mono small" style="color:var(--mut)">${h(p.platform === 'win32' ? 'Windows' : p.platform === 'darwin' ? 'Mac' : p.platform || '')}</span></span><span style="display:flex;gap:6px">${p.channel === cur ? '' : `<button class="btn sm" data-act="switch-pc" data-v="${h(p.channel)}">Switch</button>`}${p.channel === cur ? '<button class="btn-danger" data-act="unpair">Forget</button>' : ''}</span></div>`).join('')}
+    <span class="lb" style="margin-top:8px">ADD ANOTHER COMPUTER</span><span class="muted small">Install Milo on it, open <b>Settings \u203a Phone</b>, turn on phone access and scan its QR code with this phone.</span></section>`;
   } else if (tab === 'phone' && admin && !REMOTE) {
     body = await vPhone();
   } else if (tab === 'admin' && admin) {
@@ -490,13 +502,17 @@ async function vPhone() {
   let qr = '';
   if (st.enabled && st.link && window.qrcode) { try { const q = window.qrcode(0, 'M'); q.addData(st.link); q.make(); qr = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); } catch {} }
   const state = !st.enabled ? '<span class="mono small" style="color:var(--mut)">OFF</span>' : st.connected ? '<span class="mono small okc">\u25cf CONNECTED</span>' : `<span class="mono small" style="color:var(--amber)">CONNECTING\u2026 ${h(st.error || '')}</span>`;
+  let al = null; try { al = await api('/api/always'); } catch {}
+  const alHtml = al ? `<section class="pn col" style="max-width:860px"><span class="lb okc">ALWAYS AVAILABLE</span>
+    <div class="spread"><span><b>Keep this computer awake</b><br><span class="muted small">While phone access is on, the computer won\u2019t go to sleep (the screen can still turn off).</span></span>${sw(al.keepAwake, `data-act="always" data-k="keepAwake" data-v="${al.keepAwake ? 0 : 1}" aria-label="Keep awake"`)}</div>
+    <div class="spread"><span><b>Start ${h(sysName())} when ${al.platform === 'win32' ? 'Windows starts' : al.platform === 'darwin' ? 'you log in to this Mac' : 'this computer starts'}</b><br><span class="muted small">${h(sysName())} runs quietly in the background, so your phone can always reach it.</span></span>${sw(al.autostart, `data-act="always" data-k="autostart" data-v="${al.autostart ? 0 : 1}" aria-label="Start with computer"`)}</div></section>` : '';
   return `<section class="pn col" style="max-width:860px"><div class="spread"><span><b>Phone access</b><br><span class="muted small">Use ${h(sysName())} from your phone or any browser, anywhere. Your computer must be on with ${h(sysName())} running.</span></span>${sw(st.enabled, `data-act="phone-on" data-v="${st.enabled ? 0 : 1}" aria-label="Phone access"`)}</div>${state}</section>
   ${st.enabled ? `<div class="row"><section class="pn col" style="flex:0 1 300px;align-items:center;text-align:center"><span class="lb okc">SCAN WITH YOUR PHONE</span><div class="qrbox">${qr || '<span class="muted small">QR code unavailable. Use the link.</span>'}</div><span class="muted small">Point your phone\u2019s camera at the code and open the link. Then tap Share \u203a Add to Home Screen.</span></section>
   <section class="pn col" style="flex:1 1 340px"><span class="lb">OR OPEN THIS LINK ON THE DEVICE</span><span class="mono small" style="word-break:break-all;color:var(--mut)">${h(st.link.replace(/#pair=.*/, '#pair=\u2022\u2022\u2022\u2022\u2022\u2022'))}</span><div><button class="btn2 sm" data-act="phone-copy" data-v="${h(st.link)}">Copy link</button></div>
   <span class="muted small">Treat this link like a key: anyone with it reaches your sign-in screen (they still need your password).</span>
   <span class="lb" style="margin-top:8px">PAIRED DEVICES</span>${st.devices.length ? st.devices.map((x) => `<div class="spread small"><span>${h(x.name)}</span><span class="mono" style="color:var(--mut)">last seen ${ago(x.lastSeen)}</span></div>`).join('') : '<span class="muted small">None yet.</span>'}
   <div><button class="btn-danger" data-act="phone-reset">Sign out all phones</button></div></section></div>
-  <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}`;
+  <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}${alHtml}`;
 }
 
 // ---------- help ----------
@@ -581,7 +597,9 @@ document.addEventListener('click', async (ev) => {
   const a = b.dataset.act, d = b.dataset;
   try {
     if (a === 'retry') { boot(); }
-    else if (a === 'unpair') { if (!confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; LS.set('pair', null); LS.set('token', null); if (RL) RL.close(); RL = null; S.user = null; pairScreen(); }
+    else if (a === 'unpair') { if (!confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
+    else if (a === 'switch-pc') { LS.set('active', d.v); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); }
+    else if (a === 'always') { await api('/api/always', { method: 'POST', body: { [d.k]: d.v === '1' } }); render(true); }
     else if (a === 'phone-on') { await api('/api/phone', { method: 'POST', body: { enabled: d.v === '1' } }); render(true); if (d.v === '1') setTimeout(() => render(true), 2500); }
     else if (a === 'phone-reset') { if (!confirmBox('Sign out every paired phone? They\u2019ll need to scan the new QR code.')) return; await api('/api/phone/reset', { method: 'POST' }); toast('All phones signed out. New QR code ready.'); render(true); setTimeout(() => render(true), 2500); }
     else if (a === 'phone-copy') { try { await navigator.clipboard.writeText(d.v); toast('Link copied. Open it on your phone.'); } catch { toast('Couldn\u2019t copy. Select the link and copy it.'); } }
@@ -599,13 +617,13 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tour-back') tourGo(S.tour - 1);
     else if (a === 'tour-skip') tourGo(99);
     else if (a === 'tour-start') { S.tour = 0; go('home'); render(); }
-    else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; LS.set('token', null); if (S.es) S.es.close(); location.hash = '/'; render(); }
+    else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; if (REMOTE) LS.set(tokKey(), null); if (S.es) S.es.close(); location.hash = '/'; render(); }
     else if (a === 'mic') toggleMic();
     else if (a === 'chat-new') { const eng = await engineChoices(); const pref = (S.user.prefs || {}).defaultEngine || 'claude'; const engine = eng.cli[pref].installed ? pref : (eng.cli.claude.installed ? 'claude' : 'codex'); const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
     else if (a === 'proj-auto') { await api('/api/projects/' + d.id, { method: 'PATCH', body: { auto: d.v === '1' } }); render(true); }
-    else if (a === 'proj-archive') { if (!confirmBox('Remove this project from Jarvis? Its folder and files stay on your computer.')) return; await api('/api/projects/' + d.id, { method: 'DELETE' }); go('projects'); }
+    else if (a === 'proj-archive') { if (!confirmBox('Remove this project from Milo? Its folder and files stay on your computer.')) return; await api('/api/projects/' + d.id, { method: 'DELETE' }); go('projects'); }
     else if (a === 'task-run') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); toast(`${d.t} started.`); render(true); }
     else if (a === 'task-done') { await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'PATCH', body: { status: 'done' } }); render(true); }
     else if (a === 'task-del') { if (!confirmBox(`Delete ${d.t}?`)) return; await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'DELETE' }); render(true); }

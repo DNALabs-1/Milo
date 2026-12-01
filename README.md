@@ -1,13 +1,13 @@
-# Jarvis v1
+# Milo v1
 
-Your new AI dashboard. Jarvis runs on your own computer and sends tasks to the AI engines you already pay for (Claude Code and Codex), inside project folders you choose.
+Your new AI dashboard. Milo runs on your own computer and sends tasks to the AI engines you already pay for (Claude Code and Codex), inside project folders you choose.
 
 ## Start it
 
 1. Install **Node.js 22 or newer** from https://nodejs.org (the LTS button).
 2. **Mac:** double-click `start-mac.command`. The first time, macOS may block it: right-click it, choose **Open**, then **Open** again.
    **Windows:** double-click `start-windows.bat`.
-3. Your browser opens at http://localhost:4777. Keep the small Jarvis window open while you use it.
+3. Your browser opens at http://localhost:4777. Keep the small Milo window open while you use it.
 
 ## First sign-in
 
@@ -17,16 +17,16 @@ Your new AI dashboard. Jarvis runs on your own computer and sends tasks to the A
 
 ## Use it from your phone
 
-1. In Jarvis on your computer: **Settings › Phone**, turn on phone access.
+1. In Milo on your computer: **Settings › Phone**, turn on phone access.
 2. Scan the QR code with your phone and open the link.
 3. Sign in with the same email and password. On iPhone, tap **Share › Add to Home Screen**.
 
-Your computer must be on with Jarvis running. Phone and computer talk through an encrypted relay:
+Your computer must be on with Milo running. Phone and computer talk through an encrypted relay:
 messages are sealed with a key only your devices have, and nothing is stored on the relay.
 
 ## Connect your engines
 
-Jarvis uses the coding agents on this computer, signed in with your own plans:
+Milo uses the coding agents on this computer, signed in with your own plans:
 
 - **Claude Code**: install from https://code.claude.com/docs/en/setup, run `claude` once and sign in.
 - **Codex**: install from https://developers.openai.com/codex/cli, run `codex` once and sign in.
@@ -45,14 +45,14 @@ Each project is a folder with this layout:
 CLAUDE.md, AGENTS.md   shared rules every engine reads
 ```
 
-When you run a task, Jarvis writes its card, starts the engine you picked inside the folder, and shows the live log in Workers. When the engine writes its handoff note, Jarvis marks the task done and starts any task waiting on it.
+When you run a task, Milo writes its card, starts the engine you picked inside the folder, and shows the live log in Workers. When the engine writes its handoff note, Milo marks the task done and starts any task waiting on it.
 
 ## Where your data lives
 
 Everything stays on this computer:
 
-- **Mac:** `~/Library/Application Support/Jarvis`
-- **Windows:** `%APPDATA%\Jarvis`
+- **Mac:** `~/Library/Application Support/Milo`
+- **Windows:** `%APPDATA%\Milo`
 
 API keys are encrypted with a key stored only there. Export or delete your data in Settings › Your data.
 
@@ -60,10 +60,10 @@ API keys are encrypted with a key stored only there. Export or delete your data 
 
 | Setting | How |
 |---|---|
-| Different port | set `JARVIS_PORT=5000` before starting |
-| Different data folder | set `JARVIS_DATA=/path/to/folder` |
+| Different port | set `MILO_PORT=5000` before starting |
+| Different data folder | set `MILO_DATA=/path/to/folder` |
 
-Jarvis only listens on this computer (127.0.0.1); other devices can't reach it.
+Milo only listens on this computer (127.0.0.1); other devices can't reach it.
 
 ## Coming next
 

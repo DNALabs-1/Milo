@@ -1,4 +1,4 @@
-// Jarvis v1 — local server. Runs only on this computer (127.0.0.1).
+// Milo v1 — local server. Runs only on this computer (127.0.0.1).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,11 +14,12 @@ import * as projects from './lib/projects.js';
 import * as chats from './lib/chats.js';
 import * as events from './lib/events.js';
 import * as relay from './lib/relay.js';
+import * as always from './lib/always.js';
 
 const VERSION = '1.0.0';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(ROOT, 'public');
-const PORT = Number(process.env.JARVIS_PORT || 4777);
+const PORT = Number(process.env.MILO_PORT || 4777);
 const HOST = '127.0.0.1';
 
 store.load();
@@ -167,7 +168,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p.startsWith('/api/folders/') && m === 'DELETE') { db.folders = db.folders.filter((x) => !(x.id === p.split('/')[3] && x.userId === user.id)); store.save(); return ok(res); }
   if (p === '/api/open' && m === 'POST') {
     const allowed = db.folders.some((f) => f.userId === user.id && f.access !== 'off' && sys.inside(path.resolve(b.path || ''), f.path)) || (b.path === store.dataDir());
-    if (!allowed) return bad(res, 'Jarvis can only open folders you’ve added.');
+    if (!allowed) return bad(res, 'Milo can only open folders you’ve added.');
     sys.openPath(path.resolve(b.path)); return ok(res);
   }
 
@@ -207,13 +208,20 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/chats\/([^/]+)\/send$/)) && m === 'POST') { r = chats.send(user.id, mm[1], b.text); if (r.error) return bad(res, r.error); return ok(res, r); }
 
   // ---- settings ----
+  if (p === '/api/always' && m === 'GET') { if (!needAdmin()) return; return ok(res, { keepAwake: db.settings.keepAwake !== false, awake: always.isAwake(), autostart: always.autostartOn(), platform: process.platform }); }
+  if (p === '/api/always' && m === 'POST') {
+    if (!needAdmin()) return;
+    if ('keepAwake' in b) { db.settings.keepAwake = !!b.keepAwake; applyAwake(); store.log(user.id, 'settings', `Keep awake ${b.keepAwake ? 'on' : 'off'}`); }
+    if ('autostart' in b) { try { always.setAutostart(!!b.autostart); } catch (e) { return bad(res, 'Couldn’t change the startup setting: ' + e.message); } store.log(user.id, 'settings', `Start with computer ${b.autostart ? 'on' : 'off'}`); }
+    store.save(); return ok(res, { keepAwake: db.settings.keepAwake !== false, awake: always.isAwake(), autostart: always.autostartOn() });
+  }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
-  if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
   if (p === '/api/phone/reset' && m === 'POST') { if (!needAdmin()) return; relay.reset(); store.log(user.id, 'phone', 'Signed out all phones (new pairing code)'); return ok(res, relay.status()); }
   if (p === '/api/settings' && m === 'GET') return ok(res, { guard: db.settings.guard, features: db.settings.features, sysName: db.settings.sysName, dataDir: store.dataDir(), isAdmin: user.role === 'admin' });
   if (p === '/api/export' && m === 'GET') {
     const mine = { exportedAt: new Date().toISOString(), profile: prof, folders: db.folders.filter((f) => f.userId === user.id), projects: projects.list(user.id), chats: db.chats.filter((c) => c.userId === user.id), runs: db.runs.filter((x) => x.userId === user.id), keys: vault.list(user.id).map((k) => ({ name: k.name, mask: k.mask })) };
-    return send(res, 200, mine, { 'Content-Disposition': 'attachment; filename="jarvis-export.json"' });
+    return send(res, 200, mine, { 'Content-Disposition': 'attachment; filename="milo-export.json"' });
   }
   if (p === '/api/account' && m === 'DELETE') {
     if (user.role === 'admin' && db.users.filter((u) => u.role === 'admin').length === 1 && db.users.length > 1) return bad(res, 'Make someone else an admin before deleting the only admin account.');
@@ -278,11 +286,11 @@ async function api(req, res, url, user, token, preBody) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${HOST}:${PORT}`);
-    // Only this computer may talk to Jarvis.
+    // Only this computer may talk to Milo.
     const hostOk = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
     if (!hostOk) return send(res, 403, 'Forbidden');
     if (url.pathname.startsWith('/api/')) {
-      if (req.method !== 'GET' && req.headers['x-jarvis'] !== '1') return send(res, 403, { error: 'Bad request origin.' });
+      if (req.method !== 'GET' && req.headers['x-milo'] !== '1') return send(res, 403, { error: 'Bad request origin.' });
       const token = cookies(req).jsid;
       const user = auth.userFromToken(token);
       return await api(req, res, url, user, token);
@@ -290,17 +298,17 @@ const server = http.createServer(async (req, res) => {
     serveStatic(req, res, decodeURIComponent(url.pathname));
   } catch (e) {
     console.error(e);
-    if (!res.headersSent) send(res, 500, { error: 'Something went wrong inside Jarvis. Check the Jarvis window for details.' });
+    if (!res.headersSent) send(res, 500, { error: 'Something went wrong inside Milo. Check the Milo window for details.' });
   }
 });
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
-  if (msg.t === 'hello') { relay.touchDevice(msg.dev, msg.name); return relay.send({ t: 'hello', re: msg.id, sysName: store.get().settings.sysName, version: VERSION }); }
+  if (msg.t === 'hello') { relay.touchDevice(msg.dev, msg.name); return relay.send({ t: 'hello', re: msg.id, sysName: store.get().settings.sysName, computer: os.hostname().replace(/\.local$/, ''), platform: process.platform, version: VERSION }); }
   if (msg.t !== 'req' || typeof msg.path !== 'string' || !msg.path.startsWith('/api/')) return;
   const method = ['GET', 'POST', 'PATCH', 'DELETE'].includes(msg.method) ? msg.method : 'GET';
   const url = new URL(msg.path, 'http://relay');
@@ -320,7 +328,7 @@ relay.start(async (msg) => {
     setHeader(k, v) { this.headers[k] = v; }, writeHead(st, h) { this.status = st; Object.assign(this.headers, h || {}); this.headersSent = true; },
     write() {}, end(d) { this.data = d ? String(d) : ''; } };
   try { await api({ method, headers: {}, remote: true, on() {} }, out, url, user, token, method === 'GET' ? {} : (msg.body || {})); }
-  catch (e) { console.error(e); return reply(500, { error: 'Something went wrong inside Jarvis.' }); }
+  catch (e) { console.error(e); return reply(500, { error: 'Something went wrong inside Milo.' }); }
   let body = out.data; try { body = JSON.parse(out.data); } catch {}
   const ck = out.headers['Set-Cookie'];
   if (ck && body && typeof body === 'object') { const mm = /jsid=([^;]*)/.exec(ck); body._token = mm ? mm[1] : ''; }
@@ -339,6 +347,9 @@ events.hooks.add((userId, type, data) => {
   relay.send({ t: 'ev', type, uid: userId, data });
 });
 
+// Keep the computer awake only while phone access is on (that's when you need it reachable).
+function applyAwake() { always.setAwake(store.get().settings.keepAwake !== false && relay.cfg().enabled); }
+applyAwake();
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   console.log(`\n  ${store.get().settings.sysName} is running at ${link}`);
@@ -347,7 +358,7 @@ server.listen(PORT, HOST, () => {
   if (process.argv.includes('--open')) sys.openUrl(link);
 });
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') { console.log(`\n  Jarvis is already running. Opening it...\n`); if (process.argv.includes('--open')) sys.openUrl(`http://localhost:${PORT}`); setTimeout(() => process.exit(0), 1500); }
+  if (e.code === 'EADDRINUSE') { console.log(`\n  Milo is already running. Opening it...\n`); if (process.argv.includes('--open')) sys.openUrl(`http://localhost:${PORT}`); setTimeout(() => process.exit(0), 1500); }
   else { console.error(e); process.exit(1); }
 });
 process.on('SIGINT', () => { store.saveNow(); process.exit(0); });

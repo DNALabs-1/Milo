@@ -1,7 +1,7 @@
 // Builds the website Vercel serves:
 //   /            landing + download page
-//   /app/        the phone web app (same screens as Jarvis, talking through the encrypted relay)
-//   /download/jarvis.zip   the app people install, zipped fresh from this repo
+//   /app/        the phone web app (same screens as Milo, talking through the encrypted relay)
+//   /download/milo.zip   the app people install, zipped fresh from this repo
 // No dependencies: run with `node scripts/build-web.mjs`.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,9 +20,9 @@ mk('app'); mk('download');
 for (const f of fs.readdirSync(path.join(ROOT, 'web'))) cp('web/' + f, f);
 for (const f of ['app.js', 'app.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
 for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) if (fs.existsSync(path.join(ROOT, 'web', f))) cp('web/' + f, 'app/' + f);
-fs.writeFileSync(path.join(OUT, 'app/config.js'), `window.JARVIS_REMOTE = true;\nwindow.JARVIS_RELAY = ${JSON.stringify({ url: RELAY.url, key: RELAY.key })};\n`);
+fs.writeFileSync(path.join(OUT, 'app/config.js'), `window.MILO_REMOTE = true;\nwindow.MILO_RELAY = ${JSON.stringify({ url: RELAY.url, key: RELAY.key })};\n`);
 fs.writeFileSync(path.join(OUT, 'app/manifest.webmanifest'), JSON.stringify({
-  name: 'Jarvis', short_name: 'Jarvis', start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#04080B', theme_color: '#04080B',
+  name: 'Milo', short_name: 'Milo', start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#04080B', theme_color: '#04080B',
   icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/app/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
 }, null, 2));
 const appHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8')
@@ -49,7 +49,7 @@ const dosTime = (() => { const d = new Date(); return { t: (d.getHours() << 11) 
 for (const rel of files) {
   const data = fs.readFileSync(path.join(ROOT, rel));
   const comp = zlib.deflateRawSync(data, { level: 9 });
-  const name = Buffer.from('Jarvis/' + rel);
+  const name = Buffer.from('Milo/' + rel);
   const crc = zlib.crc32(data) >>> 0;
   const mode = rel.endsWith('.command') ? 0o100755 : 0o100644;
   const lh = Buffer.alloc(30);
@@ -69,5 +69,5 @@ const cd = Buffer.concat(central);
 const end = Buffer.alloc(22);
 end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
 end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
-fs.writeFileSync(path.join(OUT, 'download/jarvis.zip'), Buffer.concat([...local, cd, end]));
+fs.writeFileSync(path.join(OUT, 'download/milo.zip'), Buffer.concat([...local, cd, end]));
 console.log(`Built dist/ (${files.length} files in the download).`);

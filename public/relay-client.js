@@ -1,4 +1,4 @@
-// Phone side of the encrypted relay. Talks to Jarvis on your computer through Supabase Realtime.
+// Phone side of the encrypted relay. Talks to Milo on your computer through Supabase Realtime.
 // Messages are sealed with AES-256-GCM using the key from the pairing QR code; the relay can't read them.
 const CHUNK = 24000;
 
@@ -20,7 +20,7 @@ export class Relay {
   onEvent(fn) { this.listeners.add(fn); }
   onStatus(fn) { this.statusFns.add(fn); }
   setStatus(s) { this.joined = s; this.statusFns.forEach((f) => f(s)); }
-  topic() { return 'realtime:jarvis-' + this.channel; }
+  topic() { return 'realtime:milo-' + this.channel; }
   raw(event, payload, topic = this.topic()) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ topic, event, payload, ref: String(++this.ref) })); }
   connect() {
     const ws = new WebSocket(this.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(this.apikey) + '&vsn=1.0.0');
@@ -78,7 +78,7 @@ export class Relay {
   async call(obj, ms = 20000) {
     await this.ready(8000);
     const id = rid();
-    const p = new Promise((resolve, reject) => { const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('Your computer didn’t answer. Is it on, with Jarvis running?')); }, ms); this.pending.set(id, { resolve, reject, timer }); });
+    const p = new Promise((resolve, reject) => { const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('Your computer didn’t answer. Is it on, with Milo running?')); }, ms); this.pending.set(id, { resolve, reject, timer }); });
     await this.send({ ...obj, id, dev: this.device, name: this.deviceName });
     return p;
   }
