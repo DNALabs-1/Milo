@@ -85,7 +85,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -100,10 +100,16 @@ function ctlBanner() {
   const r = [...S.ctl.values()][0];
   return `<div id="ctlTop" class="ctlbar" role="alert"><b>\u{1F5A5} ${h(sysName())} is controlling ${REMOTE ? 'your computer' : 'this computer'}</b><span class="small">${h(r.title)}</span><span style="display:flex;gap:8px;margin-left:auto"><a href="#/run/${r.id}" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">Watch</a><button class="btn-danger" data-act="run-stop" data-id="${r.id}">Stop</button></span></div>`;
 }
+function pollInstall() {
+  clearInterval(S.instTimer);
+  S.instTimer = setInterval(async () => { try { const i = await api('/api/install'); const run = Object.values(i.tools).some((t) => t.job && t.job.status === 'running'); if (['engines', 'local'].includes(route()[1])) render(true); if (!run) { clearInterval(S.instTimer); S.cache.eng = null; } } catch { clearInterval(S.instTimer); } }, 2500);
+}
 async function seedCtl() { try { const { runs } = await api('/api/runs'); runs.filter((r) => r.control).forEach(trackCtl); } catch {} }
 function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
 {
   const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
+  S_es.addEventListener('install', (e) => { const d = JSON.parse(e.data); toast(d.status === 'done' ? `${d.tool} installed.` : `${d.tool} didn\u2019t install. Open Settings \u203a Engines for details.`); S.cache.eng = null; softRefresh(); });
+  S_es.addEventListener('repo', (e) => { const d = JSON.parse(e.data); toast(d.ok ? `${d.full} is ready.` : `${d.full}: ${d.error}`); if (route()[1] === 'repos') softRefresh(); });
   S_es.addEventListener('control', () => { if (route()[1] === 'control') softRefresh(); });
   S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); trackCtl(r); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
   S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
@@ -349,6 +355,15 @@ async function vNewProject() {
   <form data-form="adopt-project" class="col" style="gap:12px"><div class="field"><label class="lb" for="adp">FOLDER PATH</label><input id="adp" name="path" class="inp mono" placeholder="${h(rw[0].path + sep)}my-app" required></div><div class="err" id="formErr2"></div><div><button class="btn2">Add as project</button></div></form></section>`;
 }
 
+const canInstall = () => S.user && S.user.role === 'admin' && !REMOTE;
+function toolBtn(inst, k, label) {
+  const t = inst && inst.tools[k]; if (!t) return '';
+  const j = t.job;
+  if (j && j.status === 'running') return `<span class="mono small" style="color:var(--b)">INSTALLING\u2026</span>`;
+  if (!canInstall()) return '';
+  return t.auto ? `<button class="btn sm" data-act="tool-install" data-v="${k}">${label || 'Install'}</button>` : `<button class="btn2 sm" data-act="tool-install" data-v="${k}">Download \u2197</button>`;
+}
+function toolLog(inst, k) { const j = inst && inst.tools[k] && inst.tools[k].job; return j ? `<div class="log" style="max-height:160px;font-size:11px">${h(j.log.slice(-2500))}</div>${j.status === 'failed' ? '<span class="err">The install didn\u2019t finish. The last lines above say why.</span>' : ''}` : ''; }
 function engNote(e) {
   if (!e) return '';
   if (e.kind === 'agent') return `${e.name} works inside the project folder: reads files, edits them and runs commands.`;
@@ -455,7 +470,7 @@ async function vPlaybook() {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -470,7 +485,9 @@ async function vSettings(tab) {
   } else if (tab === 'engines') {
     const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
     const { providers } = await api('/api/vault/providers');
-    const agentCard = (k) => { const c = e.cli[k]; return `<div class="card"><div class="spread"><span class="hd" style="font-size:18px">${h(c.name)}</span><span class="mono small ${c.installed ? 'okc' : ''}" style="${c.installed ? '' : 'color:var(--amber)'}">${c.installed ? '✓ FOUND' : 'NOT FOUND'}</span></div>${c.installed ? `<span class="mono small" style="color:var(--mut)">${h(c.version || c.path)}</span><span class="muted small">${h(c.plan)}. If you haven’t signed in yet, open it once and sign in.</span>` : `<span class="muted small">Install it, open it once to sign in, then press Check again.</span><a href="${h(c.install)}" target="_blank" rel="noopener noreferrer" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none;align-self:flex-start">How to install ↗</a>`}</div>`; };
+    let inst = null; if (!REMOTE) { try { inst = await api('/api/install'); } catch {} }
+    S.cache.instRunning = inst && Object.values(inst.tools).some((t) => t.job && t.job.status === 'running');
+    const agentCard = (k) => { const c = e.cli[k]; return `<div class="card"><div class="spread"><span class="hd" style="font-size:18px">${h(c.name)}</span><span class="mono small ${c.installed ? 'okc' : ''}" style="${c.installed ? '' : 'color:var(--amber)'}">${c.installed ? '\u2713 INSTALLED' : 'NOT INSTALLED'}</span></div>${c.installed ? `<span class="mono small" style="color:var(--mut)">${h(c.version || c.path)}</span><span class="muted small">${h(c.plan)}.</span>${REMOTE ? '' : `<div><button class="btn2 sm" data-act="tool-login" data-v="${k}">Sign in</button></div>`}` : `<span class="muted small">${canInstall() ? `One click installs it with ${h(c.name)}\u2019s official installer. Then press Sign in.` : 'Ask your admin to install it on this computer.'}</span><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${toolBtn(inst, k)}<a href="${h(c.install)}" target="_blank" rel="noopener noreferrer" class="small">More info \u2197</a></div>`}${toolLog(inst, k)}</div>`; };
     const localList = e.list.filter((x) => x.kind === 'local');
     body = `<section class="pn col"><div class="spread"><span class="lb okc">READY TO WORK · ${e.list.length} ENGINE${e.list.length === 1 ? '' : 'S'}</span><button class="btn2 sm" data-act="eng-refresh">Check again</button></div>
     ${e.list.length ? `<div class="tabs">${e.list.map((x) => `<span class="chip on" style="cursor:default">${h(x.name)}</span>`).join('')}</div>` : '<span class="muted small">Nothing connected yet. Use any of the options below.</span>'}
@@ -490,14 +507,15 @@ async function vSettings(tab) {
     ${e.keys.length ? `<section class="pn col"><span class="lb">CONNECTED BY KEY</span>${e.keys.map((k) => `<div class="card"><div class="spread"><span style="font-weight:600">${h(k.name)}</span><span class="mono small" style="color:var(--mut)">${h(k.mask)}</span><span style="display:flex;gap:6px"><button class="btn2 sm" data-act="key-refresh" data-id="${k.id}">Refresh models</button><button class="btn-danger" data-act="key-del" data-id="${k.id}">Disconnect</button></span></div>
       <div class="field"><label class="lb" for="km-${k.id}">MODEL ${h(sysName().toUpperCase())} USES</label>${k.models.length ? `<select id="km-${k.id}" class="inp" style="max-width:420px" data-change="key-model" data-id="${k.id}">${k.models.map((m) => `<option ${m === k.model ? 'selected' : ''}>${h(m)}</option>`).join('')}</select>` : `<input id="km-${k.id}" class="inp mono" style="max-width:420px" data-change="key-model" data-id="${k.id}" value="${h(k.model || '')}" placeholder="model name">`}</div></div>`).join('')}</section>` : ''}
     <section class="pn col"><span class="lb okc">TOOLS</span>
-    <div class="spread"><span><b>GitHub</b><br><span class="muted small">${e.git.git ? (e.git.gh ? (e.git.ghUser ? `Git and GitHub CLI ready, signed in as ${h(e.git.ghUser)}.` : 'Git and GitHub CLI found. Run "gh auth login" once to sign in.') : 'Git found. Install the GitHub CLI for one-click sign-in.') : 'Git isn’t installed.'} Link projects to repos on each project’s GitHub tab.</span></span>${e.git.git && e.git.gh ? '<span class="mono small okc">✓ READY</span>' : `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="${e.git.git ? e.git.ghDownload : e.git.gitDownload}">Install ↗</a>`}</div>
+    <div class="spread"><span><b>Git</b><br><span class="muted small">Saves versions of your projects. Needed for GitHub.</span></span>${e.git.git ? '<span class="mono small okc">\u2713 INSTALLED</span>' : toolBtn(inst, 'git')}</div>${toolLog(inst, 'git')}
+    <div class="spread"><span><b>GitHub CLI</b><br><span class="muted small">${e.git.gh ? (e.git.ghUser ? `Signed in as ${h(e.git.ghUser)}.` : 'Installed, not signed in yet.') : 'Signs this computer in to GitHub so pushing and your repo list just work.'} <a href="#/settings/repos">GitHub repos</a></span></span>${e.git.gh ? (e.git.ghUser ? '<span class="mono small okc">\u2713 READY</span>' : (REMOTE ? '' : '<button class="btn sm" data-act="tool-login" data-v="gh">Sign in to GitHub</button>')) : toolBtn(inst, 'gh')}</div>${toolLog(inst, 'gh')}
     <div class="spread"><span><b>Computer control</b><br><span class="muted small">Lets Claude Code, Codex and Gemini CLI use the screen, mouse and keyboard when a task allows it.</span></span>${e.control.enabled && e.control.ready ? '<span class="mono small okc">✓ ON</span>' : S.user.role === 'admin' && !REMOTE ? '<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/settings/control">Set up</a>' : '<span class="mono small" style="color:var(--mut)">OFF</span>'}</div></section>`;
   } else if (tab === 'local') {
     const l = await api('/api/local');
     const rec = l.recommend;
     body = `<section class="pn col" style="gap:8px"><span class="lb okc">FREE MODELS ON THIS COMPUTER</span><span class="muted small">Local models run through Ollama, a free app. They cost nothing per use and keep private data on your machine.</span>
     <span class="small" style="color:#9FD8E8">${l.gpu.name ? `Detected: ${h(l.gpu.name)}${l.gpu.vramGB ? ` · about ${l.gpu.vramGB} GB ${l.gpu.shared ? 'shared memory' : 'of graphics memory'}` : ''}` : 'Couldn’t read the graphics card.'} · ${l.gpu.ramGB} GB system memory</span>
-    <span class="small">Ollama: ${l.running ? '<span class="okc">✓ running</span>' : l.installed ? '<span style="color:var(--amber)">installed but not open. Open the Ollama app.</span>' : `<span style="color:var(--amber)">not installed.</span> <a href="${l.download}" target="_blank" rel="noopener noreferrer">Download Ollama ↗</a>, open it once, then come back.`}</span></section>
+    <span class="small">Ollama: ${l.running ? '<span class="okc">✓ running</span>' : l.installed ? '<span style="color:var(--amber)">installed but not open. Open the Ollama app.</span>' : `<span style="color:var(--amber)">not installed.</span> ${canInstall() ? '<button class="btn sm" data-act="tool-install" data-v="ollama">Install Ollama</button>' : `<a href="${l.download}" target="_blank" rel="noopener noreferrer">Download Ollama \u2197</a>`} Then open the Ollama app once.`}</span>${REMOTE ? '' : await (async () => { try { return toolLog(await api('/api/install'), 'ollama'); } catch { return ''; } })()}</section>
     <div class="grid">${l.sizes.map((s) => { const have = l.models.some((m) => m.name === s.model || m.name.startsWith(s.model)); return `<section class="pn col" style="gap:8px;${s.id === rec ? 'border-color:color-mix(in srgb,var(--a) 50%,transparent)' : ''}"><div class="spread"><span class="tag okc">${s.label.toUpperCase()}</span><span class="mono small" style="color:var(--mut)">${s.gb} GB DOWNLOAD</span></div>${s.id === rec ? '<span class="tag" style="align-self:flex-start;color:#03201C;background:var(--a);border-color:var(--a)">BEST FIT FOR THIS COMPUTER</span>' : ''}<span class="hd" style="font-size:19px">${h(s.name)}</span><span class="muted small">${h(s.good)}</span><span class="mono small" style="color:#9FD8E8">Needs about ${s.needs} GB of graphics memory</span>
       ${have ? '<span class="mono small okc">✓ INSTALLED</span>' : `<button class="btn sm" data-act="pull" data-v="${h(s.model)}" ${l.running ? '' : 'disabled'}>Install</button><span class="mono small" id="pull-${s.model.replace(/[^\w]/g, '_')}" style="color:var(--mut)">${l.running ? '' : 'Open Ollama first'}</span>`}</section>`; }).join('')}</div>
     ${l.models.length ? `<section class="pn col"><span class="lb">INSTALLED MODELS</span>${l.models.map((m) => `<div class="spread small"><span class="mono">${h(m.name)}</span><span class="mono" style="color:var(--mut)">${m.sizeGB} GB</span></div>`).join('')}</section>` : ''}`;
@@ -533,6 +551,8 @@ async function vSettings(tab) {
     body = `<section class="pn col" style="max-width:720px"><span class="lb okc">YOUR COMPUTERS</span><span class="muted small">This app can reach every computer you paired. Each one runs its own projects.</span>
     ${pairs().map((p) => `<div class="spread" style="padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(p.name)}</b>${p.channel === cur ? ' <span class="tag okc">IN USE</span>' : ''}<br><span class="mono small" style="color:var(--mut)">${h(p.platform === 'win32' ? 'Windows' : p.platform === 'darwin' ? 'Mac' : p.platform || '')}</span></span><span style="display:flex;gap:6px">${p.channel === cur ? '' : `<button class="btn sm" data-act="switch-pc" data-v="${h(p.channel)}">Switch</button>`}${p.channel === cur ? '<button class="btn-danger" data-act="unpair">Forget</button>' : ''}</span></div>`).join('')}
     <span class="lb" style="margin-top:8px">ADD ANOTHER COMPUTER</span><span class="muted small">Install Milo on it, open <b>Settings \u203a Phone</b>, turn on phone access and scan its QR code with this phone.</span></section>`;
+  } else if (tab === 'repos') {
+    body = await vRepos(route()[2] || 'tools');
   } else if (tab === 'control' && admin && !REMOTE) {
     const c = await api('/api/control');
     body = `<section class="pn col" style="max-width:860px;border-color:rgba(255,138,122,.4)"><div class="spread"><span><b>Computer control</b><br><span class="muted small">Lets an engine see the screen and use the mouse, keyboard and apps on this computer, for things like Unreal, Blender or any app without a better connection.</span></span>${c.ready ? sw(c.enabled, `data-act="control-on" data-v="${c.enabled ? 0 : 1}" aria-label="Computer control"`) : ''}</div>
@@ -575,6 +595,34 @@ async function vAdmin() {
   <section class="pn col"><div class="spread"><span class="lb">SYSTEM</span><button class="btn2 sm" data-act="admin-open-data">Open data folder</button></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">${[['Version', sy.version], ['Node', sy.node], ['Platform', sy.platform], ['Address', 'localhost:' + sy.port], ['Running for', sy.uptimeMin + ' min'], ['Claude Code', sy.claude.installed ? sy.claude.version || 'found' : 'not found'], ['Codex', sy.codex.installed ? sy.codex.version || 'found' : 'not found']].map(([k, v]) => `<div class="card" style="gap:2px"><span class="lb">${k}</span><span class="mono small" style="word-break:break-all">${h(v)}</span></div>`).join('')}<div class="card" style="gap:2px"><span class="lb">Data folder</span><span class="mono small" style="word-break:break-all">${h(sy.dataDir)}</span></div></div></section>
   <section class="pn col"><span class="lb">ACTIVITY</span>${a.activity.length ? `<div class="tablewrap"><table><thead><tr><th>WHEN</th><th>WHO</th><th>WHAT</th></tr></thead><tbody>${a.activity.map((x) => `<tr><td class="mono small">${ago(x.at)}</td><td class="small">${h(x.email || '—')}</td><td class="small">${h(x.text)}</td></tr>`).join('')}</tbody></table></div>` : '<span class="muted small">Nothing yet.</span>'}</section>`;
+}
+
+// ---------- GitHub repos ----------
+async function vRepos(sub) {
+  const subs = `<div class="tabs" role="group" aria-label="Repo lists"><a href="#/settings/repos" class="chip${sub === 'tools' ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">Tools & add-ons</a><a href="#/settings/repos/mine" class="chip${sub === 'mine' ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">My repos</a></div>`;
+  if (sub === 'mine') {
+    const [m, f] = await Promise.all([api('/api/repos/mine'), api('/api/folders')]);
+    const rw = f.folders.filter((x) => x.access === 'rw');
+    const head = m.source ? `<span class="muted small">${m.source === 'gh' ? `Every repo on GitHub account <b>${h(m.account)}</b> and its organizations, read with the GitHub CLI.` : `Public repos of <b>${h(m.account)}</b>. Install and sign in to the GitHub CLI (Settings \u203a Engines) to also see private ones.`}</span>`
+      : `<span class="muted small">Sign in with the GitHub CLI (Settings \u203a Engines \u203a Tools) to list all your repos, including private ones. Or type your GitHub username to list your public repos.</span>
+        <form data-form="gh-user" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 240px"><label class="lb" for="ghu">GITHUB USERNAME</label><input id="ghu" name="user" class="inp mono" value="${h(m.ghUser)}" placeholder="DNALabs-1"></div><button class="btn2">Show my repos</button></form>`;
+    return `${subs}<section class="pn col"><span class="lb okc">REPOS YOU\u2019VE BUILT \u00b7 ${m.repos.length}</span>${head}</section>
+    ${m.repos.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${m.repos.map((r) => `<section class="pn col" style="gap:8px"><div class="spread"><span style="font-weight:600;word-break:break-all">${h(r.full)}</span>${r.private ? '<span class="tag">PRIVATE</span>' : '<span class="tag okc">PUBLIC</span>'}</div>
+      <span class="muted small">${h(r.description || 'No description.')}</span><span class="mono small" style="color:var(--mut)">${r.language ? h(r.language) + ' \u00b7 ' : ''}updated ${ago(r.updated)}</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="${h(r.url)}">Open on GitHub \u2197</a>
+      ${r.project ? `<a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${r.project.id}">Open project</a>` : (REMOTE || !rw.length ? '' : `<button class="btn sm" data-act="repo-clone" data-v="${h(r.full)}">Work on it in ${h(sysName())}</button>`)}</div></section>`).join('')}</div>` : (m.source ? '<div class="empty"><span class="muted">No repos found on this account yet.</span></div>' : '')}
+    ${rw.length ? `<select id="cloneParent" class="sr" aria-hidden="true">${rw.map((x) => `<option>${h(x.path)}</option>`).join('')}</select>` : ''}`;
+  }
+  const { repos, git } = await api('/api/repos');
+  const card = (r) => `<section class="pn col" style="gap:8px"><div class="spread"><a href="https://github.com/${h(r.full)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;word-break:break-all;color:var(--ink)">${h(r.full)} \u2197</a>${r.installed ? '<span class="tag okc">INSTALLED</span>' : ''}</div>
+    <span class="muted small">${h(r.why || r.description || '')}</span>
+    <span class="mono small" style="color:var(--mut)">${r.source === 'milo' ? h(r.cat) + ' \u00b7 MILO PICK' : 'ADDED BY YOU'}${r.license ? ' \u00b7 ' + h(r.license) : ''}${r.stars ? ' \u00b7 \u2605 ' + fmtN(r.stars) : ''}${r.pulledAt ? ' \u00b7 updated ' + ago(r.pulledAt) : ''}</span>
+    ${REMOTE ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap">${r.busy ? '<span class="mono small" style="color:var(--b)">WORKING\u2026</span>' : r.installed ? `<button class="btn2 sm" data-act="repo-install" data-v="${h(r.full)}">Update</button><button class="btn2 sm" data-act="repo-open" data-v="${h(r.full)}">Open folder</button><button class="btn-danger" data-act="repo-remove" data-v="${h(r.full)}">Remove</button>` : `<button class="btn sm" data-act="repo-install" data-v="${h(r.full)}" ${git ? '' : 'disabled'}>Install</button>`}${r.source === 'user' ? `<button class="btn-danger" data-act="repo-forget" data-v="${h(r.full)}">Take off list</button>` : ''}</div>`}</section>`;
+  const picks = repos.filter((r) => r.source === 'milo'), added = repos.filter((r) => r.source === 'user');
+  return `${subs}<section class="pn col"><span class="lb okc">REPOS YOU USE \u00b7 ${repos.filter((r) => r.installed).length} INSTALLED</span><span class="muted small">Add-ons and tools from GitHub. Install downloads a copy into ${h(sysName())}\u2019s repos folder so you and your engines can use it; Update gets the latest; Remove deletes the copy. ${git ? '' : '<b>Install Git first</b> (Settings \u203a Engines \u203a Tools).'}</span>
+  ${REMOTE ? '' : `<form data-form="repo-add" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 320px"><label class="lb" for="ra">ADD A REPO (OWNER/NAME OR GITHUB LINK)</label><input id="ra" name="repo" class="inp mono" placeholder="https://github.com/owner/name"></div><button class="btn2">Add to my list</button></form><div class="err" id="formErr"></div>`}</section>
+  ${added.length ? `<span class="lb">ADDED BY YOU</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${added.map(card).join('')}</div>` : ''}
+  <span class="lb">${h(sysName().toUpperCase())}\u2019S PICKS</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${picks.map(card).join('')}</div>`;
 }
 
 // ---------- phone access (computer only) ----------
@@ -662,6 +710,10 @@ document.addEventListener('submit', async (ev) => {
     } else if (kind === 'add-key') {
       try { const r = await api('/api/vault', { method: 'POST', body: v }); toast(`Connected ${r.entry.name}. ${r.entry.models.length} models found.`); S.cache.eng = null; render(); }
       catch (e) { fail(e); }
+    } else if (kind === 'repo-add') {
+      await api('/api/repos', { method: 'POST', body: { repo: v.repo } }); toast('Added to your list.'); render(true);
+    } else if (kind === 'gh-user') {
+      await api('/api/repos/mine/user', { method: 'POST', body: { user: v.user } }); render(true);
     } else if (kind === 'custom-engine') {
       try { await api('/api/engines/custom', { method: 'POST', body: v }); S.cache.eng = null; toast(`${v.name} added. Pick it for any chat or task.`); render(true); } catch (e) { document.getElementById('formErr2').textContent = e.message; }
     } else if (kind === 'git-link') {
@@ -723,6 +775,21 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
+    else if (a === 'tool-install') { const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }
+    else if (a === 'tool-login') { const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
+    else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
+    else if (a === 'repo-remove') { if (!confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
+    else if (a === 'repo-forget') { if (!confirmBox(`Take ${d.v} off your list${''}? Its downloaded copy is deleted too.`)) return; await api('/api/repos/forget', { method: 'POST', body: { full: d.v } }); render(true); }
+    else if (a === 'repo-open') { await api('/api/repos/open', { method: 'POST', body: { full: d.v } }); }
+    else if (a === 'repo-clone') {
+      const sel = document.getElementById('cloneParent'); const opts = sel ? [...sel.options].map((o) => o.value) : [];
+      if (!opts.length) { toast('Add a read & write folder first (Settings \u203a Files & folders).'); return; }
+      const parent = opts.length === 1 ? opts[0] : window.prompt('Download into which folder?\n' + opts.map((o, i) => `${i + 1}. ${o}`).join('\n'), '1');
+      const chosen = opts.length === 1 ? parent : opts[Number(parent) - 1];
+      if (!chosen) return;
+      b.disabled = true; toast('Downloading ' + d.v + '\u2026');
+      const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: chosen } }); toast('Ready. It\u2019s a project now.'); go('project/' + r.id);
+    }
     else if (a === 'custom-add') { await api('/api/engines/custom', { method: 'POST', body: { name: d.n, template: d.v } }); S.cache.eng = null; toast(`${d.n} added.`); render(true); }
     else if (a === 'custom-del') { if (!confirmBox('Remove this engine? Tasks that use it will need another engine.')) return; await api('/api/engines/custom/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'control-on') { if (d.v === '1' && !confirmBox('Turn on computer control? Tasks you allow will be able to use the screen, mouse and keyboard on this computer.')) return; await api('/api/control', { method: 'POST', body: { enabled: d.v === '1' } }); S.cache.eng = null; render(true); }

@@ -17,6 +17,9 @@ import * as relay from './lib/relay.js';
 import * as always from './lib/always.js';
 import * as control from './lib/control.js';
 import * as git from './lib/git.js';
+import * as installer from './lib/installer.js';
+import * as repos from './lib/repos.js';
+installer.extendPath();
 
 const VERSION = '1.0.0';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -160,6 +163,28 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/engines/custom' && m === 'POST') { if (!needAdmin()) return; r = engines.addCustom(b.name, b.template); if (r.error) return bad(res, r.error); store.log(user.id, 'engines', `Added engine ${r.engine.name}: ${r.engine.template}`); return ok(res, await engineSummary(user.id)); }
   if ((mm = p.match(/^\/api\/engines\/custom\/([^/]+)$/)) && m === 'DELETE') { if (!needAdmin()) return; engines.removeCustom(mm[1]); return ok(res); }
   if ((mm = p.match(/^\/api\/vault\/([^/]+)\/default$/)) && m === 'POST') { vault.setDefault(user.id, mm[1], b.model); return ok(res); }
+  if (p === '/api/install' && m === 'GET') { const rc = installer.recipes(); return ok(res, { tools: Object.fromEntries(Object.entries(rc).map(([k, v]) => [k, { name: v.name, auto: !!v.steps, url: v.url || '', login: !!v.login, job: installer.job(k) }])) }); }
+  if ((mm = p.match(/^\/api\/install\/([a-z]+)$/)) && m === 'POST') {
+    if (!needAdmin()) return; const uid = user.id, tool = mm[1];
+    r = installer.install(tool, (j) => { engines.detect(true); localAt = 0; events.emit(uid, 'install', { tool, status: j.status }); });
+    if (r.error) return bad(res, r.error); store.log(user.id, 'install', `Installing ${tool}`); return ok(res, r);
+  }
+  if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login$/)) && m === 'POST') { r = installer.openLogin(mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/repos' && m === 'GET') return ok(res, { repos: repos.all(user.id), git: !!sys.which('git') });
+  if (p === '/api/repos' && m === 'POST') { r = await repos.add(user.id, b.repo); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/repos/install' && m === 'POST') { const uid = user.id; r = repos.install(user.id, String(b.full || ''), (x) => events.emit(uid, 'repo', x)); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/repos/uninstall' && m === 'POST') { r = repos.uninstall(user.id, String(b.full || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/repos/forget' && m === 'POST') { repos.uninstall(user.id, String(b.full || '')); repos.forget(user.id, String(b.full || '')); return ok(res); }
+  if (p === '/api/repos/open' && m === 'POST') { const d = path.join(repos.DIR, String(b.full || '').replace('/', '__')); if (fs.existsSync(d)) sys.openPath(d); return ok(res); }
+  if (p === '/api/repos/mine' && m === 'GET') return ok(res, await repos.mine(user.id));
+  if (p === '/api/repos/mine/user' && m === 'POST') { prof.githubUser = String(b.user || '').trim().replace(/^@/, '').slice(0, 60); store.save(); return ok(res); }
+  if (p === '/api/repos/mine/clone' && m === 'POST') {
+    const parent = String(b.parent || ''); const fold = db.folders.find((x) => x.userId === user.id && x.access === 'rw' && x.path === parent);
+    if (!fold) return bad(res, 'Pick a folder Milo can read and write.');
+    r = repos.cloneTo(String(b.full || ''), parent); if (r.error) return bad(res, r.error);
+    const pr = projects.adopt(user.id, r.dir); if (pr.error) return bad(res, pr.error);
+    store.log(user.id, 'repos', `Downloaded ${b.full} as a project`); return ok(res, { id: pr.project.id });
+  }
   if (p === '/api/control' && m === 'GET') { if (!needAdmin()) return; return ok(res, control.status()); }
   if (p === '/api/control' && m === 'POST') { if (!needAdmin()) return; control.setEnabled(!!b.enabled); store.log(user.id, 'control', b.enabled ? 'Turned ON computer control' : 'Turned off computer control'); return ok(res, control.status()); }
   if (p === '/api/control/setup' && m === 'POST') { if (!needAdmin()) return; const uid = user.id; r = control.setup(() => events.emit(uid, 'control', control.status())); if (r.error) return bad(res, r.error); store.log(user.id, 'control', 'Installing the desktop control tool'); return ok(res, control.status()); }
@@ -325,7 +350,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
