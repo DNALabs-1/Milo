@@ -110,7 +110,7 @@ export default function Hero({ onBuild }: { onBuild?: (prompt: string, images: F
             <SplitText text="Where all your projects live" effect="rise" stagger={22} delay={150} />
           </h1>
           <Reveal as="p" effect="blur" delay={650} className="t-body1 hero-lead" data-swarm-quiet>
-            Your one place for all your AIs. Switch models, use free ones, plug in workflow repos — and send swarms of agents at every project. It all lives on your computer.
+            All your AI in one simple app. Tell Milo what you want in plain words — it picks the right AI and gets it done for you. Free, and it stays on your computer.
           </Reveal>
         </div>
 

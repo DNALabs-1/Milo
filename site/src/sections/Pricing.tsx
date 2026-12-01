@@ -15,7 +15,7 @@ export default function Pricing() {
           <Reveal as="span" effect="mask" delay={80}><span>Free for Mac and Windows</span></Reveal>
         </h2>
         <Reveal as="p" effect="fade-up" delay={260} className="t-body2 muted">
-          Download it, unzip it, double-click Start Milo. No account, no card.
+          Download, open, done. No sign-up, no credit card.
         </Reveal>
       </div>
 
@@ -54,10 +54,10 @@ export default function Pricing() {
 
       <Reveal effect="fade-up" className="node-note t-body2" data-swarm-quiet>
         <p>
-          Milo needs <b>Node.js 22 or newer</b>. Don’t have Node? <a href={NODE_URL} target="_blank" rel="noreferrer">Click here and download it free</a> — the Windows starter can install it for you.
+          Milo needs one free helper program called <b>Node.js</b>. Don’t have it? <a href={NODE_URL} target="_blank" rel="noreferrer">Download it free here</a> — it takes 2 minutes. On Windows, Milo can install it for you.
         </p>
         <p className="muted">
-          On your phone? <a href={WEB_APP_URL}>Open the web app</a> and scan the code from Milo on your computer.
+          On your phone? <a href={WEB_APP_URL}>Open the phone app</a> and scan the code shown on your computer.
         </p>
       </Reveal>
     </section>

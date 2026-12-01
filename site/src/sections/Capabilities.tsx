@@ -34,12 +34,12 @@ export default function Capabilities() {
   return (
     <section className="section capabilities" id="features">
       <div className="section-head" data-swarm-quiet>
-        <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[Inside Milo]</Reveal>
+        <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[What you get]</Reveal>
         <h2 className="t-h1">
           <Reveal as="span" effect="mask" delay={80}><span>Everything in one place</span></Reveal>
         </h2>
         <Reveal as="p" effect="fade-up" delay={220} className="t-body2 muted">
-          Every AI you use, the repos that power your workflows, and tabs you build yourself.
+          No setup headaches. Everything is a click away.
         </Reveal>
       </div>
 

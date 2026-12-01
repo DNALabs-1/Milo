@@ -49,8 +49,8 @@ export default function Closing() {
             <div className="footer-main">
               <div className="footer-about">
                 <p className="t-foot">
-                  Where all your projects live. One place for all your AIs, running on your own computer — we
-                  never have any of your info.
+                  Where all your projects live. All your AI in one simple app, on your own computer — we never
+                  see any of your info.
                 </p>
                 <div className="footer-social">
                   <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub ↗</a>

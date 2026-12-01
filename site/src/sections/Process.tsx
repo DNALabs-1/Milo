@@ -17,37 +17,37 @@ import { Reveal, cx, reducedMotion, useInView, useScrollProgress } from "../moti
  */
 
 const STEPS = [
-  "Reading your request",
-  "Splitting it into jobs",
-  "Picking a model for each job",
-  "Agents working",
-  "Audit agent checking",
-  "Handing it back to you",
+  "Reading what you asked",
+  "Making a plan",
+  "Choosing the best AI for each job",
+  "Working on it",
+  "Double-checking the work",
+  "Done — ready for you",
 ];
 
 // tone: dim | hi | accent — the three line colours in the design
 const CODE = [
-  { text: "milo › Cut this week’s video into 5 Shorts", tone: "hi" },
+  { text: "You: Make 5 Shorts from this week’s video", tone: "hi" },
   { text: "", tone: "dim" },
-  { text: "plan  YouTube channel · 5 jobs", tone: "dim" },
-  { text: "  clip picker      → Claude Opus 5.5", tone: "hi" },
-  { text: "  script & titles  → Claude Sonnet 5.5", tone: "hi" },
-  { text: "  captions         → Claude Haiku 5.5", tone: "hi" },
-  { text: "  thumbnails       → Gemini Pro", tone: "hi" },
-  { text: "swarm start  · 12 agents", tone: "accent" },
-  { text: "  voice-over       → Qwen3 · local · free", tone: "dim" },
-  { text: "  audit agent      → GPT-5", tone: "dim" },
+  { text: "Milo’s plan:", tone: "dim" },
+  { text: "  1. Pick the best moments  → Claude", tone: "hi" },
+  { text: "  2. Write the titles       → Claude", tone: "hi" },
+  { text: "  3. Add captions           → Claude (fast)", tone: "hi" },
+  { text: "  4. Make thumbnails        → Gemini", tone: "hi" },
+  { text: "Starting 12 helpers…", tone: "accent" },
+  { text: "  5. Voice-over             → free AI on your PC", tone: "dim" },
+  { text: "  6. Check everything       → ChatGPT", tone: "dim" },
   { text: "  ...", tone: "dim" },
 ];
 
-const URL = "5 Shorts ready · handed off";
+const URL = "5 Shorts ready for you";
 
 type TaskId = "system" | "research" | "landing" | "setup";
 
 const TASKS: Record<TaskId, { title: string; note: string }> = {
-  system: { title: "Thumbnails", note: "Gemini Pro" },
-  research: { title: "Captions", note: "Claude Haiku 5.5" },
-  landing: { title: "Titles & script", note: "Working now" },
+  system: { title: "Thumbnails", note: "Gemini" },
+  research: { title: "Captions", note: "Claude" },
+  landing: { title: "Titles", note: "Working now" },
   setup: { title: "Clip picks", note: "Done" },
 };
 
@@ -139,7 +139,7 @@ export default function Process({ runKey }: { runKey: number }) {
   const moved2 = live > 4300; // "Landing page" shipped
 
   const columns: Array<{ name: string; ids: TaskId[] }> = [
-    { name: "Queued", ids: moved1 ? ["system"] : ["system", "research"] },
+    { name: "Up next", ids: moved1 ? ["system"] : ["system", "research"] },
     { name: "Working", ids: moved2 ? ["research"] : moved1 ? ["landing", "research"] : ["landing"] },
     { name: "Done", ids: moved2 ? ["setup", "landing"] : ["setup"] },
   ];
@@ -153,10 +153,10 @@ export default function Process({ runKey }: { runKey: number }) {
       <div className="section-head" data-swarm-quiet>
         <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[How it works]</Reveal>
         <h2 className="t-h1">
-          <Reveal as="span" effect="mask" delay={80}><span>Tell Milo once. It hands out the work.</span></Reveal>
+          <Reveal as="span" effect="mask" delay={80}><span>Just say what you want</span></Reveal>
         </h2>
         <Reveal as="p" effect="fade-up" delay={220} className="t-body2 muted">
-          Milo splits the job, picks the best model for each part, and sends a swarm at it — while you do something else.
+          Milo breaks it into small jobs, gives each one to the best AI, and lets you know when it’s done.
         </Reveal>
       </div>
 
@@ -175,7 +175,7 @@ export default function Process({ runKey }: { runKey: number }) {
             {/* 1 — build log */}
             <div className="panel panel-log">
               <div className="log">
-                <p className="panel-label">Milo is working</p>
+                <p className="panel-label">Milo is on it</p>
                 <ul className="log-list">
                   {STEPS.map((label, i) => {
                     const state = i < step ? "done" : i === step ? "active" : "todo";
@@ -191,9 +191,9 @@ export default function Process({ runKey }: { runKey: number }) {
                 </ul>
               </div>
               <div className="deploy">
-                <p className="panel-label">Handoff</p>
+                <p className="panel-label">Result</p>
                 <p className={cx("deploy-url", !url && "is-waiting")}>
-                  {url ? `✓ ${url}` : "Waiting for the agents…"}
+                  {url ? `✓ ${url}` : "Working on it…"}
                 </p>
               </div>
             </div>
@@ -201,8 +201,8 @@ export default function Process({ runKey }: { runKey: number }) {
             {/* 2 — code being written */}
             <div className="panel panel-code">
               <div className="code-head">
-                <span className="code-file">plan.md</span>
-                <span className="code-lang">6 models</span>
+                <span className="code-file">The plan</span>
+                <span className="code-lang">In plain English</span>
               </div>
               <pre className="code" aria-label="The plan Milo writes">
                 {CODE.map((line, i) => {

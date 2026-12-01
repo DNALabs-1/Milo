@@ -26,7 +26,7 @@ export default function Header() {
         ))}
       </nav>
       <div className="header-actions">
-        <a className="header-login" href={WEB_APP_URL}>Open web app</a>
+        <a className="header-login" href={WEB_APP_URL}>Use on your phone</a>
         <a className="btn btn-light" href="#download" onClick={close}>Download</a>
         <button
           type="button"
@@ -42,7 +42,7 @@ export default function Header() {
         </button>
       </div>
       <nav className="header-menu" aria-label="Menu" hidden={!open}>
-        {[...NAV, { label: "Open web app", href: WEB_APP_URL }].map((item, i) => (
+        {[...NAV, { label: "Use on your phone", href: WEB_APP_URL }].map((item, i) => (
           <a key={item.label} href={item.href} style={{ "--i": i }} onClick={close}>
             {item.label}
           </a>

@@ -13,7 +13,7 @@ const Panel = ({ type, children }: { type: PanelType; children: React.ReactNode 
 function Curator() {
   return (
     <Panel type="cur">
-      <Head k="cur" title="Curator" sub="Picks hero shots · run 12" status={["w", "Working"]} />
+      <Head k="cur" title="Photo picker" sub="Picks hero shots · run 12" status={["w", "Working"]} />
       <div className="main">
         <div className="mh r">
           Top picks from 48 looks <em>· light, pose and fit</em>
@@ -58,7 +58,7 @@ const PREVIEW_LOOKS: PhotoKey[] = ["f0", "f5", "f2", "f3", "f1", "f4"];
 function Grade() {
   return (
     <Panel type="grade">
-      <Head k="ok" title="Retoucher asks Ines" sub="Needs review · 2 s ago" status={["a", "Waiting"]} />
+      <Head k="ok" title="Photo editor asks Ines" sub="Needs review · 2 s ago" status={["a", "Waiting"]} />
       <div className="main">
         <div className="mh r">
           Pick the grade for the drop. <em>All 48 follow it.</em>
@@ -108,7 +108,7 @@ function Grade() {
       <Side
         pace="Paused · 4 s"
         rows={[
-          ["Agent", <Two key="Agent" a="Retoucher" b="Colour & skin · grade v3" />],
+          ["Agent", <Two key="Agent" a="Photo editor" b="Colour & skin · grade v3" />],
           ["Owner", <Who key="Owner" photo="ines" name="Ines Varga" />],
           ["Paused", <Two key="Paused" a="Look 24 of 48" b="48 looks wait for this" />],
           ["Brief", <Two key="Brief" a="Spring, sunlit, honest skin" b="Moodboard “Field notes”" />],
@@ -122,7 +122,7 @@ function Grade() {
 function Retoucher() {
   return (
     <Panel type="ret">
-      <Head k="ret" title="Retoucher" sub="Look 32 of 48 · grade B" status={["w", "Working"]} />
+      <Head k="ret" title="Photo editor" sub="Look 32 of 48 · grade B" status={["w", "Working"]} />
       <div className="main">
         <div className="mh r">
           Before and after <em>· drag to compare</em>
@@ -170,7 +170,7 @@ function Retoucher() {
 function Copywriter() {
   return (
     <Panel type="copy">
-      <Head k="copy" title="Copywriter" sub="Look 12 of 48 · writing" status={["w", "Working"]} />
+      <Head k="copy" title="Writer" sub="Look 12 of 48 · writing" status={["w", "Working"]} />
       <div className="main">
         <div id="cimg" className="r" style={{ backgroundImage: url("f1") }}></div>
         <div id="ctx" className="r">

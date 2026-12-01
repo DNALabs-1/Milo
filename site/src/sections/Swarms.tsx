@@ -18,12 +18,12 @@ export default function Swarms() {
   return (
     <section className="section swarms" id="swarms">
       <div className="section-head" data-swarm-quiet>
-        <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[Swarms]</Reveal>
+        <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[Teams]</Reveal>
         <h2 className="t-h1">
-          <Reveal as="span" effect="mask" delay={80}><span>A swarm on every project</span></Reveal>
+          <Reveal as="span" effect="mask" delay={80}><span>A team of AI helpers for every project</span></Reveal>
         </h2>
         <Reveal as="p" effect="fade-up" delay={220} className="t-body2 muted">
-          Each project gets its own team. Every job has a role, a model and as many agents as it needs — and a person only steps in when it matters.
+          Each project gets its own team. They work together and only check with you when something needs your OK.
         </Reveal>
       </div>
 
@@ -32,7 +32,7 @@ export default function Swarms() {
           {near && (
             <iframe
               src="/board/"
-              title="A Milo swarm running an online store"
+              title="A Milo team running an online store"
               loading="lazy"
               onLoad={() => setLoaded(true)}
             />
@@ -41,8 +41,8 @@ export default function Swarms() {
       </Reveal>
 
       <Reveal as="p" effect="fade-up" className="t-tab swarm-total" data-swarm-quiet>
-        <i /> {SWARMS.length} projects · {jobs} jobs · {total} agents working
-        <a className="swarm-full" href="/board/" target="_blank" rel="noreferrer">Full screen ↗</a>
+        <i /> {SWARMS.length} projects · {jobs} jobs · {total} helpers working
+        <a className="swarm-full" href="/board/" target="_blank" rel="noreferrer">See it bigger ↗</a>
       </Reveal>
 
       <div className="swarm-cols" data-swarm-quiet>

@@ -27,11 +27,11 @@ export const HEADER = {
 
 /** The five agents on the board: icon, name, line under it */
 export const AGENTS = {
-  cur: { icon: "cur", name: "Curator", sub: "Claude Opus 5.5 · hero shots" },
-  ret: { icon: "ret", name: "Retoucher", sub: "Gemini Pro · image gen" },
-  copy: { icon: "copy", name: "Copywriter", sub: "Claude Sonnet 5.5 · product copy" },
-  pub: { icon: "pub", name: "Publisher", sub: "GPT-5 · storefront + lookbook" },
-  trans: { icon: "trans", name: "Translator", sub: "Qwen3 · local · free" },
+  cur: { icon: "cur", name: "Photo picker", sub: "Claude · picks the best shots" },
+  ret: { icon: "ret", name: "Photo editor", sub: "Gemini · fixes the colors" },
+  copy: { icon: "copy", name: "Writer", sub: "Claude · product descriptions" },
+  pub: { icon: "pub", name: "Publisher", sub: "ChatGPT · puts it in the store" },
+  trans: { icon: "trans", name: "Translator", sub: "Free AI on your PC" },
 } as const satisfies Record<string, { icon: IconKey; name: string; sub: string }>;
 export type AgentId = keyof typeof AGENTS;
 export const AGENT_IDS: AgentId[] = ["cur", "ret", "copy", "pub", "trans"];
@@ -40,7 +40,7 @@ export const TRIGGER = { name: "Shoot upload", sub: "Drive · /spring", more: "+
 export const STORE = { name: "Storefront", sub: "Online store · EU" };
 export const SOCIAL = { name: "Social", sub: "@ateliernord" };
 export const PEOPLE = {
-  ines: { name: "Ines Varga", role: "Art director · grades", ask: "Retoucher asks · pick a grade" },
+  ines: { name: "Ines Varga", role: "Art director · grades", ask: "Photo editor asks · pick a look" },
   kai: { name: "Kai Moreno", role: "Merch lead · launches" },
 };
 
@@ -107,10 +107,10 @@ export const LOG: LogLine[] = [
   [-7, "soc", "Social scheduled ", "3 posts"],
   [-5, "pub", "Spring drop is ", "live", " · 48 looks"],
   [-1.4, "cam", "Shoot upload synced ", "48 new looks"],
-  [3.0, "cur", "Curator picked ", "look 21", " as hero"],
-  [6.0, "ret", "Retoucher asked ", "Ines", " to pick a grade"],
+  [3.0, "cur", "Photo picker chose ", "look 21", " as hero"],
+  [6.0, "ret", "Photo editor asked ", "Ines", " to pick a grade"],
   [10.2, "ok", "Ines approved ", "grade B", " for 48 looks"],
-  [14.0, "ret", "Retoucher graded ", "look 32"],
+  [14.0, "ret", "Photo editor fixed ", "look 32"],
   [18.6, "pub", "Publisher pushed ", "6 looks", " to Storefront"],
   [21.0, "trans", "Translator finished ", "FR · DE · JA"],
   [23.0, "soc", "Social scheduled ", "3 posts"],

@@ -16,7 +16,7 @@ export default function Impact() {
       <div className="section-head" data-swarm-quiet>
         <Reveal as="p" effect="fade-up" className="t-tab eyebrow">[Privacy]</Reveal>
         <h2 className="t-h1">
-          <Reveal as="span" effect="mask" delay={80}><span>It lives on your devices</span></Reveal>
+          <Reveal as="span" effect="mask" delay={80}><span>Your stuff stays yours</span></Reveal>
         </h2>
       </div>
 
