@@ -26,7 +26,7 @@ else for (const f of fs.readdirSync(path.join(ROOT, 'web'))) cp('web/' + f, f);
 if (fs.existsSync(path.join(ROOT, 'board/dist/index.html'))) copyDir('board/dist', 'board');
 for (const d of ['flow']) if (fs.existsSync(path.join(ROOT, `demos/${d}/dist/index.html`))) copyDir(`demos/${d}/dist`, `demos/${d}`);
 else console.warn('board/dist is missing: run `npm run build` in board/ to include the live agent board.');
-for (const f of ['app.js', 'flow.js', 'app.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
+for (const f of ['app.js', 'flow.js', 'app.css', 'classic.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
 for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) if (fs.existsSync(path.join(ROOT, 'web', f))) cp('web/' + f, 'app/' + f);
 fs.writeFileSync(path.join(OUT, 'app/config.js'), `window.MILO_REMOTE = true;\nwindow.MILO_RELAY = ${JSON.stringify({ url: RELAY.url, key: RELAY.key })};\n`);
 fs.writeFileSync(path.join(OUT, 'app/manifest.webmanifest'), JSON.stringify({
@@ -36,6 +36,7 @@ fs.writeFileSync(path.join(OUT, 'app/manifest.webmanifest'), JSON.stringify({
 const appHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8')
   .replace('<link rel="icon" href="/icon.svg" type="image/svg+xml">', '<link rel="icon" href="/app/icon.svg" type="image/svg+xml">\n<link rel="manifest" href="/app/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/app/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="theme-color" content="#04080B">')
   .replace('<link rel="stylesheet" href="/app.css">', '<link rel="stylesheet" href="/app/app.css">')
+  .replace('<link rel="stylesheet" href="/classic.css">', '<link rel="stylesheet" href="/app/classic.css">')
   .replace('<script src="/vendor/qrcode.js"></script>\n', '')
   .replace('<script src="/app.js" type="module"></script>', '<script src="/app/config.js"></script>\n<script src="/app/app.js" type="module"></script>');
 fs.writeFileSync(path.join(OUT, 'app/index.html'), appHtml);

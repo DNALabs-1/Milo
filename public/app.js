@@ -56,7 +56,14 @@ function toast(text) { const t = document.createElement('div'); t.className = 't
 function ago(iso) { if (!iso) return ''; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
 function dur(ms) { if (!ms) return '—'; const m = ms / 60000; return m < 1 ? Math.round(ms / 1000) + ' s' : m < 60 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' h'; }
 const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n || 0)));
-function setTheme(k) { const t = THEMES[k] || THEMES.cyan; document.documentElement.style.setProperty('--a', t[1]); document.documentElement.style.setProperty('--b', t[2]); }
+function setTheme(k) { const t = THEMES[k] || THEMES.cyan; const r = document.documentElement.style; r.setProperty('--a', t[1]); r.setProperty('--b', t[2]); r.setProperty('--ta', t[1]); r.setProperty('--tb', t[2]); }
+// Look: "milo" (the sci-fi HUD) or "classic" (clean, like ChatGPT and Claude). Classic has day, night or match-my-computer.
+function setLook(look, mode) {
+  const d = document.documentElement; d.classList.remove('classic', 'day', 'night');
+  if (look === 'classic') { d.classList.add('classic'); d.classList.add(mode === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day') : mode === 'night' ? 'night' : 'day'); }
+  try { localStorage.setItem('milo-look', JSON.stringify({ look, mode })); } catch {}
+}
+function applyPrefsLook(pr) { pr = pr || {}; setLook(pr.look || 'milo', pr.mode || 'day'); }
 const route = () => (location.hash.replace(/^#\/?/, '') || '').split('/');
 const go = (r) => { if (location.hash === '#/' + r) render(); else location.hash = '/' + r; };
 const sysName = () => (S.meta && S.meta.sysName) || 'Milo';
@@ -79,6 +86,7 @@ async function boot() {
   try { S.meta = await api('/api/state'); } catch (e) { if (REMOTE) return offline(e.message); $app.innerHTML = '<div class="authbox pn"><p>Can’t reach Milo. Is the Milo window still open?</p></div>'; return; }
   S.user = S.meta.user;
   setTheme(S.meta.theme);
+  if (S.user) applyPrefsLook(S.user.prefs);
   document.title = sysName();
   if (S.user) { connect(); seedCtl(); await loadBoards(); }
   render();
@@ -703,7 +711,13 @@ async function vSettings(tab) {
     body = await settingsSyncHtml();
   } else if (tab === 'look') {
     const cur = (S.user.prefs || {}).theme || S.meta.theme;
-    body = `<section class="pn col"><span class="lb">COLOR THEME</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${Object.entries(THEMES).map(([k, t]) => `<button class="card" data-act="theme" data-v="${k}" aria-pressed="${cur === k}" style="text-align:left;color:var(--ink);${cur === k ? 'border:2px solid ' + t[1] : ''}"><span style="display:flex;gap:6px"><span style="width:26px;height:26px;border-radius:50%;background:${t[1]};box-shadow:0 0 12px ${t[1]}"></span><span style="width:26px;height:26px;border-radius:50%;background:${t[2]}"></span></span><span>${t[0]}</span></button>`).join('')}</div></section>`;
+    const pr2 = S.user.prefs || {}; const look = pr2.look || 'milo', mode = pr2.mode || 'day';
+    const lookCard = (k, title, sub, prev) => `<button class="card" data-act="look" data-v="${k}" aria-pressed="${look === k}" style="text-align:left;color:var(--ink);gap:10px;${look === k ? 'border:2px solid var(--ink)' : ''}">${prev}<b>${title}</b><span class="muted small">${sub}</span></button>`;
+    body = `<section class="pn col"><span class="lb">STYLE</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">
+      ${lookCard('milo', 'Milo', 'The sci-fi operator look: glowing orb, grid and HUD.', '<span style="display:block;height:78px;border-radius:10px;background:#04080B;background-image:linear-gradient(rgba(92,255,224,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(92,255,224,.08) 1px,transparent 1px);background-size:14px 14px;position:relative"><span style="position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#F2FFFC,#5CFFE0 40%,#0b3a35);box-shadow:0 0 18px #5CFFE0"></span></span>')}
+      ${lookCard('classic', 'Classic', 'Clean and simple, like ChatGPT and Claude. Day or night.', '<span style="display:flex;height:78px;border-radius:10px;overflow:hidden;border:1px solid #e5e5e5"><span style="width:30%;background:#f4f4f4"></span><span style="flex:1;background:#fff;display:flex;flex-direction:column;gap:6px;padding:10px"><i style="height:8px;width:70%;border-radius:4px;background:#e9e9e9"></i><i style="height:8px;width:50%;border-radius:4px;background:#e9e9e9;align-self:flex-end"></i><i style="margin-top:auto;height:14px;border-radius:8px;border:1px solid #e5e5e5"></i></span></span>')}</div>
+      ${look === 'classic' ? `<span class="lb" style="margin-top:6px">MODE</span><div class="tabs">${[['day', '☀ Day'], ['night', '☾ Night'], ['auto', 'Match my computer']].map(([k, l]) => `<button class="chip${mode === k ? ' on' : ''}" data-act="look-mode" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</section>
+    <section class="pn col"><span class="lb">COLOR THEME</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${Object.entries(THEMES).map(([k, t]) => `<button class="card" data-act="theme" data-v="${k}" aria-pressed="${cur === k}" style="text-align:left;color:var(--ink);${cur === k ? 'border:2px solid ' + t[1] : ''}"><span style="display:flex;gap:6px"><span style="width:26px;height:26px;border-radius:50%;background:${t[1]};box-shadow:0 0 12px ${t[1]}"></span><span style="width:26px;height:26px;border-radius:50%;background:${t[2]}"></span></span><span>${t[0]}</span></button>`).join('')}</div></section>`;
   } else if (tab === 'guard') {
     const s = await api('/api/settings');
     const g = s.guard;
@@ -969,7 +983,7 @@ document.addEventListener('submit', async (ev) => {
       catch (e) { if (e.data && e.data.needInvite && !S.signup.needInvite) { S.signup.needInvite = true; renderSignup(); document.getElementById('formErr').textContent = e.message; } else throw e; }
     } else if (kind === 'login') {
       const r = await api('/api/auth/login', { method: 'POST', body: v });
-      S.user = r.user; setTheme((S.user.prefs || {}).theme || S.meta.theme); connect(); location.hash = '/home'; render();
+      S.user = r.user; setTheme((S.user.prefs || {}).theme || S.meta.theme); applyPrefsLook(S.user.prefs); connect(); location.hash = '/home'; render();
     } else if (kind === 'cmd') {
       const text = (v.text || '').trim(); if (!text) return;
       const eng = await engineChoices(); const engine = prefEngine(eng);
@@ -1143,6 +1157,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'control-setup') { await api('/api/control/setup', { method: 'POST' }); toast('Installing. This takes a minute.'); render(true); const tick = setInterval(async () => { if (route()[1] !== 'control') return clearInterval(tick); const c = await api('/api/control'); if (!c.busy) { clearInterval(tick); S.cache.eng = null; } render(true); }, 2500); }
     else if (a === 'pull') { b.disabled = true; await api('/api/local/pull', { method: 'POST', body: { model: d.v } }); toast('Download started. You can keep using the app.'); }
     else if (a === 'folder-del') { await api('/api/folders/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'look' || a === 'look-mode') { const pr = { ...(S.user.prefs || {}) }; if (a === 'look') pr.look = d.v; else pr.mode = d.v; if (!pr.mode) pr.mode = 'day'; setLook(pr.look || 'milo', pr.mode); const r = await api('/api/profile', { method: 'POST', body: { prefs: { look: pr.look || 'milo', mode: pr.mode } } }); S.user = r.user; render(true); }
     else if (a === 'theme') { setTheme(d.v); const r = await api('/api/profile', { method: 'POST', body: { prefs: { theme: d.v } } }); S.user = r.user; render(true); }
     else if (a === 'guard') { await api('/api/admin/settings', { method: 'POST', body: { guard: { [d.k]: d.v === '1' } } }); render(true); }
     else if (a === 'feature') { await api('/api/admin/settings', { method: 'POST', body: { features: { [d.k]: d.v === '1' } } }); S.meta.features[d.k] = d.v === '1'; render(true); }
