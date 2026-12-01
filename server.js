@@ -24,6 +24,7 @@ import * as thinktank from './lib/thinktank.js';
 import * as connections from './lib/connections.js';
 import * as sync from './lib/sync.js';
 import * as routines from './lib/routines.js';
+import * as swarm from './lib/swarm.js';
 installer.extendPath();
 
 const VERSION = '1.0.0';
@@ -33,6 +34,7 @@ const PORT = Number(process.env.MILO_PORT || 4777);
 const HOST = '127.0.0.1';
 
 store.load();
+swarm.recover();
 projects.watchAll();
 const startedAt = Date.now();
 

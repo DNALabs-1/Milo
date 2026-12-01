@@ -32,6 +32,14 @@ function depsDone(p, t) { return t.dependsOn.every((d) => { const x = p.tasks.fi
 function label(p, t) {
   if (t.kind === 'approve') return t.status === 'done' ? ['ok', 'Approved'] : t.status === 'needs-check' ? ['ask', 'Needs your OK'] : ['idle', 'Waiting'];
   if (t.status === 'done') return ['ok', 'Done'];
+  const sr = t.swarmRun;
+  if (t.status === 'running' && sr && t.swarm && t.swarm.on) {
+    const n = sr.pieces.length, ok = sr.pieces.filter((x) => x.status === 'passed').length, busy = sr.pieces.filter((x) => x.status === 'running').length;
+    if (sr.phase === 'plan') return ['run', 'Lead is splitting it up'];
+    if (sr.phase === 'work') return ['run', `${busy} helpers working`];
+    if (sr.phase === 'check') return ['run', `Checking · round ${sr.round}`];
+    if (sr.phase === 'merge') return ['run', `Merging ${ok}/${n}`];
+  }
   if (t.status === 'running') return ['run', 'Working'];
   if (t.status === 'queued') return ['run', 'Starting'];
   if (t.status === 'needs-check') return ['ask', 'Check it'];
@@ -78,12 +86,14 @@ export function flowHtml(p, ctx) {
   const node = (t) => {
     const [cls, txt] = label(p, t);
     const icon = t.kind === 'approve' ? 'you' : t.icon && ICONS[t.icon] ? t.icon : 'task';
-    const sub = t.kind === 'approve' ? 'Waits for your OK' : ENG[t.engine];
-    return `<div class="wf-node k-${t.kind === 'approve' ? 'approve' : 'task'} s-${cls}${s.sel === t.id ? ' sel' : ''}" data-wf-node="${t.id}" style="left:${t.x}px;top:${t.y}px" tabindex="0" role="button" aria-label="${h(t.title)}: ${txt}">
+    const sw = t.kind !== 'approve' && t.swarm && t.swarm.on;
+    const sub = t.kind === 'approve' ? 'Waits for your OK' : sw ? `Swarm · ${ENG[t.engine]} leads · ${t.swarm.helpers} helpers` : ENG[t.engine];
+    const dots = sw && t.swarmRun && t.swarmRun.pieces.length ? `<div class="wf-swarm" aria-label="Swarm pieces">${t.swarmRun.pieces.map((x) => `<i class="sp-${x.status}" title="${h(x.id)}: ${h(x.title)} · ${x.status}"></i>`).join('')}</div>` : '';
+    return `<div class="wf-node k-${t.kind === 'approve' ? 'approve' : sw ? 'task k-swarm' : 'task'} s-${cls}${s.sel === t.id ? ' sel' : ''}" data-wf-node="${t.id}" style="left:${t.x}px;top:${t.y}px" tabindex="0" role="button" aria-label="${h(t.title)}: ${txt}">
       <span class="wf-port in" aria-hidden="true"></span><span class="wf-port out" data-wf-port="${t.id}" title="Drag onto another step to connect"></span>
       <div class="wf-head"><span class="wf-ico">${ico(icon)}</span><div class="wf-txt"><div class="wf-name">${h(t.title)}</div><div class="wf-sub">${h(sub)}</div></div></div>
       ${t.kind === 'approve' ? `<div class="wf-foot"><span class="wf-pill p-${cls}">${txt}</span>${t.status === 'needs-check' ? `<button class="wf-mini" data-wf="approve" data-id="${t.id}">Approve</button>` : ''}</div>`
-        : `<div class="wf-foot"><div class="wf-bar b-${cls}"><i></i></div><span class="wf-pill p-${cls}">${txt}</span></div>`}
+        : `${dots}<div class="wf-foot"><div class="wf-bar b-${cls}"><i></i></div><span class="wf-pill p-${cls}">${txt}</span></div>`}
     </div>`;
   };
   const edge = ([a, b]) => {
@@ -286,6 +296,13 @@ export function mountFlow() {
         <div class="field"><label class="lb" for="wfn">NAME</label><input id="wfn" name="title" class="inp" required value="${h(t ? t.title : k === 'approve' ? 'You approve' : '')}" placeholder="${k === 'approve' ? 'You approve' : 'e.g. Write the script'}"></div>
         ${k === 'task' ? `<div class="field"><label class="lb" for="wfg">WHAT SHOULD IT DO?</label><textarea id="wfg" name="goal" class="inp" placeholder="Say it like you’d tell a person.">${h(t ? t.goal : '')}</textarea></div>
         <div class="field"><label class="lb" for="wfe">WHICH AI?</label><select id="wfe" name="engine" class="inp">${ctx.engOptions(ctx.installed, t ? t.engine : ctx.pref)}</select></div>
+        <div class="wf-swbox"><label class="check" style="min-height:40px"><input type="checkbox" name="swarm" ${t && t.swarm && t.swarm.on ? 'checked' : ''}> Run as a swarm</label>
+          <span class="muted small">The AI above leads: it splits the step into pieces, helpers do them at the same time, it checks every piece and sends back anything that isn’t right, then merges them.</span>
+          <div class="row" style="gap:10px"><div class="field" style="flex:0 0 96px"><label class="lb" for="wfh">HELPERS</label><input id="wfh" name="helpers" type="number" min="2" max="20" class="inp" value="${t && t.swarm && t.swarm.helpers ? t.swarm.helpers : Math.max(2, Number(p.maxHelpers) || 4)}"></div>
+          <div class="field" style="flex:1 1 160px"><label class="lb" for="wfhe">HELPER AI</label><select id="wfhe" name="helperEngine" class="inp"><option value="">Same as the lead</option>${ctx.engOptions(ctx.installed, t && t.swarm ? t.swarm.engine : '')}</select></div></div></div>
+        ${t && t.swarmRun && t.swarmRun.pieces.length ? `<details ${['running', 'queued'].includes(t.status) ? 'open' : ''}><summary class="small">Swarm · ${t.swarmRun.pieces.filter((x) => x.status === 'passed').length}/${t.swarmRun.pieces.length} pieces passed${t.swarmRun.round ? ` · ${t.swarmRun.round} check round${t.swarmRun.round === 1 ? '' : 's'}` : ''}</summary>
+          <div class="col" style="gap:4px;margin-top:8px">${t.swarmRun.pieces.map((x) => `<div class="wf-piece"><i class="sp-${x.status}"></i><span>${h(x.title)}${x.fixed ? ' <em>fixed</em>' : ''}</span>${x.runId ? `<a href="#/run/${x.runId}">log</a>` : ''}</div>${x.fix && x.status !== 'passed' ? `<div class="muted small" style="padding-left:18px">Reviewer: ${h(x.fix)}</div>` : ''}`).join('')}</div>
+          ${t.swarmRun.note ? `<span class="err">${h(t.swarmRun.note)}</span>` : ''}</details>` : ''}
         <div class="field"><span class="lb">ICON</span><div class="wf-icons">${ICON_LIST.map((i) => `<button type="button" class="wf-ib${(t ? t.icon || 'task' : 'task') === i ? ' on' : ''}" data-wf="icon" data-v="${i}" aria-label="${i}">${ico(i)}</button>`).join('')}</div></div>`
         : `<span class="muted small">The workflow stops here and waits for you. You’ll get a note, look at the work, and press Approve to let it carry on.</span>`}
         ${after ? `<label class="check"><input type="checkbox" name="link" checked> Start after “${h(after.title)}”</label>` : ''}
@@ -306,7 +323,7 @@ export function mountFlow() {
       ev.preventDefault();
       const fd = new FormData(f); const icon = (d.querySelector('.wf-ib.on') || {}).dataset?.v || 'task';
       const body = { title: fd.get('title'), goal: fd.get('goal') || '', icon };
-      if (k === 'task') body.engine = fd.get('engine');
+      if (k === 'task') { body.engine = fd.get('engine'); body.swarm = { on: !!fd.get('swarm'), helpers: Number(fd.get('helpers')) || 4, engine: fd.get('helperEngine') || '' }; }
       try {
         if (t) await ctx.api(`/api/projects/${p.id}/tasks/${t.id}`, { method: 'PATCH', body });
         else {
