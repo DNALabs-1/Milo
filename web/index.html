@@ -24,7 +24,7 @@
     <h1>Where all your<br><span class="grad">projects live.</span></h1>
     <p class="lead">Your one place for all your AIs. Switch between models anytime, take advantage of free local models, and browse GitHub repos built for workflows, or edit and build your own for custom workflows.</p>
     <ul class="pills" aria-label="Highlights">
-      <li>All your AIs in one place</li><li>Switch models anytime</li><li>Free local models</li><li>Workflow repos from GitHub</li><li>Build your own workflows</li>
+      <li>All your AIs in one place</li><li>Switch models anytime</li><li>Free local models</li><li>Workflow repos from GitHub</li><li>Build your own workflows</li><li>Lives on your devices</li>
     </ul>
     <div class="cta">
       <a class="btn" href="/download/milo.zip" download>Download for Mac</a>
@@ -35,27 +35,48 @@
       <span><b>Don’t have Node.js?</b> Milo needs it to run (free, 2-minute install).</span>
       <a class="needs-btn" href="https://nodejs.org/en/download" target="_blank" rel="noopener noreferrer">Download Node.js free →</a>
     </div>
-    <p class="fine">Free · Version 1.0 · Mac &amp; Windows</p>
+    <p class="fine">Free · Version 1.0 · Mac &amp; Windows · Your data never leaves your devices</p>
   </section>
 
 
   <section id="flow" class="block flow">
     <span class="kicker">HOW MILO WORKS</span>
     <h2>You lead. Milo runs the team.</h2>
-    <p class="flowlead">You tell Milo what you want. Milo hands each project to the AI agents you choose, and they split the work into swarms that run side by side.</p>
-    <div class="diagram" aria-label="Diagram: You, then Milo, then AI agents, then projects with swarms of workers">
+    <p class="flowlead">You tell Milo what you want. Milo assigns every part of every project to the AI you choose, and each one deploys a swarm of agents that attack their tasks side by side, then hand off to the next.</p>
+    <div class="diagram" aria-label="Diagram: You direct Milo; Milo sends swarms of agents from each AI to work on every project">
       <div class="lvl"><div class="node you"><span class="ico">👤</span><b>YOU</b><small>one command, from any device</small></div></div>
       <div class="wire" aria-hidden="true"><i></i></div>
-      <div class="lvl"><div class="node milo"><span class="mini-orb"></span><b>MILO</b><small>picks up the job, routes it, tracks it</small></div></div>
+      <div class="lvl"><div class="node milo"><span class="mini-orb"></span><b>MILO</b><small>plans the work, deploys the swarms, tracks every handoff</small></div></div>
       <div class="wire" aria-hidden="true"><i></i></div><div class="bus" aria-hidden="true"></div>
       <div class="lvl agents">
-        <div class="agent">Claude Code</div><div class="agent">Codex</div><div class="agent">Gemini</div><div class="agent">Grok · ChatGPT</div><div class="agent free">Local models <em>FREE</em></div>
+        <div class="agent a-c"><i></i>Claude Code</div><div class="agent a-x"><i></i>Codex</div><div class="agent a-g"><i></i>Gemini</div><div class="agent a-k"><i></i>Grok · ChatGPT</div><div class="agent a-l free"><i></i>Local models <em>FREE</em></div>
       </div>
       <div class="bus up" aria-hidden="true"></div><div class="wire" aria-hidden="true"><i></i></div><div class="bus" aria-hidden="true"></div>
-      <div class="lvl projects">
-        <div class="proj"><b>City level</b><small>Unreal · 6 tasks</small><div class="swarm" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s><s></s><s></s></div><span class="status">SWARM RUNNING</span></div>
-        <div class="proj"><b>Online store</b><small>Next.js · Supabase</small><div class="swarm" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s></div><span class="status">3 HANDOFFS DONE</span></div>
-        <div class="proj"><b>YouTube channel</b><small>Scripts · edits · Shorts</small><div class="swarm" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s><s></s></div><span class="status">WAITING ON YOU</span></div>
+      <span class="deploy">SWARMS DEPLOYED · 76 AGENTS WORKING</span>
+      <div class="lvl projects four">
+        <div class="proj big"><div class="ph"><b>YouTube channel</b><span class="status">SWARM RUNNING</span></div><small>Content studio</small><div class="lane"><span class="role">Trend scout</span><span class="eng e-k">Grok</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Script writer</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Voice-over</span><span class="eng e-l">Local</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Image gen</span><span class="eng e-g">Gemini</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Video gen</span><span class="eng e-g">Gemini</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Thumbnail lab</span><span class="eng e-x">Codex</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Quality check</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div></div>
+        <div class="proj big"><div class="ph"><b>Your business</b><span class="status">ON WATCH 24/7</span></div><small>Operations</small><div class="lane"><span class="role">Lead intake</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Inbox watch</span><span class="eng e-l">Local</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Call recap</span><span class="eng e-g">Gemini</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Follow-up engine</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Competitor radar</span><span class="eng e-k">Grok</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Review watch</span><span class="eng e-l">Local</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Quality check</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div></div>
+        <div class="proj big"><div class="ph"><b>Online store</b><span class="status">3 HANDOFFS DONE</span></div><small>Commerce</small><div class="lane"><span class="role">Order desk</span><span class="eng e-x">Codex</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Stock watch</span><span class="eng e-l">Local</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Product listings</span><span class="eng e-g">Gemini</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Customer replies</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Price tracker</span><span class="eng e-k">Grok</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Ad creative</span><span class="eng e-g">Gemini</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Quality check</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div></div>
+        <div class="proj big"><div class="ph"><b>Game world</b><span class="status">BUILDING</span></div><small>Unreal · 3D</small><div class="lane"><span class="role">World builder</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s><s></s></span></div><div class="lane"><span class="role">3D assets</span><span class="eng e-g">Gemini</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Gameplay code</span><span class="eng e-x">Codex</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Sound & music</span><span class="eng e-l">Local</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div><div class="lane"><span class="role">Playtester</span><span class="eng e-x">Codex</span><span class="bots" aria-hidden="true"><s></s><s></s><s></s></span></div><div class="lane"><span class="role">Quality check</span><span class="eng e-c">Claude Code</span><span class="bots" aria-hidden="true"><s></s><s></s></span></div></div>
+      </div>
+    </div>
+    <div class="privacy">
+      <div class="lock" aria-hidden="true">🔒</div>
+      <div><h3>It lives on your devices. Everything stays yours.</h3><p>Milo runs on your own computer. Your projects, chats, keys, files and reports are saved there, not on our servers. We never see your info and there’s no account with us. Your phone talks to your computer through a sealed, encrypted link only your devices can open.</p></div>
+    </div>
+    <div class="build">
+      <span class="kicker">MAKE IT YOURS</span>
+      <h2>Build your own Milo.</h2>
+      <p class="flowlead">Add your own tabs: custom dashboards, live graphs, daily reports, checklists and project boards. Describe what you want and Milo builds it for you.</p>
+      <div class="mock" aria-hidden="true">
+        <div class="mtabs"><span class="on">Morning brief</span><span>Store numbers</span><span>YouTube</span><span>+ New tab</span></div>
+        <div class="mgrid">
+          <div class="mw"><small>ORDERS TODAY</small><b>48</b><em>+12%</em></div>
+          <div class="mw"><small>NEW LEADS</small><b>9</b><em>3 need a reply</em></div>
+          <div class="mw"><small>AGENTS RUNNING</small><b>76</b><em>4 projects</em></div>
+          <div class="mw wide chart"><small>REVENUE · 14 DAYS</small><svg viewBox="0 0 300 70" preserveAspectRatio="none"><polyline points="0,60 23,52 46,55 69,44 92,47 115,36 138,40 161,30 184,33 207,22 230,26 253,15 276,18 300,8" fill="none" stroke="#5CFFE0" stroke-width="2.5"/></svg></div>
+          <div class="mw wide report"><small>DAILY REPORT · 7:00 AM</small><p>Overnight: 2 new orders shipped, 1 low-stock alert (blue tumbler), competitor dropped prices 8%. Video #14 rendered and waiting for your OK.</p></div>
+        </div>
       </div>
     </div>
     <div class="cards three">
