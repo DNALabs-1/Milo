@@ -1,0 +1,129 @@
+.pillars {
+  padding-block: clamp(90px, 11vw, 150px) 0;
+}
+.grid {
+  margin: 56px auto 0;
+  max-width: 980px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.card {
+  border-radius: 22px;
+  padding: 26px 26px 28px;
+  background: linear-gradient(180deg, var(--sheet), var(--card));
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  transition: border-color 0.3s, transform 0.3s var(--ease-out-soft);
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--acc) 40%, transparent);
+  transform: translateY(-3px);
+}
+.n {
+  font: 500 11px/1 var(--mono);
+  color: var(--acc);
+  letter-spacing: 0.1em;
+}
+.card h3 {
+  margin: 4px 0 0;
+  font: 500 clamp(24px, 2.2vw, 30px) / 1.1 var(--display);
+  letter-spacing: var(--track-display);
+}
+.card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.pic {
+  width: 132px;
+  height: auto;
+  margin: 6px 0 4px;
+  overflow: visible;
+}
+.wire {
+  fill: none;
+  stroke: color-mix(in srgb, var(--acc) 45%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  animation: flow 1.6s linear infinite;
+}
+.node {
+  fill: var(--acc);
+  animation: blink 2.4s ease-in-out infinite;
+}
+.core {
+  fill: var(--acc);
+  filter: drop-shadow(0 0 8px var(--acc));
+}
+.ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--acc2) 55%, transparent);
+  stroke-width: 1.4;
+}
+.spin {
+  transform-origin: 60px 35px;
+  animation: spin 12s linear infinite;
+}
+.ping {
+  fill: none;
+  stroke: var(--acc);
+  transform-origin: 60px 30px;
+  animation: ping 2s ease-out infinite;
+}
+.layer {
+  fill: color-mix(in srgb, var(--acc) 20%, transparent);
+  stroke: var(--acc);
+  stroke-width: 1;
+  animation: blink 3.2s ease-in-out infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ping {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card {
+    padding: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wire,
+  .node,
+  .spin,
+  .ping,
+  .layer {
+    animation: none;
+  }
+}

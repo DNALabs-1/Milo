@@ -54,7 +54,7 @@
 }
 .grille i {
   border-radius: 99px;
-  background: linear-gradient(180deg, rgba(255, 138, 31, 0), rgba(255, 138, 31, 0.5), rgba(255, 138, 31, 0));
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--acc) 50%, transparent), transparent);
   animation: idle 2.4s ease-in-out infinite;
   transform-origin: center;
 }
@@ -98,22 +98,22 @@
   padding: 7px 12px;
   border-radius: 999px;
   font-size: 13px;
-  color: #555;
+  color: var(--muted);
   transition: background 0.25s, color 0.25s;
 }
 .railIn a b {
   font: 500 11px/1 var(--mono);
-  color: #999;
+  color: #5c6672;
 }
 .railIn a:hover {
   background: var(--card);
 }
 .railIn a.on {
-  background: var(--ink);
-  color: var(--white);
+  background: var(--acc);
+  color: var(--acc-ink);
 }
 .railIn a.on b {
-  color: var(--orange);
+  color: var(--acc-ink);
 }
 
 /* chapters */
@@ -151,7 +151,7 @@
   margin: 0;
   font-size: 16.5px;
   line-height: 1.6;
-  color: #4b4b4b;
+  color: var(--muted);
   max-width: 460px;
 }
 .body {
@@ -164,9 +164,10 @@
   border-radius: 22px;
   padding: 18px;
   background:
-    radial-gradient(60% 80% at 50% 50%, rgba(255, 138, 31, 0.08), transparent 70%),
+    radial-gradient(60% 80% at 50% 50%, color-mix(in srgb, var(--acc) 9%, transparent), transparent 70%),
     linear-gradient(180deg, #14161c, #07080b);
-  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6);
 }
 .cards {
   display: grid;
@@ -176,8 +177,12 @@
 .card {
   padding: 20px 20px 22px;
   border-radius: 18px;
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+  background: linear-gradient(180deg, var(--sheet), var(--card));
+  border: 1px solid var(--line);
+  transition: border-color 0.3s;
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--acc) 40%, transparent);
 }
 .card h3 {
   margin: 0 0 8px;
@@ -193,7 +198,7 @@
   margin: 0;
   font-size: 14.5px;
   line-height: 1.55;
-  color: #5a5a5a;
+  color: var(--muted);
 }
 .soon {
   font: 600 10px/1 var(--body);
@@ -202,8 +207,8 @@
   text-transform: uppercase;
   padding: 4px 7px;
   border-radius: 99px;
-  color: #8a4a00;
-  background: rgba(255, 138, 31, 0.16);
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
 }
 
 /* the magic */
@@ -270,8 +275,8 @@
   align-items: center;
   padding: 0 var(--btn-pad);
   border-radius: var(--btn-radius);
-  background: var(--white);
-  color: var(--ink);
+  background: var(--acc);
+  color: var(--acc-ink);
   font: var(--btn-font);
 }
 
@@ -314,4 +319,18 @@
   .magic li i {
     animation: none;
   }
+}
+
+.end {
+  margin-block: clamp(70px, 9vw, 120px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.end h2 {
+  margin: 0;
+  font: 500 clamp(36px, 4.6vw, 64px) / 1.02 var(--display);
+  letter-spacing: var(--track-display);
 }

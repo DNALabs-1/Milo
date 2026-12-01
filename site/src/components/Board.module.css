@@ -2,15 +2,16 @@
    opacity and transform are written by the meadow loop; rows get data-on (shown) and data-lit
    (their lead firefly has landed) from it too. */
 .board {
-  --a: #5cffe0;
-  --b: #4cc9f0;
+  --a: var(--acc);
+  --b: var(--acc2);
   --bg: #04080b;
   --tx: #d6f5f1;
   --tx2: #9fc9c3;
   --mut: #6fa39c;
-  --edge: rgba(92, 255, 224, 0.13);
+  --edge: color-mix(in srgb, var(--a) 14%, transparent);
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   width: min(980px, 100%);
   text-align: left;
@@ -19,13 +20,13 @@
   padding: 12px;
   color: var(--tx);
   background:
-    linear-gradient(rgba(92, 255, 224, 0.035) 1px, transparent 1px) 0 0 / 36px 36px,
-    linear-gradient(90deg, rgba(92, 255, 224, 0.035) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(color-mix(in srgb, var(--a) 4%, transparent) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(90deg, color-mix(in srgb, var(--a) 4%, transparent) 1px, transparent 1px) 0 0 / 36px 36px,
     var(--bg);
   box-shadow:
     0 0 0 1px var(--edge),
     0 40px 120px rgba(0, 0, 0, 0.6),
-    0 0 80px rgba(92, 255, 224, 0.06);
+    0 0 80px color-mix(in srgb, var(--a) 6%, transparent);
   opacity: 0;
   transform: scale(0.97);
   overflow: hidden;
@@ -35,6 +36,33 @@
   font-style: normal;
   letter-spacing: 0.16em;
   color: var(--mut);
+}
+
+/* ---------- window bar with the theme switcher ---------- */
+.chrome {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -2px 0 -2px;
+  padding: 0 2px 0 6px;
+}
+.lights {
+  display: flex;
+  gap: 6px;
+}
+.lights i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1c2a30;
+}
+.win {
+  flex: 1;
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--mut);
+  text-transform: uppercase;
 }
 
 /* ---------- sidebar ---------- */
@@ -71,8 +99,8 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, #b9fff2, #2bbfa8 45%, #0a3a35 80%);
-  box-shadow: 0 0 14px rgba(92, 255, 224, 0.35);
+  background: radial-gradient(circle at 38% 34%, #fff, var(--a) 30%, var(--b) 70%, #06221f 100%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--a) 35%, transparent);
 }
 .nav {
   display: flex;
@@ -96,7 +124,7 @@
 }
 .item.on {
   color: #e6fffb;
-  background: rgba(92, 255, 224, 0.1);
+  background: color-mix(in srgb, var(--a) 10%, transparent);
   box-shadow: inset 2px 0 0 var(--a);
 }
 .item.on svg {
@@ -108,7 +136,7 @@
   place-items: center;
   height: 34px;
   border-radius: 10px;
-  background: rgba(92, 255, 224, 0.78);
+  background: color-mix(in srgb, var(--a) 78%, transparent);
   color: #03201c;
   font-weight: 600;
   font-size: 12.5px;
@@ -126,7 +154,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 42px;
+  height: 38px;
   padding: 0 6px 0 16px;
   border-radius: 999px;
   border: 1px solid var(--edge);
@@ -164,7 +192,7 @@
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 14px 18px;
+  padding: 10px 16px;
   border-radius: 14px;
   border: 1px solid var(--edge);
   background: rgba(10, 22, 28, 0.7);
@@ -183,8 +211,8 @@
 .orbWrap {
   position: relative;
   flex: none;
-  width: 76px;
-  height: 76px;
+  width: 62px;
+  height: 62px;
   display: grid;
   place-items: center;
 }
@@ -192,20 +220,20 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1px dashed rgba(92, 255, 224, 0.25);
-  box-shadow: inset 0 0 0 7px rgba(4, 8, 11, 1), inset 0 0 0 8px rgba(76, 201, 240, 0.35);
+  border: 1px dashed color-mix(in srgb, var(--a) 25%, transparent);
+  box-shadow: inset 0 0 0 7px rgba(4, 8, 11, 1), inset 0 0 0 8px color-mix(in srgb, var(--b) 35%, transparent);
 }
 .orb {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, #b9fff2, #2bbfa8 45%, #0a3a35 82%);
-  box-shadow: 0 0 22px rgba(92, 255, 224, 0.35);
+  background: radial-gradient(circle at 38% 34%, #fff, var(--a) 30%, var(--b) 70%, #06221f 100%);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--a) 35%, transparent);
 }
 .btns {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .btn,
 .btn2 {
@@ -217,12 +245,12 @@
   font-size: 11.5px;
 }
 .btn {
-  background: rgba(92, 255, 224, 0.78);
+  background: color-mix(in srgb, var(--a) 78%, transparent);
   color: #03201c;
   font-weight: 600;
 }
 .btn2 {
-  border: 1px solid rgba(92, 255, 224, 0.3);
+  border: 1px solid color-mix(in srgb, var(--a) 30%, transparent);
   color: var(--tx);
 }
 .projects {
@@ -231,7 +259,7 @@
   gap: 10px;
 }
 .proj {
-  padding: 11px 14px;
+  padding: 9px 14px;
   border-radius: 12px;
   border: 1px solid var(--edge);
   background: rgba(4, 8, 11, 0.6);
@@ -270,15 +298,19 @@
   grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) 60px;
   align-items: center;
   gap: 12px;
-  padding: 7px 4px;
+  padding: 5px 4px;
   opacity: 0;
   transform: translateY(6px);
   transition:
     opacity 0.45s ease,
     transform 0.45s ease;
 }
+.board,
+.board * {
+  transition-property: opacity, transform, background, border-color, color, box-shadow;
+}
 .row + .row {
-  border-top: 1px solid rgba(92, 255, 224, 0.06);
+  border-top: 1px solid color-mix(in srgb, var(--a) 6%, transparent);
 }
 .row[data-on] {
   opacity: 1;
@@ -289,7 +321,7 @@
   height: 9px;
   border-radius: 50%;
   justify-self: center;
-  border: 1.5px solid rgba(92, 255, 224, 0.4);
+  border: 1.5px solid color-mix(in srgb, var(--a) 40%, transparent);
   transition:
     background 0.35s,
     box-shadow 0.35s,
@@ -299,8 +331,8 @@
   background: var(--a);
   border-color: var(--a);
   box-shadow:
-    0 0 10px rgba(92, 255, 224, 0.8),
-    0 0 22px rgba(92, 255, 224, 0.3);
+    0 0 10px color-mix(in srgb, var(--a) 80%, transparent),
+    0 0 22px color-mix(in srgb, var(--a) 30%, transparent);
 }
 .co {
   min-width: 0;
@@ -332,11 +364,26 @@
 .chip {
   padding: 3px 7px;
   border-radius: 6px;
-  border: 1px solid rgba(92, 255, 224, 0.35);
+  border: 1px solid color-mix(in srgb, var(--a) 35%, transparent);
   font: 500 9.5px/1.2 var(--mono);
   letter-spacing: 0.06em;
   color: var(--a);
   white-space: nowrap;
+}
+.run {
+  color: var(--b);
+  border-color: color-mix(in srgb, var(--b) 45%, transparent);
+}
+.chk {
+  color: #ffc46b;
+  border-color: rgba(255, 196, 107, 0.45);
+}
+.done {
+  color: var(--a);
+}
+.q {
+  color: #8fa6a4;
+  border-color: rgba(143, 166, 164, 0.35);
 }
 .score {
   text-align: right;
@@ -362,9 +409,9 @@
 }
 @media (max-width: 680px) {
   .row {
-    grid-template-columns: 16px minmax(0, 1fr) 48px;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
   }
-  .chips,
+  .score,
   .projects,
   .brief p {
     display: none;

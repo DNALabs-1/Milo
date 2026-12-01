@@ -74,7 +74,7 @@
   transform: rotate(90deg);
 }
 .q[data-open] .num {
-  background: #ffe8d4;
+  background: color-mix(in srgb, var(--acc) 16%, transparent);
   color: var(--orange);
 }
 .q[data-open] .pm {

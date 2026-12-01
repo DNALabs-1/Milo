@@ -1,12 +1,12 @@
 /* Small animated diagrams for the Under the Hood page. Pure SVG + SMIL, 640 × 260. */
-const O = "#ff8a1f";
+const O = "var(--acc)";
 const W = "rgba(255,255,255,.88)";
 const M = "rgba(255,255,255,.5)";
 const L = "rgba(255,255,255,.16)";
 
 function Pulse({ path, dur = 2.4, delay = 0, color = O, r = 3.2 }: { path: string; dur?: number; delay?: number; color?: string; r?: number }) {
   return (
-    <circle r={r} fill={color} style={{ filter: `drop-shadow(0 0 6px ${color})` }}>
+    <circle r={r} style={{ fill: color, filter: `drop-shadow(0 0 6px ${color})` }}>
       <animateMotion path={path} dur={`${dur}s`} begin={`${delay}s`} repeatCount="indefinite" />
     </circle>
   );
@@ -14,8 +14,8 @@ function Pulse({ path, dur = 2.4, delay = 0, color = O, r = 3.2 }: { path: strin
 function Chip({ x, y, label, w = 104, hot = false }: { x: number; y: number; label: string; w?: number; hot?: boolean }) {
   return (
     <g>
-      <rect x={x - w / 2} y={y - 15} width={w} height={30} rx={15} fill="#12151c" stroke={hot ? O : L} />
-      <text x={x} y={y + 4.5} textAnchor="middle" fontSize="12.5" fill={hot ? O : W}>
+      <rect x={x - w / 2} y={y - 15} width={w} height={30} rx={15} fill="#12151c" style={{ stroke: hot ? O : L }} />
+      <text x={x} y={y + 4.5} textAnchor="middle" fontSize="12.5" style={{ fill: hot ? O : W }}>
         {label}
       </text>
     </g>
@@ -37,13 +37,14 @@ function Orb({ x, y, r = 26, label }: { x: number; y: number; r?: number; label?
 const Defs = () => (
   <defs>
     <radialGradient id="hdOrb" cx="38%" cy="34%">
-      <stop offset="0" stopColor="#fff3df" />
-      <stop offset=".45" stopColor="#ffab4a" />
-      <stop offset="1" stopColor="#c2490a" />
+      <stop offset="0" style={{ stopColor: "#ffffff" }} />
+      <stop offset=".35" style={{ stopColor: "var(--acc)" }} />
+      <stop offset=".75" style={{ stopColor: "var(--acc2)" }} />
+      <stop offset="1" style={{ stopColor: "#06221f" }} />
     </radialGradient>
     <radialGradient id="hdGlow">
-      <stop offset="0" stopColor="rgba(255,138,31,.35)" />
-      <stop offset="1" stopColor="rgba(255,138,31,0)" />
+      <stop offset="0" style={{ stopColor: "var(--acc)", stopOpacity: 0.35 }} />
+      <stop offset="1" style={{ stopColor: "var(--acc)", stopOpacity: 0 }} />
     </radialGradient>
   </defs>
 );
@@ -66,7 +67,7 @@ function Engines() {
         <Chip key={p.n} x={p.x} y={p.y} label={p.n} w={p.n.length * 7.4 + 26} />
       ))}
       <Orb x={320} y={130} r={24} />
-      <text x={320} y={135} textAnchor="middle" fontSize="12" fontWeight="700" fill="#2a1200">
+      <text x={320} y={135} textAnchor="middle" fontSize="12" fontWeight="700" fill="#04130f">
         Milo
       </text>
     </>
@@ -75,7 +76,7 @@ function Engines() {
 
 function Tank() {
   const cols = [90, 320, 550];
-  const av = (x: number, y: number, k: number) => <circle key={`${x}${y}`} cx={x} cy={y} r={11} fill="#12151c" stroke={k ? O : W} strokeOpacity={k ? 1 : 0.55} />;
+  const av = (x: number, y: number, k: number) => <circle key={`${x}${y}`} cx={x} cy={y} r={11} fill="#12151c" style={{ stroke: k ? O : W }} strokeOpacity={k ? 1 : 0.55} />;
   return (
     <>
       <text x={cols[0]} y={40} textAnchor="middle" fontSize="12" fill={M}>ROUND 1</text>
@@ -83,11 +84,11 @@ function Tank() {
       <text x={cols[2]} y={40} textAnchor="middle" fontSize="12" fill={M}>ROUND 3</text>
       {[0, 1, 2].map((i) => av(cols[0] - 40 + i * 40, 120, 0))}
       {[0, 1, 2].map((i) => av(cols[1] - 40 + i * 40, 120, 1))}
-      <path d={`M${cols[1] - 40} 104 Q${cols[1]} 74 ${cols[1] + 40} 104`} fill="none" stroke={O} strokeOpacity=".6" />
-      <path d={`M${cols[1] + 40} 136 Q${cols[1]} 166 ${cols[1] - 40} 136`} fill="none" stroke={O} strokeOpacity=".6" />
+      <path d={`M${cols[1] - 40} 104 Q${cols[1]} 74 ${cols[1] + 40} 104`} fill="none" style={{ stroke: O }} strokeOpacity=".6" />
+      <path d={`M${cols[1] + 40} 136 Q${cols[1]} 166 ${cols[1] - 40} 136`} fill="none" style={{ stroke: O }} strokeOpacity=".6" />
       <Pulse path={`M${cols[1] - 40} 104 Q${cols[1]} 74 ${cols[1] + 40} 104`} dur={1.8} r={2.4} />
       <Pulse path={`M${cols[1] + 40} 136 Q${cols[1]} 166 ${cols[1] - 40} 136`} dur={1.8} delay={0.9} r={2.4} />
-      <rect x={cols[2] - 34} y={88} width={68} height={64} rx={8} fill="#12151c" stroke={O} />
+      <rect x={cols[2] - 34} y={88} width={68} height={64} rx={8} fill="#12151c" style={{ stroke: O }} />
       {[104, 116, 128].map((y) => (
         <line key={y} x1={cols[2] - 22} x2={cols[2] + 14} y1={y} y2={y} stroke={M} strokeWidth={2} strokeLinecap="round" />
       ))}
@@ -118,7 +119,7 @@ function Loop() {
           <line x1={h.x} y1={h.y} x2={470} y2={130} stroke={L} />
           <Pulse path={`M130 130L${h.x} ${h.y}`} dur={2.2} delay={i * 0.3} r={2.4} color={W} />
           <Pulse path={`M${h.x} ${h.y}L470 130`} dur={2.2} delay={1.1 + i * 0.3} r={2.4} />
-          <circle cx={h.x} cy={h.y} r={8} fill="#12151c" stroke={O} strokeOpacity=".7" />
+          <circle cx={h.x} cy={h.y} r={8} fill="#12151c" style={{ stroke: O }} strokeOpacity=".7" />
         </g>
       ))}
       <path d="M470 160 Q400 245 300 210" fill="none" stroke="#fbbf24" strokeDasharray="4 5" />
@@ -145,9 +146,9 @@ function Phone() {
       <path d="M498 192h40M518 170v22" stroke={W} strokeOpacity=".6" />
       <text x={518} y={220} textAnchor="middle" fontSize="13" fill={W}>Your computer</text>
       <Orb x={518} y={124} r={16} />
-      <circle cx={320} cy={130} r={30} fill="#12151c" stroke={O} />
-      <rect x={309} y={128} width={22} height={16} rx={3} fill="none" stroke={O} strokeWidth={1.8} />
-      <path d="M313 128v-5a7 7 0 0 1 14 0v5" fill="none" stroke={O} strokeWidth={1.8} />
+      <circle cx={320} cy={130} r={30} fill="#12151c" style={{ stroke: O }} />
+      <rect x={309} y={128} width={22} height={16} rx={3} fill="none" style={{ stroke: O }} strokeWidth={1.8} />
+      <path d="M313 128v-5a7 7 0 0 1 14 0v5" fill="none" style={{ stroke: O }} strokeWidth={1.8} />
       <text x={320} y={186} textAnchor="middle" fontSize="12" fill={M}>RELAY · CAN'T READ IT</text>
       <line x1={146} x2={288} y1={130} y2={130} stroke={L} strokeDasharray="3 5" />
       <line x1={352} x2={444} y1={130} y2={130} stroke={L} strokeDasharray="3 5" />
@@ -174,7 +175,7 @@ function Handoff() {
       ))}
       <Pulse path="M180 123 Q250 86 252 86 L388 86 Q390 86 460 123" dur={3.2} r={2.6} color={W} />
       <Pulse path="M180 123 Q250 160 252 160 L388 160 Q390 160 460 123" dur={3.2} delay={1.6} r={2.6} color={W} />
-      <circle r={7} fill={O} style={{ filter: `drop-shadow(0 0 8px ${O})` }}>
+      <circle r={7} style={{ fill: O, filter: `drop-shadow(0 0 8px ${O})` }}>
         <animateMotion path="M115 196 L525 196" dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.3;.7;1" calcMode="linear" />
       </circle>
       <line x1={115} x2={525} y1={196} y2={196} stroke={L} strokeDasharray="2 6" />

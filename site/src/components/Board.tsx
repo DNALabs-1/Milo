@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { BOARD } from "../content";
 import styles from "./Board.module.css";
+import { ThemeBar } from "./ThemeBar";
 
 /** per row: the row, its status dot and its score (whose first child is the number's text node) */
 export type RowPart = "row" | "dot" | "score";
@@ -35,13 +36,22 @@ function NavIcon({ name }: { name: string }) {
 /** The dashboard the swarm builds: a static picture of the real Milo app (role="img") */
 export function Board({ ref, collect }: Props) {
   return (
-    <div className={styles.board} ref={ref} role="img" aria-label={BOARD.label}>
+    <div className={styles.board} ref={ref} role="group" aria-label={BOARD.label}>
+      <div className={styles.chrome}>
+        <span className={styles.lights}>
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className={styles.win}>Milo · Home</span>
+        <ThemeBar />
+      </div>
       <aside className={styles.sb}>
         <div className={styles.brand}>
           <span className={styles.orbSm} />
           <span>
             <b>MILO</b>
-            <small>OPERATOR</small>
+            <small>ADMIN</small>
           </span>
         </div>
         <nav className={styles.nav}>
@@ -99,11 +109,7 @@ export function Board({ ref, collect }: Props) {
                   <span>{r.meta}</span>
                 </span>
                 <span className={styles.chips}>
-                  {r.chips.map((c) => (
-                    <span key={c} className={styles.chip}>
-                      {c}
-                    </span>
-                  ))}
+                  <span className={`${styles.chip} ${styles[r.tone]}`}>{r.status}</span>
                 </span>
                 {/* counts up from 0 as the rows appear */}
                 <span className={styles.score} ref={(el) => collect("score", i, el)}>

@@ -23,13 +23,13 @@
   opacity: 1;
 }
 .ready {
-  background: linear-gradient(180deg, #ff8a1f 0%, #ffb12e 55%, #ffcf45 100%);
+  background: linear-gradient(180deg, var(--acc) 0%, var(--acc2) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 .w.asleep {
-  color: #2a2a2a;
+  color: #232a33;
   opacity: 1;
 }
 

@@ -2,6 +2,8 @@
 
 export const BRAND = "Milo";
 export const TAGLINE = ["One place where all your AIs live and work.", "Stop juggling tabs. Every project and chat lives here."] as const;
+/** what Milo is, in three words each: shown under the hero buttons */
+export const ROLES = ["Workflow brain", "Multi-agent coordinator", "Personal agent"] as const;
 
 export const DOWNLOAD = "/download/milo.zip";
 export const PHONE_APP = "/app/";
@@ -22,24 +24,24 @@ export const HERO = {
 
 export const BOARD = {
   title: "Every AI. One launch pad.",
-  label: "The Milo app: a briefing, your projects, and the AI agents at work on each task",
+  label: "The Milo app: a briefing, your projects, and the tasks your AI agents are working on",
   nav: ["Home", "Chats", "Projects", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Settings"],
   ask: "Talk to Milo: ask anything, or start a chat",
-  brief: "Afternoon. 3 projects running, 24 agents at work.",
-  briefSub: "2 audit reports are ready for you to review.",
+  brief: "Afternoon. 3 projects running, 4 tasks in progress.",
+  briefSub: "1 step is waiting for your OK.",
   projects: [
     { name: "Online store", done: "3/5" },
     { name: "YouTube channel", done: "2/4" },
     { name: "Booking site", done: "1/3" },
   ],
-  // one row per lead firefly, top to bottom
+  // one row per lead firefly, top to bottom. Status pills use the app's own task states.
   rows: [
-    { name: "Write 120 listings", meta: "Online store · Claude", chips: ["SWARM ×12", "AUDITED"], score: 91 },
-    { name: "Edit 5 Shorts", meta: "YouTube · Higgsfield", chips: ["SWARM ×6", "REVIEW"], score: 86 },
-    { name: "Build the booking page", meta: "Website · Codex", chips: ["3 AGENTS"], score: 79 },
-    { name: "Plan level 2", meta: "Game · Claude + Tripo", chips: ["THINK TANK"], score: 74 },
-    { name: "Answer 60 emails", meta: "Business · Free local AI", chips: ["SWARM ×8"], score: 67 },
-    { name: "Weekly report", meta: "Automation · Gemini", chips: ["EVERY MON"], score: 58 },
+    { name: "Write product listings", meta: "Online store · Claude Code", status: "RUNNING", tone: "run", score: 60 },
+    { name: "Cut 5 Shorts", meta: "YouTube · Claude Code + Higgsfield", status: "NEEDS CHECK", tone: "chk", score: 50 },
+    { name: "Build the booking page", meta: "Booking site · Codex", status: "RUNNING", tone: "run", score: 33 },
+    { name: "Approve the launch post", meta: "Online store · Your OK", status: "WAITING ON YOU", tone: "chk", score: 60 },
+    { name: "Pressure-test the game idea", meta: "New game · Think Tank", status: "DONE", tone: "done", score: 100 },
+    { name: "Answer customer emails", meta: "Online store · Free local AI", status: "QUEUED", tone: "q", score: 60 },
   ],
 } as const;
 
@@ -49,6 +51,19 @@ export const PROBLEM = {
   ready: ["Milo", "puts", "them", "in", "one", "place."],
   asleep: ["Close", "the", "tabs."],
 };
+
+export const PILLARS = {
+  title: "Worth the setup.",
+  sub: "Milo isn't one more app to check. It's the one that runs the others, and it gets more useful with every project you give it.",
+  items: [
+    { k: "brain", t: "Workflow brain", d: "Remembers every project, turns ideas into game plans and runs the steps in order, so nothing falls through the cracks." },
+    { k: "team", t: "Multi-agent coordinator", d: "Puts Claude, ChatGPT, Gemini, Codex and more on one team. Each gets the job it's best at, and every piece gets checked." },
+    { k: "agent", t: "Personal agent", d: "Works while you're away, asks before anything risky and reports to your phone. Like a chief of staff for your ideas." },
+    { k: "stack", t: "Your one-stop program", d: "Every AI, tool and project you add makes Milo better at how you work. Set it up once and stop starting from zero." },
+  ],
+};
+
+export const ENGINES = ["Claude Code", "Codex", "Gemini", "Antigravity", "ChatGPT", "Grok", "Free local AI", "Higgsfield", "Tripo 3D", "Blender", "Notion", "Web browser", "GitHub", "Google Drive", "Any MCP tool"];
 
 export type PlanMark = "glyph" | "white" | "orange";
 export const HOW = {

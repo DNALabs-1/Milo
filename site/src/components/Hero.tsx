@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { BRAND, HERO, TAGLINE } from "../content";
+import { BRAND, HERO, ROLES, TAGLINE } from "../content";
 import { Button, ButtonLink } from "./Button";
 import styles from "./Hero.module.css";
 import { MarkOrange } from "./Mark";
@@ -44,6 +44,14 @@ export function Hero({ ref, litRef, onDemo }: Props) {
           {HERO.demo}
         </Button>
       </div>
+      <ul className={styles.roles}>
+        {ROLES.map((r, i) => (
+          <li key={r} style={{ animationDelay: `${i * 1.2}s` }}>
+            <i />
+            {r}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

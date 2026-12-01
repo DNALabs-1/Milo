@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CHAPTERS, HOOD_INTRO, MAGIC, type Chapter } from "../hood-content";
+import { CHAPTERS, HOOD_INTRO, type Chapter } from "../hood-content";
 import { Diagram } from "./HoodDiagrams";
 import { Nav } from "./Nav";
 import styles from "./Hood.module.css";
@@ -43,7 +43,7 @@ function ChapterBlock({ c, n }: { c: Chapter; n: number }) {
         )}
         <div className={styles.cards}>
           {c.cards.map((k, i) => (
-            <article key={k.t} className={styles.card} data-rv style={{ transitionDelay: `${(i % 2) * 80}ms` }}>
+            <article key={k.t} className={styles.card} data-glow data-rv style={{ transitionDelay: `${(i % 2) * 80}ms` }}>
               <h3>
                 {k.t}
                 {k.soon && <em className={styles.soon}>Coming soon</em>}
@@ -96,23 +96,8 @@ export function Hood() {
         {CHAPTERS.map((c, i) => (
           <ChapterBlock key={c.id} c={c} n={i + 1} />
         ))}
-        <section className={styles.magic} data-rv>
-          <span className={styles.kicker}>{String(CHAPTERS.length + 1).padStart(2, "0")} · The magic</span>
-          <h2>{MAGIC.title}</h2>
-          <p>{MAGIC.lead}</p>
-          <ul>
-            {MAGIC.items.map((m) => (
-              <li key={m}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <rect x="5" y="11" width="14" height="9" rx="2" />
-                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                </svg>
-                <span>{m}</span>
-                <i aria-hidden="true" />
-              </li>
-            ))}
-          </ul>
-          <p className={styles.outro}>{MAGIC.outro}</p>
+        <section className={styles.end} data-rv>
+          <h2>Ready when you are.</h2>
           <a className={styles.dl} href="/download/milo.zip">
             Download Milo, free for now
           </a>

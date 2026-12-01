@@ -1,0 +1,42 @@
+.orb {
+  display: inline-block;
+  overflow: visible;
+}
+.ticks {
+  transform-origin: 50px 50px;
+  animation: spin 40s linear infinite;
+}
+.arcA {
+  transform-origin: 50px 50px;
+  animation: spin 7s linear infinite;
+}
+.arcB {
+  transform-origin: 50px 50px;
+  animation: spin 11s linear infinite reverse;
+}
+.glow {
+  animation: breathe 4s ease-in-out infinite;
+  transform-origin: 50px 50px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticks,
+  .arcA,
+  .arcB,
+  .glow {
+    animation: none;
+  }
+}

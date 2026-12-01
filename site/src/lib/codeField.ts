@@ -1,3 +1,4 @@
+import { accent } from "./theme";
 /**
  * The Join section's animated ASCII field: orange glyphs that thicken toward the bottom and run on under the
  * footer's rounded corners. Redrawn at most every 70 ms while on screen.
@@ -65,9 +66,10 @@ export function createCodeField(cv: HTMLCanvasElement, footer: HTMLElement, redu
     ctx.font = FONT;
     ctx.textBaseline = "top";
     const cg = ctx.createLinearGradient(0, 0, 0, cv.height / dpr);
-    cg.addColorStop(0, "#ffb52e");
-    cg.addColorStop(0.55, "#ff8a00");
-    cg.addColorStop(1, "#ff7700");
+    const [ca, cb] = accent();
+    cg.addColorStop(0, ca);
+    cg.addColorStop(0.55, cb);
+    cg.addColorStop(1, cb);
     ctx.fillStyle = cg;
     for (let y = 0; y < rows; y++) {
       const yn = Math.min(1, ((y + 1) * CH) / visH);

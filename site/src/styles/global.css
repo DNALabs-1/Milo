@@ -1,6 +1,6 @@
 /* reset + page */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -16,7 +16,10 @@ html {
 }
 body {
   margin: 0;
-  background: var(--paper);
+  background:
+    linear-gradient(color-mix(in srgb, var(--acc) 3%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, color-mix(in srgb, var(--acc) 3%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--paper);
   color: var(--ink);
   font-family: var(--body);
   font-size: 16px;
@@ -68,4 +71,38 @@ html.lenis body {
 }
 .lenis.lenis-stopped {
   overflow: hidden;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--acc) 35%, transparent);
+}
+/* the reading-progress line along the top of the page */
+.progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 2px;
+  z-index: 50;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--acc2), var(--acc));
+  box-shadow: 0 0 12px var(--acc);
+  pointer-events: none;
+}
+/* cards that light up under the pointer */
+[data-glow] {
+  position: relative;
+  isolation: isolate;
+}
+[data-glow]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--acc) 14%, transparent), transparent 70%);
+  z-index: 1;
+}
+[data-glow]:hover::after {
+  opacity: 1;
 }

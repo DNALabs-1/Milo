@@ -5,7 +5,7 @@ export type Chapter = { id: string; kicker: string; title: string; lead: string;
 
 export const HOOD_INTRO = {
   title: "Under the Hood",
-  lead: "Milo is an operator. It lives on your main computer, holds the keys to every AI you use, and runs your projects like a well-run team. Here's how it all fits together. We keep the secret sauce to ourselves.",
+  lead: "Milo is an operator. It lives on your main computer, holds the keys to every AI you use, and runs your projects like a well-run team. Here's how it all fits together.",
 };
 
 export const CHAPTERS: Chapter[] = [
@@ -136,9 +136,3 @@ export const CHAPTERS: Chapter[] = [
   },
 ];
 
-export const MAGIC = {
-  title: "What we keep to ourselves",
-  lead: "Some of what makes Milo, Milo stays behind the curtain:",
-  items: ["How Milo picks the engine for each job", "The instructions behind every agent", "How swarms split work and stitch it back together", "How the audit loop decides what passes"],
-  outro: "You don't need to know how the engine is tuned to drive the car.",
-};

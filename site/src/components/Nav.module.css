@@ -45,3 +45,100 @@
     display: none;
   }
 }
+
+.burger {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  position: relative;
+}
+.burger i,
+.burger i::before,
+.burger i::after {
+  position: absolute;
+  left: 11px;
+  width: 16px;
+  height: 1.6px;
+  border-radius: 2px;
+  background: var(--white);
+  transition: transform 0.3s var(--ease-out-soft), opacity 0.2s;
+}
+.burger i {
+  top: 18px;
+}
+.burger i::before,
+.burger i::after {
+  content: "";
+  left: 0;
+}
+.burger i::before {
+  top: -5px;
+}
+.burger i::after {
+  top: 5px;
+}
+.burger i[data-open] {
+  background: transparent;
+}
+.burger i[data-open]::before {
+  transform: translateY(5px) rotate(45deg);
+}
+.burger i[data-open]::after {
+  transform: translateY(-5px) rotate(-45deg);
+}
+.sheet {
+  display: none;
+}
+@media (max-width: 900px) {
+  .burger {
+    display: inline-block;
+  }
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 12px var(--gx) 0;
+    padding: 10px;
+    border-radius: 18px;
+    background: rgba(8, 12, 16, 0.92);
+    border: 1px solid color-mix(in srgb, var(--acc) 22%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity 0.25s, transform 0.3s var(--ease-out-soft), visibility 0.3s;
+  }
+  .sheet[data-open] {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  .sheet a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px;
+    border-radius: 12px;
+    font-size: 17px;
+    color: var(--white);
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity 0.3s, transform 0.3s var(--ease-out-soft);
+  }
+  .sheet[data-open] a {
+    opacity: 1;
+    transform: none;
+  }
+  .sheet a span {
+    font: 500 11px/1 var(--mono);
+    color: var(--acc);
+  }
+  .sheet a:active {
+    background: rgba(255, 255, 255, 0.06);
+  }
+}

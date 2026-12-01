@@ -2,15 +2,14 @@ import { type RefObject, useEffect, useRef } from "react";
 import { JOIN } from "../content";
 import { createCodeField } from "../lib/codeField";
 import { fontsLoaded } from "../lib/fonts";
-import { createLogo } from "../lib/logo3d";
 import { reducedMotion } from "../lib/math";
 import { ButtonLink } from "./Button";
+import { Orb } from "./Orb";
 import styles from "./Join.module.css";
 
 /** "Join Glowfly" with the spinning metal mark over it and the ASCII field rising from the bottom */
 export function Join({ footer }: { footer: RefObject<HTMLElement | null> }) {
   const field = useRef<HTMLCanvasElement>(null);
-  const logo = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const reduce = reducedMotion();
@@ -19,16 +18,9 @@ export function Join({ footer }: { footer: RefObject<HTMLElement | null> }) {
     fontsLoaded().then(() => {
       if (live) f.redraw();
     });
-    let disposeLogo = () => {};
-    try {
-      disposeLogo = createLogo(logo.current!, reduce, styles.drag);
-    } catch (error) {
-      console.warn("Glowfly: the 3D mark needs WebGL", error);
-    }
     return () => {
       live = false;
       f.dispose();
-      disposeLogo();
     };
   }, [footer]);
 
@@ -43,7 +35,7 @@ export function Join({ footer }: { footer: RefObject<HTMLElement | null> }) {
             </span>
           ))}
         </h2>
-        <canvas className={styles.logo} ref={logo} role="img" aria-label={JOIN.logoLabel} />
+        <Orb className={styles.logo} label={JOIN.logoLabel} />
       </div>
       <div className={styles.cta}>
         <ButtonLink tone="light" href={JOIN.login.href}>

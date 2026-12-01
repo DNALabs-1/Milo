@@ -70,7 +70,7 @@ export function Pricing() {
             const Mark = MARKS[plan.mark];
             const d1 = (j: number): Vars => ({ "--d1": `${REVEAL.bodyStart + i * REVEAL.cardStep + j * REVEAL.lineStep}s` });
             return (
-              <article key={plan.name} className={plan.dark ? `${styles.plan} ${styles.dark}` : styles.plan}>
+              <article key={plan.name} className={plan.dark ? `${styles.plan} ${styles.dark}` : styles.plan} data-glow>
                 <div className={styles.top} style={{ "--d0": `${i * REVEAL.cardStep}s` } as Vars}>
                   <Mark className={styles.mark} />
                   <h3><small className={styles.stepN}>{i + 1}</small>{plan.name}</h3>

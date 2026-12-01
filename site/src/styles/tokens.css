@@ -1,19 +1,24 @@
 /* Glowfly design tokens: every colour, font, size and timing the components share.
    The layout is fluid: a 1200 px column, px values and clamp() as in the design (desktop first, 1440 × 900). */
 :root {
+  color-scheme: dark;
   /* colour */
   --black: #000;
   --night: #05070d; /* the meadow's sky, behind the canvas */
   --white: #fff;
-  --ink: #111111;
-  --card: #eceef1;
-  --paper: #e2e4e8; /* the page: a soft grey instead of bright white */
-  --sheet: #f4f5f7;
-  --line: #d6d8dd;
-  --muted: #737373;
+  --ink: #e8edf2; /* text on the dark page */
+  --card: #10151b;
+  --paper: #070a0e; /* the page: the app's near-black, so nothing flips to white */
+  --sheet: #161c24;
+  --line: #1f2731;
+  --muted: #8e98a5;
+  /* the live accent: set by the theme switcher (the app's five themes) */
+  --acc: #5cffe0;
+  --acc2: #4cc9f0;
+  --acc-ink: #04130f;
   --muted-dark: #8f8f8f;
   --btn-dark: #2b2b2b;
-  --orange: #ff8a1f;
+  --orange: var(--acc);
   --amber: #ffc53d;
   --green: #2f9e1f;
 

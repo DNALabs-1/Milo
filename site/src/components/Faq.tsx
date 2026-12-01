@@ -10,7 +10,7 @@ function Question({ n, q, a }: { n: number; q: string; a: string }) {
   const [open, setOpen] = useState(false);
   const id = `faq${n}`;
   return (
-    <div className={styles.q} data-open={open ? "" : undefined}>
+    <div className={styles.q} data-open={open ? "" : undefined} data-glow>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
         <span className={styles.num}>{String(n).padStart(2, "0")}</span>
         <span>{q}</span>

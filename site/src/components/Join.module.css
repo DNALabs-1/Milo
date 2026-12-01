@@ -40,7 +40,7 @@
   display: block;
   padding-bottom: 0.18em;
   margin-bottom: -0.18em;
-  background: linear-gradient(180deg, #1a1a1a 10%, #474747 95%);
+  background: linear-gradient(180deg, #2a323c 10%, #10151b 95%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -50,15 +50,12 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(620px, 92vw);
+  width: min(380px, 70vw);
+  height: auto;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   z-index: 2;
-  cursor: grab;
-  touch-action: pan-y;
-}
-.logo.drag {
-  cursor: grabbing;
+  filter: drop-shadow(0 0 40px color-mix(in srgb, var(--acc) 35%, transparent));
 }
 .cta {
   position: relative;

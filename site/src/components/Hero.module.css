@@ -81,7 +81,10 @@
   width: 0.8em;
   height: 0.8em;
   flex: none;
-  filter: drop-shadow(0 0 0.22em rgba(255, 140, 30, 0.5));
+  width: 1em;
+  height: 1em;
+  margin: -0.1em -0.04em;
+  filter: drop-shadow(0 0 0.22em color-mix(in srgb, var(--acc) 45%, transparent));
 }
 
 .lead {
@@ -113,4 +116,44 @@
 .acro b {
   color: var(--orange);
   font-weight: 600;
+}
+
+.roles {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.roles li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: role 3.6s ease-in-out infinite;
+}
+.roles i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow: 0 0 10px var(--acc);
+}
+@keyframes role {
+  0%,
+  60%,
+  100% {
+    color: rgba(255, 255, 255, 0.72);
+  }
+  25% {
+    color: #fff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roles li {
+    animation: none;
+  }
 }
