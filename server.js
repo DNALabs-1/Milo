@@ -22,6 +22,8 @@ import * as repos from './lib/repos.js';
 import * as boards from './lib/boards.js';
 import * as thinktank from './lib/thinktank.js';
 import * as connections from './lib/connections.js';
+import * as sync from './lib/sync.js';
+import * as routines from './lib/routines.js';
 installer.extendPath();
 
 const VERSION = '1.0.0';
@@ -240,6 +242,28 @@ async function api(req, res, url, user, token, preBody) {
     if (mm[2] === '/link' && m === 'POST') { r = git.link(pr.dir, b.repo, !!b.create); if (r.error) return bad(res, r.error); store.log(user.id, 'github', `${pr.name}: linked to ${b.repo}`); return ok(res, r); }
     if (mm[2] === '/push' && m === 'POST') { r = git.push(pr.dir, b.message); if (r.error) return bad(res, r.error); store.log(user.id, 'github', `${pr.name}: pushed to GitHub`); return ok(res, r); }
   }
+  // ---- routines (scheduled workflow runs) ----
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/routines$/))) {
+    if (m === 'GET') { const l = routines.list(user.id, mm[1]); if (!l) return send(res, 404, { error: 'Project not found.' }); return ok(res, { routines: l, every: routines.EVERY, days: routines.DAYS }); }
+    if (m === 'POST') { r = routines.save(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/routines\/([^/]+)(\/run)?$/))) {
+    if (mm[3] && m === 'POST') { r = routines.runNow(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res, r); }
+    if (!mm[3] && m === 'PATCH') { r = routines.save(user.id, mm[1], b, mm[2]); if (r.error) return bad(res, r.error); return ok(res, r); }
+    if (!mm[3] && m === 'DELETE') { r = routines.remove(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res); }
+  }
+  // ---- sync & continue on another computer ----
+  if (p === '/api/sync' && m === 'GET') return ok(res, sync.status(user.id));
+  if (p === '/api/sync/setup' && m === 'POST') { r = sync.setup(user.id, b.folder); if (r.error) return bad(res, r.error); return ok(res, sync.status(user.id)); }
+  if (p === '/api/sync/auto' && m === 'POST') { sync.setAuto(user.id, b.on); return ok(res, sync.status(user.id)); }
+  if (p === '/api/sync/device' && m === 'POST') { sync.setDeviceName(b.name); return ok(res, sync.status(user.id)); }
+  if (p === '/api/sync/continue' && m === 'POST') { r = await sync.continueHere(user.id, b.key, b.parent, !!b.force); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/sync(\/now|\/release)?$/)) && m === 'POST') {
+    if (!mm[2]) r = sync.enable(user.id, mm[1], b);
+    else if (mm[2] === '/now') r = await sync.checkpoint(user.id, mm[1], 'Saved by you');
+    else r = await sync.release(user.id, mm[1]);
+    if (r.error) return bad(res, r.error); return ok(res, r);
+  }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/handbook$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], { ...projects.HANDBOOK_TASK, engine: b.engine }); if (r.error) return bad(res, r.error); const rr = projects.runTask(user.id, mm[1], r.task.id); if (rr.error) return bad(res, rr.error); return ok(res); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/run$/)) && m === 'POST') { r = projects.runTask(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res); }
@@ -378,7 +402,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
@@ -425,6 +449,8 @@ events.hooks.add((userId, type, data) => {
 function applyAwake() { always.setAwake(store.get().settings.keepAwake !== false && relay.cfg().enabled); }
 applyAwake();
 setInterval(() => { try { boards.tick(); } catch (e) { console.error(e); } }, 60000);
+setInterval(() => { try { routines.tick(); } catch (e) { console.error(e); } }, 30000);
+sync.startBackground();
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   console.log(`\n  ${store.get().settings.sysName} is running at ${link}`);

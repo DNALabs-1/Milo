@@ -87,7 +87,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -120,6 +120,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(d.ask ? `${d.project}: “${d.title}” is waiting for your OK.` : `${d.project}: “${d.title}” is done.`); });
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
+  S_es.addEventListener('routine', (e) => { const d = JSON.parse(e.data); toast(`${d.project}: routine “${d.routine}” ${d.result === 'started' ? 'started' : d.result === 'skipped' ? 'skipped' : 'couldn\u2019t start'}. ${d.note || ''}`); });
   S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error) { toast(d.model + ' installed.'); softRefresh(); } });
 }
 // ---------- phone web app: pairing and connection ----------
@@ -484,7 +485,7 @@ async function vProject(id, tab) {
   const [{ project: p, handoffs, runs }, eng] = await Promise.all([api('/api/projects/' + id), engineChoices()]);
   const installed = eng.list || [];
   const canCtl = eng.control && eng.control.enabled && eng.control.ready;
-  const tabs = [['flow', 'Workflow'], ['tasks', 'Steps list'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['github', 'GitHub']];
+  const tabs = [['flow', 'Workflow'], ['tasks', 'Steps list'], ['routines', 'Routines'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['github', 'GitHub'], ['sync', 'Sync']];
   let body = '';
   if (tab === 'flow') {
     body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, pref: prefEngine(eng), runs });
@@ -521,6 +522,10 @@ async function vProject(id, tab) {
         ${tl.gh ? '<label class="check" style="align-self:flex-start"><input type="checkbox" name="create">Create it as a new private repo</label>' : '<span class="muted small">Create the empty repo on github.com first, or install the GitHub CLI to create it from here.</span>'}
         <div class="err" id="formErr"></div><div><button class="btn">Link repo</button></div></form>`}
       <span class="muted small">${tl.gh ? (tl.ghUser ? `Signed in to GitHub as ${h(tl.ghUser)}.` : 'GitHub CLI found, but not signed in. Run "gh auth login" once in a terminal.') : 'Tip: install the GitHub CLI (cli.github.com) so pushing just works.'}</span></section>`;
+  } else if (tab === 'routines') {
+    body = await routinesHtml(p);
+  } else if (tab === 'sync') {
+    body = await projSyncHtml(p);
   } else if (tab === 'handoffs') {
     body = handoffs.length ? `<div class="col">${handoffs.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="mono">${h(x.file)}</span><span class="mono small" style="color:var(--mut)">${ago(x.at)}</span></div><pre class="note">${h(x.text)}</pre></section>`).join('')}</div>` : `<div class="empty"><span class="muted">No handoffs yet. Each finished task writes one into 02_handoffs, and ${h(sysName())} starts the next task when it appears.</span></div>`;
   } else {
@@ -529,8 +534,62 @@ async function vProject(id, tab) {
   return `<div><a href="#/projects" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← All projects</a></div>
   <section class="pn spread" style="padding:22px 24px"><div style="min-width:0;flex:1 1 300px"><h1 class="h1" style="font-size:30px">${h(p.name)}</h1><span class="mono small" style="color:var(--mut);word-break:break-all">${h(p.dir)}</span></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="tt-from-project" data-id="${p.id}">Deploy Think Tank</button><button class="btn2 sm" data-act="open-folder" data-path="${h(p.dir)}">Open folder</button><button class="btn-danger" data-act="proj-archive" data-id="${p.id}">Remove from ${h(sysName())}</button></div></section>
+  ${syncBanner(p)}
   <div class="tabs" role="group" aria-label="Project view">${tabs.map(([k, l]) => `<a href="#/project/${p.id}/${k}" class="chip${tab === k ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${l}${k === 'handoffs' && handoffs.length ? ' · ' + handoffs.length : ''}</a>`).join('')}</div>
   ${body}`;
+}
+
+// ---------- routines (scheduled workflow runs) ----------
+async function routinesHtml(p) {
+  const { routines, every, days } = await api(`/api/projects/${p.id}/routines`);
+  const res = (l) => !l ? '<span class="mono small" style="color:var(--mut)">NOT RUN YET</span>' : `<span class="mono small" style="color:${l.result === 'started' ? 'var(--a)' : 'var(--amber)'}">${l.result.toUpperCase()}</span> <span class="muted small">${ago(l.at)} · ${h(l.note || '')}</span>`;
+  return `<section class="pn col" style="gap:10px"><span class="lb okc">ROUTINES</span><span class="muted small">Run this project’s whole workflow again on a schedule, for daily reports, weekly content, inbox sweeps and more. Every run starts each step fresh, so “Your OK” steps ask you again. ${p.sync && p.sync.on ? 'Only the computer driving this project runs its routines.' : ''} ${h(sysName())} has to be open for a routine to run.</span>
+  ${routines.length ? routines.map((r) => `<div class="spread" style="padding:12px 0;border-top:1px solid color-mix(in srgb,var(--a) 8%,transparent)"><span style="min-width:0;flex:1 1 280px"><b>${h(r.name)}</b><br><span class="mono small" style="color:var(--b)">${h(r.label)}</span>${r.enabled && r.next ? ` <span class="muted small">· next ${new Date(r.next).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>` : ''}<br>${res(r.last)}</span>
+    <span style="display:flex;gap:8px;align-items:center">${sw(r.enabled, `data-act="routine-toggle" data-p="${p.id}" data-r="${r.id}" data-v="${r.enabled ? 0 : 1}" aria-label="Routine on or off"`)}<button class="btn2 sm" data-act="routine-run" data-p="${p.id}" data-r="${r.id}">Run now</button><button class="btn-danger" data-act="routine-del" data-p="${p.id}" data-r="${r.id}" aria-label="Delete routine">×</button></span></div>`).join('') : `<div class="empty" style="padding:18px"><span class="muted small">No routines yet.${p.tasks.length ? '' : ' Build the workflow first, then add a routine to run it on a schedule.'}</span></div>`}
+  </section>
+  ${p.tasks.length ? `<section class="pn col"><span class="lb okc">ADD A ROUTINE</span><form data-form="routine-add" data-id="${p.id}" class="col" style="gap:12px">
+    <div class="row" style="gap:12px"><div class="field" style="flex:2 1 220px"><label class="lb" for="rn">NAME (OPTIONAL)</label><input id="rn" name="name" class="inp" placeholder="e.g. Morning store check"></div>
+    <div class="field" style="flex:1 1 160px"><label class="lb" for="re">HOW OFTEN</label><select id="re" name="every" class="inp">${Object.entries(every).map(([k, l]) => `<option value="${k}" ${k === 'day' ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field" style="flex:1 1 120px"><label class="lb" for="rti">TIME</label><input id="rti" name="time" type="time" class="inp" value="09:00"></div>
+    <div class="field" style="flex:1 1 150px"><label class="lb" for="rd">DAY (ONCE A WEEK)</label><select id="rd" name="day" class="inp">${days.map((d, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${d}</option>`).join('')}</select></div></div>
+    <div class="err" id="formErr"></div><div><button class="btn">Add routine</button></div></form></section>` : ''}`;
+}
+
+// ---------- sync & continue on another computer ----------
+function syncBanner(p) {
+  if (!p.sync || !p.sync.on) return '';
+  if (p.sync.away) return `<section class="pn spread" role="status" style="border-color:rgba(255,196,107,.45)"><span><b style="color:var(--amber)">This project is running on ${h(p.sync.away.name)} now.</b><br><span class="muted small">This computer won’t run its steps or routines until you take it back.</span></span><a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${p.id}/sync">Take it back</a></section>`;
+  const l = p.sync.last;
+  return `<div class="mono small" style="color:var(--mut);display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span style="color:var(--a)">● SYNCED TO DRIVE</span>${l ? `<span>last checkpoint ${ago(l.at)}</span>` : ''}${p.sync.released ? '<span style="color:var(--amber)">HANDED OFF</span>' : ''}</div>`;
+}
+async function projSyncHtml(p) {
+  const s = await api('/api/sync');
+  if (!s.root) return `<section class="pn col"><span class="lb okc">CONTINUE ON ANOTHER COMPUTER</span><span class="muted small">Save this project to your Google Drive so you can pick it up on your Mac, PC or any computer with ${h(sysName())}. Set up your Drive folder first.</span><div><a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/settings/sync">Set up sync</a></div></section>`;
+  let g = null; try { g = (await api(`/api/projects/${p.id}/git`)).status; } catch {}
+  const on = !!(p.sync && p.sync.on); const l = p.sync && p.sync.last;
+  return `<section class="pn col" style="gap:12px;max-width:860px"><div class="spread"><span><span class="lb okc">SYNC THIS PROJECT</span><br><span class="muted small">Checkpoints go to <span class="mono">${h(s.root)}</span>. ${h(sysName())} saves one after every finished step, and every 10 minutes while steps run.</span></span>${sw(on, `data-act="sync-proj" data-id="${p.id}" data-v="${on ? 0 : 1}" aria-label="Sync this project"`)}</div>
+  ${on ? `${p.sync.away ? `<div class="err">${h(p.sync.away.name)} is driving this project right now. To work on it here, continue it from <a href="#/settings/sync">Settings › Sync & devices</a>. That takes it over from the other computer.</div>` : ''}
+  <div class="card" style="gap:6px"><span class="lb">LAST CHECKPOINT</span>${l ? `<span>${ago(l.at)} · ${h(l.reason || '')}${l.files ? ` · ${l.files} file${l.files === 1 ? '' : 's'} updated` : ''}</span>${l.pushed ? `<span class="small ${l.pushed.ok ? 'okc' : 'err'}">${l.pushed.ok ? 'Code pushed to GitHub.' : 'GitHub: ' + h(l.pushed.error)}</span>` : ''}` : '<span class="muted small">None yet.</span>'}</div>
+  ${g && g.repo && g.remote ? `<label class="check" style="align-self:flex-start"><input type="checkbox" data-act="sync-push" data-id="${p.id}" ${p.sync.pushCode ? 'checked' : ''}>Also push the code to GitHub at each checkpoint (${h(g.remote.replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, ''))})</label>` : `<span class="muted small">Tip: link a GitHub repo in the GitHub tab so the code also lives in its repo.</span>`}
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-act="sync-now" data-id="${p.id}" ${p.sync.away ? 'disabled' : ''}>Save checkpoint now</button><button class="btn2 sm" data-act="sync-release" data-id="${p.id}" ${p.sync.away ? 'disabled' : ''}>Hand off to another computer</button></div>
+  <span class="muted small">Handing off saves a final checkpoint and pauses the project here. On the other computer, open ${h(sysName())} › Settings › Sync & devices and press <b>Continue here</b>. If this computer goes down without handing off, the other one can take over after 10 minutes from the last checkpoint.</span>` : '<span class="muted small">Off. Turn it on to save checkpoints of this project to Drive.</span>'}
+  <span class="muted small">Never synced: API keys, passwords, chats, .env files, .git and node_modules.</span></section>`;
+}
+async function settingsSyncHtml() {
+  const [s, f] = await Promise.all([api('/api/sync'), api('/api/folders')]);
+  const rw = f.folders.filter((x) => x.access === 'rw');
+  const parentSel = (key) => rw.length ? `<label class="sr" for="sp-${key}">Put it in</label><select id="sp-${key}" class="inp" style="width:auto;min-height:36px">${rw.map((x) => `<option value="${h(x.path)}">${h(x.name)}</option>`).join('')}</select>` : '<a class="small" href="#/settings/files">Add a folder first</a>';
+  return `<section class="pn col" style="gap:10px;max-width:860px"><span class="lb okc">THIS COMPUTER</span>
+  ${REMOTE ? `<span>${h(s.device.name)}</span>` : `<form data-form="sync-device" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 260px"><label class="lb" for="dn">NAME OTHER COMPUTERS SEE</label><input id="dn" name="name" class="inp" value="${h(s.device.name)}" maxlength="40"></div><button class="btn2">Save</button></form>`}</section>
+  <section class="pn col" style="gap:10px;max-width:860px"><span class="lb okc">GOOGLE DRIVE FOLDER</span>
+  <span class="muted small">Install <a href="https://www.google.com/drive/download/" target="_blank" rel="noopener noreferrer">Google Drive for desktop</a> on each computer and sign in with the same Google account. Then point ${h(sysName())} at your Drive here. It keeps everything in a “Milo Sync” folder.</span>
+  ${s.root ? `<div class="spread"><span><span class="mono small okc">✓ SYNCING TO</span><br><span class="mono small" style="word-break:break-all">${h(s.root)}</span></span><span style="display:flex;gap:10px;align-items:center"><span class="small">Automatic checkpoints</span>${sw(s.auto, `data-act="sync-auto" data-v="${s.auto ? 0 : 1}" aria-label="Automatic checkpoints"`)}</span></div>` : ''}
+  ${REMOTE ? '' : `${s.detected.length ? `<div class="col" style="gap:6px"><span class="lb">FOUND ON THIS COMPUTER</span>${s.detected.map((d) => `<div class="spread"><span class="mono small" style="word-break:break-all">${h(d)}</span><button class="btn sm" data-act="sync-use" data-path="${h(d)}">Use this</button></div>`).join('')}</div>` : '<span class="muted small">Google Drive wasn’t found automatically. Paste its folder below (on a Mac it’s usually in Finder › Google Drive › My Drive; on Windows, the G: drive › My Drive).</span>'}
+  <form data-form="sync-setup" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 320px"><label class="lb" for="sf">OR PASTE A FOLDER PATH</label><input id="sf" name="folder" class="inp mono" placeholder="${h(s.detected[0] || '')}"></div><button class="btn2">Use folder</button></form><div class="err" id="formErr"></div>`}</section>
+  ${s.root ? `<section class="pn col" style="gap:4px;max-width:860px"><span class="lb okc">CONTINUE A PROJECT HERE</span><span class="muted small">Projects saved to Drive from any of your computers.</span>
+  ${s.projects.length ? s.projects.map((x) => `<div class="spread" style="padding:12px 0;border-top:1px solid color-mix(in srgb,var(--a) 8%,transparent)"><span style="min-width:0;flex:1 1 260px"><b>${h(x.name)}</b> <span class="mono small" style="color:var(--mut)">${x.done}/${x.steps} STEPS DONE</span><br><span class="muted small">Checkpoint ${ago(x.savedAt)} from ${h(x.from)}${x.holder ? (x.holder.me ? (x.holder.free ? ' · handed off by this computer' : ' · driven by this computer') : x.holder.free ? ` · handed off by ${h(x.holder.name)}, ready to continue` : x.holder.active ? ` · <span style="color:var(--amber)">${h(x.holder.name)} is driving it now</span>` : ` · ${h(x.holder.name)} went quiet ${ago(x.holder.at)}`) : ''}</span></span>
+    <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${x.localId && x.holder && x.holder.me && !x.holder.free ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${x.localId}">Open</a>` : `${x.localId ? '' : parentSel(x.key)}<button class="btn sm" data-act="sync-continue" data-key="${x.key}" ${!x.localId && !rw.length ? 'disabled' : ''}>Continue here</button>`}</span></div>`).join('') : '<span class="muted small">Nothing yet. Turn on Sync in a project (its Sync tab) to save it here.</span>'}</section>` : ''}
+  <section class="pn col" style="border-color:rgba(255,196,107,.3);max-width:860px"><span class="lb" style="color:var(--amber)">GOOD TO KNOW</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>One computer drives a project at a time. Continuing on a new computer takes over from the old one.</li><li>Sign in to your AIs (Claude Code, Codex and others) once on each computer. Keys and passwords never sync.</li><li>Files are copied, never deleted, so nothing is lost if two computers disagree.</li></ul></section>`;
 }
 
 // ---------- workers & runs ----------
@@ -582,7 +641,7 @@ async function vPlaybook() {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -640,6 +699,8 @@ async function vSettings(tab) {
     ${REMOTE ? '<span class="muted small">Add folders on your computer.</span>' : `<form data-form="add-folder" class="col" style="gap:10px"><div class="field"><label class="lb" for="fp">FOLDER PATH ON THIS COMPUTER</label><input id="fp" name="path" class="inp mono" placeholder="${h(f.home + f.sep)}Projects" required><span class="muted small">Tip: in Finder or File Explorer, right-click a folder and copy its path, then paste it here.</span></div>
     <div class="field"><label class="lb" for="fac">ACCESS</label><select id="fac" name="access" class="inp" style="max-width:260px"><option value="rw">Read & write</option><option value="r">Read only</option></select></div><div class="err" id="formErr"></div><div><button class="btn">Add folder</button></div></form>`}</section>
     <section class="pn col" style="border-color:rgba(255,196,107,.3)"><span class="lb" style="color:var(--amber)">ALWAYS TRUE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>System folders and security folders (like .ssh) can’t be added.</li><li>Every engine runs inside its project folder, with the project lock on (Guardrails).</li><li>Files are read on this computer. Only what a task needs goes to the engine you chose.</li></ul></section>`;
+  } else if (tab === 'sync') {
+    body = await settingsSyncHtml();
   } else if (tab === 'look') {
     const cur = (S.user.prefs || {}).theme || S.meta.theme;
     body = `<section class="pn col"><span class="lb">COLOR THEME</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${Object.entries(THEMES).map(([k, t]) => `<button class="card" data-act="theme" data-v="${k}" aria-pressed="${cur === k}" style="text-align:left;color:var(--ink);${cur === k ? 'border:2px solid ' + t[1] : ''}"><span style="display:flex;gap:6px"><span style="width:26px;height:26px;border-radius:50%;background:${t[1]};box-shadow:0 0 12px ${t[1]}"></span><span style="width:26px;height:26px;border-radius:50%;background:${t[2]}"></span></span><span>${t[0]}</span></button>`).join('')}</div></section>`;
@@ -959,6 +1020,12 @@ document.addEventListener('submit', async (ev) => {
     } else if (kind === 'git-push') {
       if (!confirmBox('Save every change in this project folder and push it to GitHub?')) return;
       await api(`/api/projects/${f.dataset.id}/git/push`, { method: 'POST', body: { message: v.message } }); toast('Pushed to GitHub.'); render(true);
+    } else if (kind === 'routine-add') {
+      await api(`/api/projects/${f.dataset.id}/routines`, { method: 'POST', body: v }); toast('Routine added.'); render(true);
+    } else if (kind === 'sync-setup') {
+      await api('/api/sync/setup', { method: 'POST', body: { folder: v.folder } }); toast('Sync folder set.'); render(true);
+    } else if (kind === 'sync-device') {
+      await api('/api/sync/device', { method: 'POST', body: { name: v.name } }); toast('Saved.'); render(true);
     } else if (kind === 'add-folder') {
       const r = await api('/api/folders', { method: 'POST', body: v }); if (r.warn) toast(r.warn); render();
     } else if (kind === 'admin-brand') {
@@ -1012,6 +1079,25 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'chat-new') { const eng = await engineChoices(); const engine = prefEngine(eng); if (!engine) { toast('Connect an engine first.'); go('settings/engines'); return; } const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
+    else if (a === 'routine-toggle') { await api(`/api/projects/${d.p}/routines/${d.r}`, { method: 'PATCH', body: { enabled: d.v === '1' } }); render(true); }
+    else if (a === 'routine-run') { if (!confirmBox('Run this routine now? Every step of the workflow starts fresh.')) return; await api(`/api/projects/${d.p}/routines/${d.r}/run`, { method: 'POST' }); toast('Routine started.'); render(true); }
+    else if (a === 'routine-del') { if (!confirmBox('Delete this routine? The workflow itself stays.')) return; await api(`/api/projects/${d.p}/routines/${d.r}`, { method: 'DELETE' }); render(true); }
+    else if (a === 'sync-proj') { await api(`/api/projects/${d.id}/sync`, { method: 'POST', body: { on: d.v === '1' } }); toast(d.v === '1' ? 'Sync on. Saving the first checkpoint…' : 'Sync off for this project.'); setTimeout(() => render(true), 1200); }
+    else if (a === 'sync-push') { await api(`/api/projects/${d.id}/sync`, { method: 'POST', body: { pushCode: b.checked } }); toast(b.checked ? 'Code will be pushed at each checkpoint.' : 'Code won’t be pushed.'); }
+    else if (a === 'sync-now') { b.disabled = true; await api(`/api/projects/${d.id}/sync/now`, { method: 'POST' }); toast('Checkpoint saved to Drive.'); render(true); }
+    else if (a === 'sync-release') { if (!confirmBox('Hand this project off? Milo saves a final checkpoint and pauses the project on this computer. Then continue it on the other computer.')) return; b.disabled = true; await api(`/api/projects/${d.id}/sync/release`, { method: 'POST' }); toast('Handed off. Continue it on your other computer.'); render(true); }
+    else if (a === 'sync-use') { await api('/api/sync/setup', { method: 'POST', body: { folder: d.path } }); toast('Sync folder set.'); render(true); }
+    else if (a === 'sync-auto') { await api('/api/sync/auto', { method: 'POST', body: { on: d.v === '1' } }); render(true); }
+    else if (a === 'sync-continue') {
+      const sel = document.getElementById('sp-' + d.key); const body = { key: d.key, parent: sel ? sel.value : '' };
+      b.disabled = true;
+      let r = await api('/api/sync/continue', { method: 'POST', body });
+      if (r.needForce) {
+        if (!confirmBox(`${r.holder} is still driving this project (last seen ${ago(r.at)}). Take it over here? The other computer will stop running it.`)) { b.disabled = false; return; }
+        r = await api('/api/sync/continue', { method: 'POST', body: { ...body, force: true } });
+      }
+      toast('Continued here from the last checkpoint.'); go('project/' + r.id);
+    }
     else if (a === 'proj-auto') { await api('/api/projects/' + d.id, { method: 'PATCH', body: { auto: d.v === '1' } }); render(true); }
     else if (a === 'proj-archive') { if (!confirmBox('Remove this project from Milo? Its folder and files stay on your computer.')) return; await api('/api/projects/' + d.id, { method: 'DELETE' }); go('projects'); }
     else if (a === 'task-run') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); toast(`${d.t} started.`); render(true); }

@@ -105,7 +105,7 @@ export const CHAPTERS: Chapter[] = [
     cards: [
       { t: "Published on your behalf", d: "Push the code, deploy the site, upload the drafts, post the update: with your OK, using the accounts you connected." },
       { t: "Walked through the rest", d: "Some steps need a human, like a bank check or an app store form. Milo gives you a short checklist with the exact links and what to type." },
-      { t: "Then make it routine", d: "Turn a finished workflow into something that runs daily or weekly, for every project and every business.", soon: true },
+      { t: "Then make it a routine", d: "Turn any workflow into a routine: every hour, every day, weekdays or once a week. Each run starts fresh and still stops for your OK where you put one." },
     ],
   },
   {
@@ -129,9 +129,9 @@ export const CHAPTERS: Chapter[] = [
     diagram: "handoff",
     cards: [
       { t: "Nothing on our servers", d: "Your projects, chats, files and keys stay on your computer. There's no Milo account holding your data." },
-      { t: "Keys in a vault", d: "API keys and secrets are encrypted on your computer and only unlocked when an engine needs them." },
-      { t: "Files in your Google Drive", d: "Want files everywhere? Point a project at a Google Drive folder. Code still lives in its repo, where it belongs.", soon: true },
-      { t: "Continue on another computer", d: "PC goes down? Open your Mac and hit 'Continue here'. The code comes from GitHub, files and progress come from your Drive, and one computer holds the baton at a time.", soon: true },
+      { t: "Keys in a vault", d: "API keys and secrets are encrypted on your computer and only unlocked when an engine needs them. They never sync, and neither do passwords, chats or .env files." },
+      { t: "Checkpoints in your Google Drive", d: "Point Milo at your Google Drive. Synced projects save a checkpoint there after every step: files, steps and progress. Code can also go to its GitHub repo." },
+      { t: "Continue on another computer", d: "PC goes down? Open Milo on your Mac and press 'Continue here'. It picks up from the last checkpoint, and only one computer drives a project at a time." },
     ],
   },
 ];
