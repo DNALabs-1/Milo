@@ -2,10 +2,13 @@
 # Double-click to start Milo on a Mac.
 cd "$(dirname "$0")"
 if ! command -v node >/dev/null 2>&1 || ! node -e "process.exit(+process.versions.node.split('.')[0] < 22 ? 1 : 0)"; then
-  echo "Milo needs Node.js version 22 or newer."
-  echo "Download it from https://nodejs.org (the LTS button), install it, then double-click this file again."
-  open "https://nodejs.org" 2>/dev/null
-  read -n 1 -s -r -p "Press any key to close."
+  echo ""
+  echo "  Milo needs Node.js (free) to run, version 22 or newer."
+  echo "  Opening the download page now: click the LTS button, install it,"
+  echo "  then double-click start-mac.command again."
+  echo ""
+  open "https://nodejs.org/en/download" 2>/dev/null
+  read -n 1 -s -r -p "  Press any key to close."
   exit 1
 fi
 echo "Starting Milo... Keep this window open while you use it."
