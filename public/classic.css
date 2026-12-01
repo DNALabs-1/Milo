@@ -90,3 +90,6 @@ html.classic .mh-orb { background: var(--surf); border-color: var(--line); box-s
 html.classic .mh-panel { background: var(--surf); border-color: var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
 html.classic .mh-you { background: var(--surf2); }
 html.classic .mh-milo { background: transparent; border-color: transparent; padding-left: 0; }
+html.classic .pick-bar { background: var(--surf); border-color: var(--line); }
+html.classic .pick-hl { border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 4000px rgba(0,0,0,0.12); }
+html.classic .mh-tgt { border-color: var(--line); background: var(--surf2, transparent); }

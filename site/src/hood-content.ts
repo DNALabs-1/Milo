@@ -18,6 +18,7 @@ export const CHAPTERS: Chapter[] = [
     cards: [
       { t: "Bring the AIs you already pay for", d: "Claude Code, Codex, Gemini, Antigravity, ChatGPT and Grok sign in with your own accounts. No second subscription, no middleman marking up your usage." },
       { t: "Free AI on your own machine", d: "Local models run right on your computer at no cost. They're great for bulk work, private files and first drafts." },
+      { t: "Works before you connect anything", d: "No AI yet? Milo's built-in guide still answers setup questions and walks you through each sign-in. One click adds a starter brain: a small free AI that runs on your computer, so Milo can chat and talk right away. Bigger work goes to the big AIs once you connect them." },
       { t: "The right engine for each job", d: "Writing, code, images, video, research and bulk work each go to the engine best at it. You can always pick a different one." },
       { t: "Add any engine", d: "Got an API key or another command-line AI? Add it as a custom engine and it works everywhere in Milo." },
     ],
@@ -95,7 +96,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Steer as much as you want", d: "Approve, ask for changes, or give new direction from your computer or your phone. Or let it run." },
       { t: "Always asks first", d: "Milo stops and asks before it deletes or overwrites files, spends past your limits, goes live, or messages anyone as you." },
       { t: "Usage you can see", d: "See which AIs did what and what it cost, project by project." },
-      { t: "Milo in the corner", d: "On every page there’s a Milo orb. Ask it about what you’re looking at, or tell it how to change a workflow: add steps, rename them, hand them to another AI. You approve the changes first." },
+      { t: "Milo in the corner", d: "On every page there’s a Milo orb. Ask it about what you’re looking at, or tell it how to change a workflow: add steps, rename them, hand them to another AI. You approve the changes first. Or press the target, click anything in the app, and say what should change about it." },
     ],
   },
   {
@@ -120,7 +121,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Sealed end to end", d: "Your phone and computer talk through a relay that only passes sealed messages. The relay can't read them, and neither can we." },
       { t: "Everything that matters", d: "Chat with Milo, start projects, watch agents work live, read reports and approve steps." },
       { t: "Sensitive stuff stays home", d: "Some settings, like adding connections and keys, can only be changed on the computer itself." },
-      { t: "Talk mode", d: "Press Talk on your phone and it becomes a giant Milo orb you speak into. Your computer shows what you say as you say it, and Milo answers out loud, like a real Jarvis." },
+      { t: "Talk mode", d: "Press Talk on your phone and it becomes a giant Milo orb you speak into. Your computer shows what you say as you say it, and Milo answers out loud, like a real Jarvis. No speakers on the computer? Your phone answers instead." },
     ],
   },
   {

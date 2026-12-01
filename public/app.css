@@ -333,3 +333,16 @@ main{width:100%}
 .talk-reply{margin:0;font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(20px,2.4vw,30px);line-height:1.35;color:#F2FFFC}
 .talk-opts{display:flex;flex-direction:column;align-items:center;gap:10px}
 html.classic .talk-reply{color:var(--ink);font-family:inherit}
+/* Milo helper: point at something, guide actions, starter brain */
+.mh-pick{min-height:46px;width:46px;padding:0;border-radius:14px;display:grid;place-items:center;flex:none}.mh-pick svg{width:20px;height:20px}
+.mh-tgt{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;padding:7px 10px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--a) 55%,transparent);color:var(--ink);background:color-mix(in srgb,var(--a) 8%,transparent)}
+.mh-tgt.sm{display:block;border:0;padding:0 0 4px;background:none;color:var(--a);font-size:11.5px}
+.mh-tgt .link{font-size:18px;line-height:1;padding:0 4px}
+.mh-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;white-space:normal}
+.mh-note{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.06em;color:var(--mut);white-space:normal}
+body.picking,body.picking *{cursor:crosshair!important}
+.pick-hl{position:fixed;z-index:9998;pointer-events:none;border-radius:10px;border:2px solid var(--a);background:color-mix(in srgb,var(--a) 10%,transparent);box-shadow:0 0 0 4000px rgba(0,0,0,.18),0 0 24px color-mix(in srgb,var(--a) 45%,transparent);opacity:0;transition:all .08s ease-out}
+.pick-bar{position:fixed;z-index:9999;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;border-radius:999px;font-size:14px;color:var(--ink);background:rgba(6,14,18,.96);border:1px solid color-mix(in srgb,var(--a) 50%,transparent);box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:calc(100vw - 24px)}
+.pick-bar,.pick-bar *{cursor:pointer!important}
+.pbar{height:6px;border-radius:6px;background:color-mix(in srgb,var(--a) 14%,transparent);overflow:hidden}.pbar i{display:block;height:100%;background:var(--a);transition:width .3s}
+.card.starter{border-color:color-mix(in srgb,var(--a) 40%,transparent)}

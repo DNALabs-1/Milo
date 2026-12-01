@@ -95,7 +95,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -129,9 +129,10 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
+  S_es.addEventListener('starter', (e) => { ST.job = JSON.parse(e.data); starterPaint(); if (ST.job.done && !ST.job.error) { toast('Starter brain ready. Milo can talk now.'); S.cache.eng = null; S.cache.engAt = 0; setTimeout(() => softRefresh(), 400); } });
   S_es.addEventListener('talk', (e) => talkEvent(JSON.parse(e.data)));
   S_es.addEventListener('routine', (e) => { const d = JSON.parse(e.data); toast(`${d.project}: routine “${d.routine}” ${d.result === 'started' ? 'started' : d.result === 'skipped' ? 'skipped' : 'couldn\u2019t start'}. ${d.note || ''}`); });
-  S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error) { toast(d.model + ' installed.'); softRefresh(); } });
+  S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error && !ST.job) { toast(d.model + ' installed.'); softRefresh(); } });
 }
 // ---------- phone web app: pairing and connection ----------
 async function remoteBoot() {
@@ -323,7 +324,10 @@ async function vHome() {
   const say = !d.projects.length ? `${greet}${d.name ? ', ' + h(d.name) : ''}. Let’s get ${h(sysName())} set up. It takes a few minutes.`
     : `${greet}${d.name ? ', ' + h(d.name) : ''}. ${d.active ? d.active + (d.active === 1 ? ' task is' : ' tasks are') + ' running.' : 'Nothing is running right now.'} ${attention ? attention + (attention === 1 ? ' task needs' : ' tasks need') + ' a look.' : ''}`;
   const eng = await engineChoices(); const noAI = !(eng.list || []).length;
-  const free = noAI ? `<section class="pn col" style="border-color:color-mix(in srgb,var(--a) 45%,transparent);gap:12px"><span class="lb okc">NO AI SUBSCRIPTION? START FREE</span><span class="muted small">${h(sysName())} needs at least one AI to think with. These cost nothing to start (free plans have daily limits):</span>
+  if (noAI && !REMOTE && !ST.loaded) { ST.loaded = true; try { const j = (await api('/api/starter')).job; ST.job = j && j.done && !j.error ? null : j; } catch {} }
+  const free = noAI ? `<section class="pn col" style="border-color:color-mix(in srgb,var(--a) 45%,transparent);gap:12px"><span class="lb okc">NO AI SUBSCRIPTION? START FREE</span>
+    ${REMOTE ? '' : starterCard()}
+    <span class="muted small">Until an AI is connected, ${h(sysName())} can still answer setup questions: press the orb in the corner. For real project work, add one of these (all free to start):</span>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
       <a href="#/settings/engines" class="card" style="text-decoration:none;color:var(--ink)"><b>Antigravity CLI</b><span class="muted small">Google’s agent. Sign in with any free Google account. It works inside your project folders like Claude Code.</span></a>
       <a href="#/settings/local" class="card" style="text-decoration:none;color:var(--ink)"><b>Free local AI</b><span class="muted small">Runs on your own computer’s graphics card. Private, no account, no limits. ${h(sysName())} picks a model your computer can handle.</span></a>
@@ -513,7 +517,7 @@ async function vProject(id, tab) {
     body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, pref: prefEngine(eng), runs });
   } else if (tab === 'tasks') {
     body = `<section class="pn col"><div class="spread"><span class="lb">TASK BOARD</span><span style="display:flex;align-items:center;gap:10px"><span class="small">Start the next task automatically when a handoff arrives</span>${sw(p.auto, `data-act="proj-auto" data-id="${p.id}" data-v="${p.auto ? 0 : 1}" aria-label="Auto-start next tasks"`)}</span></div>
-    ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.swarm && t.swarm.on ? ` <span class="tag" style="color:var(--a)">SWARM ×${t.swarm.helpers}</span>` : ''}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}${t.control ? ' <span class="tag" style="color:var(--red)">CONTROLS PC</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
+    ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr data-step="${t.id}"><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.swarm && t.swarm.on ? ` <span class="tag" style="color:var(--a)">SWARM ×${t.swarm.helpers}</span>` : ''}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}${t.control ? ' <span class="tag" style="color:var(--red)">CONTROLS PC</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
       <td style="white-space:nowrap;text-align:right">${['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Watch</a>` : `<button class="btn sm" data-act="task-run" data-p="${p.id}" data-t="${t.id}">${t.status === 'todo' ? 'Run' : 'Run again'}</button>`} ${t.status === 'needs-check' ? `<button class="btn2 sm" data-act="task-done" data-p="${p.id}" data-t="${t.id}">Mark done</button>` : ''} ${t.runId && !['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Log</a>` : ''} <button class="btn-danger" data-act="task-del" data-p="${p.id}" data-t="${t.id}" aria-label="Delete ${h(t.id)}">×</button></td></tr>`).join('')}</tbody></table></div>`
       : `<span class="muted small">No tasks yet. Add one below, or start with the project handbook.</span>`}
     </section>
@@ -579,10 +583,10 @@ async function projReportsHtml(p, sel) {
 }
 
 // ---------- Milo, the helper in the corner of every page ----------
-const HP = { open: false, msgs: [], change: true, sending: false };
+const HP = { open: false, msgs: [], change: true, sending: false, picking: false, target: null };
 function pageLabel() {
   const r = route(); const h1 = document.querySelector('main .h1'); const t = h1 ? h1.textContent.trim() : '';
-  const names = { home: 'Home', chats: 'Chats', projects: 'Projects', project: 'Project', thinktank: 'Think Tank', workers: 'Workers', run: 'A run’s log', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', settings: 'Settings', help: 'How to use', tab: 'Your tab' };
+  const names = { home: 'Home', chats: 'Chats', projects: 'Projects', project: 'Project', thinktank: 'Think Tank', workers: 'Workers', run: 'A run’s log', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', settings: 'Settings', help: 'How to use', tab: 'Your tab', talk: 'Talk mode' };
   const base = names[r[0] || 'home'] || 'Home';
   return r[0] === 'project' ? `${t || 'Project'} · ${({ flow: 'Workflow', tasks: 'Steps list', reports: 'Reports', routines: 'Routines', handoffs: 'Handoffs', runs: 'Runs', github: 'GitHub', sync: 'Sync' })[r[2] || 'flow'] || ''}` : r[0] === 'settings' ? `Settings · ${r[1] || 'account'}` : t && t !== base ? `${base} · ${t}` : base;
 }
@@ -598,15 +602,16 @@ function helperDraw() {
   const r = route(); const pid = r[0] === 'project' ? r[1] : '';
   const busy = HP.msgs.some((m) => m.pending);
   const sugg = pid ? ['Add a step that checks everything before I approve', 'Rename the steps so they’re clearer', 'Make the slowest step a swarm', 'What does this project do?'] : r[0] === 'settings' ? ['What should I set up first?', 'How do I use Milo on my phone?'] : ['What can I do on this page?', 'Start a project for me', 'How do swarms work?'];
-  const msg = (m) => m.role === 'you' ? `<div class="mh-you">${h(m.text)}</div>`
-    : `<div class="mh-milo${m.error ? ' err' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
+  const msg = (m) => m.role === 'you' ? `<div class="mh-you">${m.target ? `<span class="mh-tgt sm">◎ ${h(tgtName(m.target))}</span>` : ''}${h(m.text)}</div>`
+    : `<div class="mh-milo${m.error ? ' err' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
       ${m.proposal.applied ? `<span class="okc small">✓ Applied${m.proposal.result && m.proposal.result.errs.length ? ` · ${m.proposal.result.errs.length} couldn’t be done` : ''}</span>` : m.proposal.changes.length ? `<div style="display:flex;gap:8px"><button class="btn sm" data-hp="apply" data-id="${m.proposal.id}">Apply</button>${m.proposal.projectId !== pid ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${m.proposal.projectId}">Open project</a>` : ''}</div>` : ''}</div>` : ''}</div>`;
   el.innerHTML = `<button class="mh-orb${HP.open ? ' open' : ''}${busy ? ' busy' : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : 'Ask Milo about this page'}" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
     <div class="spread"><span><b>Milo</b><br><span class="mono small" style="color:var(--mut)">ON: ${h(pageLabel().toUpperCase())}</span></span><span style="display:flex;gap:6px">${HP.msgs.length ? '<button class="btn2 sm" data-hp="clear">Clear</button>' : ''}<button class="btn2 sm" data-hp="toggle" aria-label="Close">×</button></span></div>
     <div class="mh-msgs" id="mhMsgs">${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">Hi${S.user.name ? ' ' + h(S.user.name.split(' ')[0]) : ''}. I can see this page. Ask me anything about it${pid ? ', or tell me how to change this workflow: add steps, rename boxes, give a step to another AI, turn on a swarm' : ''}.</div><div class="mh-sugg">${sugg.map((x) => `<button class="chip" data-hp="sugg" data-v="${h(x)}">${h(x)}</button>`).join('')}</div>`}</div>
-    <form class="mh-form" data-hp-form="1">${pid ? `<label class="mh-mode"><input type="checkbox" name="change" ${HP.change ? 'checked' : ''}> Change this project’s workflow</label>` : ''}
-      <div class="mh-in"><textarea name="text" rows="2" class="inp" placeholder="${pid ? 'e.g. add a step after the script that makes 3 thumbnails' : 'Ask Milo…'}" ${HP.sending ? 'disabled' : ''}></textarea><button class="btn" aria-label="Send" ${HP.sending ? 'disabled' : ''}>↑</button></div></form>
+    <form class="mh-form" data-hp-form="1">${pid && !(HP.target && HP.target.step) ? `<label class="mh-mode"><input type="checkbox" name="change" ${HP.change ? 'checked' : ''}> Change this project’s workflow</label>` : ''}
+      ${HP.target ? `<div class="mh-tgt"><span>◎ Editing: <b>${h(tgtName(HP.target))}</b></span><button type="button" class="link" data-hp="untarget" aria-label="Stop pointing">×</button></div>` : ''}
+      <div class="mh-in"><button type="button" class="btn2 mh-pick" data-hp="pick" title="Point at something: click this, then click anything in the app" aria-label="Point at something to edit">${svg('M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 1v3M12 20v3M1 12h3M20 12h3')}</button><textarea name="text" rows="2" class="inp" placeholder="${HP.target ? 'What should change here?' : pid ? 'e.g. add a step after the script that makes 3 thumbnails' : 'Ask Milo…'}" ${HP.sending ? 'disabled' : ''}></textarea><button class="btn" aria-label="Send" ${HP.sending ? 'disabled' : ''}>↑</button></div></form>
   </section>` : ''}`;
   const box = document.getElementById('mhMsgs'); if (box) box.scrollTop = box.scrollHeight;
 }
@@ -614,7 +619,8 @@ async function helperSend(text, change) {
   const r = route(); const pid = r[0] === 'project' ? r[1] : '';
   const main = document.querySelector('main'); const pageText = main ? main.innerText.slice(0, 3500) : '';
   HP.sending = true; helperDraw();
-  try { await api('/api/helper', { method: 'POST', body: { text, page: pageLabel(), pageText, projectId: pid, change: !!(pid && change) } }); await helperLoad(); }
+  const target = HP.target; HP.target = null;
+  try { await api('/api/helper', { method: 'POST', body: { text, page: pageLabel(), pageText, projectId: pid, change: !!(pid && change), target } }); await helperLoad(); }
   catch (e) { toast(e.message); }
   HP.sending = false; helperDraw();
   const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus();
@@ -625,6 +631,9 @@ document.addEventListener('click', async (ev) => {
   if (a === 'toggle') { HP.open = !HP.open; helperDraw(); if (HP.open) setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus(); }, 30); }
   else if (a === 'sugg') { const r = route(); helperSend(b.dataset.v, r[0] === 'project' && /step|rename|swarm|add/i.test(b.dataset.v)); }
   else if (a === 'clear') { await api('/api/helper', { method: 'DELETE' }); HP.msgs = []; helperDraw(); }
+  else if (a === 'pick') pickStart();
+  else if (a === 'untarget') { HP.target = null; helperDraw(); }
+  else if (a === 'go') { const to = b.dataset.v; if (to === 'starter') { if (REMOTE) toast('Do this on your computer.'); else starterGo(); } else { HP.open = window.innerWidth > 700; go(to); helperDraw(); } }
   else if (a === 'apply') {
     const skip = [...b.closest('.mh-prop').querySelectorAll('[data-hp-skip]')].filter((x) => !x.checked).map((x) => +x.dataset.hpSkip);
     b.disabled = true;
@@ -640,23 +649,92 @@ document.addEventListener('submit', (ev) => {
 }, true);
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && ev.target.closest && ev.target.closest('.mh-form textarea')) { ev.preventDefault(); ev.target.closest('form').requestSubmit(); } });
 
+// "Point at something": press the target button, then click anything in the app. Milo gets what you clicked
+// (its text, its label, and the step if it's a workflow box), and your next message is about that.
+const tgtName = (t) => t.step ? `step ${t.step}${t.label ? ' · ' + t.label : ''}` : (t.label || t.text || t.kind || 'that').slice(0, 60);
+function pickTarget(el) {
+  const clean = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+  const node = el.closest('[data-wf-node],[data-step]');
+  const step = node ? (node.dataset.wfNode || node.dataset.step) : '';
+  const box = node || el.closest('button,a,label,tr,li,.card,.pn,section,[data-act]') || el;
+  let label = step ? clean((node.querySelector('.wf-name') || {}).textContent || (node.querySelector('td') || {}).textContent || '').replace(/^T\d+\s*/, '').replace(/SWARM ×\d+|PILOT|CONTROLS PC/g, '').trim() : '';
+  if (!label) label = clean(box.getAttribute('aria-label') || (box.querySelector && (box.querySelector('b,strong,.hd,.lb') || {}).textContent) || '');
+  const sec = el.closest('section,.pn'); const head = sec && sec.querySelector('.lb,.hd,h2,h3');
+  const kind = step ? 'workflow step' : ({ BUTTON: 'button', A: 'link', TR: 'row', LABEL: 'setting', INPUT: 'field', SELECT: 'setting', TEXTAREA: 'field' })[box.tagName] || (box.classList.contains('card') ? 'card' : 'part of the page');
+  return { text: clean(box.innerText || box.value || '').slice(0, 300), label: label.slice(0, 80), kind, step, section: head ? clean(head.textContent).slice(0, 80) : '' };
+}
+function pickStart() {
+  if (HP.picking) return;
+  HP.picking = true; HP.open = false; helperDraw();
+  const hl = document.createElement('div'); hl.className = 'pick-hl';
+  const bar = document.createElement('div'); bar.className = 'pick-bar'; bar.innerHTML = '◎ Click anything to edit it <button class="btn2 sm" type="button">Cancel</button>';
+  document.body.append(hl, bar); document.body.classList.add('picking');
+  const valid = (t) => t && t.closest && !t.closest('#miloHelper,.pick-bar') && t.closest('main,.side,nav,#app');
+  const unit = (t) => t.closest('[data-wf-node],[data-step],button,a,label,tr,li,.card,input,select,textarea') || t;
+  const move = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); if (!valid(t)) { hl.style.opacity = 0; return; } const r = unit(t).getBoundingClientRect(); Object.assign(hl.style, { opacity: 1, left: r.left - 4 + 'px', top: r.top - 4 + 'px', width: r.width + 8 + 'px', height: r.height + 8 + 'px' }); };
+  const stop = () => { HP.picking = false; hl.remove(); bar.remove(); document.body.classList.remove('picking'); document.removeEventListener('pointermove', move, true); document.removeEventListener('click', click, true); document.removeEventListener('keydown', key, true); ['pointerdown', 'mousedown'].forEach((x) => document.removeEventListener(x, block, true)); };
+  const block = (e) => { if (valid(e.target)) { e.preventDefault(); e.stopPropagation(); } };
+  const click = (e) => {
+    if (e.target.closest('.pick-bar')) { e.preventDefault(); e.stopPropagation(); stop(); HP.open = true; helperDraw(); return; }
+    if (!valid(e.target)) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    HP.target = pickTarget(unit(e.target)); stop(); HP.open = true; helperDraw();
+    setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus(); }, 30);
+  };
+  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); stop(); HP.open = true; helperDraw(); } };
+  document.addEventListener('pointermove', move, true); document.addEventListener('click', click, true); document.addEventListener('keydown', key, true);
+  ['pointerdown', 'mousedown'].forEach((x) => document.addEventListener(x, block, true));
+}
+
 // ---------- talk mode: phone = microphone (a giant orb), computer = screen + voice ----------
-const TK = { state: 'idle', you: '', reply: '', from: '', rec: null, hands: true, where: 'computer', voiceOk: false, lastPartial: 0 };
-try { const sv = JSON.parse(localStorage.getItem('milo-talk') || '{}'); if (sv.where) TK.where = sv.where; if (sv.hands === false) TK.hands = false; } catch {}
+const TK = { state: 'idle', you: '', reply: '', from: '', rec: null, hands: true, where: 'auto', voiceOk: false, lastPartial: 0, speakers: null, beat: 0, note: '' };
+try { const sv = JSON.parse(localStorage.getItem('milo-talk') || '{}'); if (['auto', 'phone', 'both'].includes(sv.where)) TK.where = sv.where; if (sv.hands === false) TK.hands = false; } catch {}
+// The computer's talk screen tells Milo every few seconds whether it can speak (voice on + speakers found).
+// If it can't, the phone says the answers instead.
+async function talkSpeakers() {
+  try {
+    const list = await navigator.mediaDevices.enumerateDevices();
+    const outs = list.filter((d) => d.kind === 'audiooutput').length;
+    return outs > 0 || !('setSinkId' in HTMLMediaElement.prototype); // browsers that don't list outputs: assume yes
+  } catch { return true; }
+}
+async function talkBeat() {
+  if (REMOTE || route()[0] !== 'talk') { clearInterval(TK.beat); TK.beat = 0; return; }
+  if (TK.speakers === null) TK.speakers = await talkSpeakers();
+  try { await api('/api/talk', { method: 'POST', body: { type: 'screen', voice: TK.voiceOk && 'speechSynthesis' in window, speakers: TK.speakers } }); } catch {}
+}
+function talkBeatStart() { if (REMOTE || TK.beat) return; talkBeat(); TK.beat = setInterval(talkBeat, 8000); try { navigator.mediaDevices.addEventListener('devicechange', async () => { TK.speakers = await talkSpeakers(); talkBeat(); }); } catch {} }
 const talkSave = () => { try { localStorage.setItem('milo-talk', JSON.stringify({ where: TK.where, hands: TK.hands })); } catch {} };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// ---------- starter brain: a small free AI on this computer ----------
+const ST = { job: null };
+function starterCard() {
+  const j = ST.job; const busy = j && !j.done;
+  return `<div class="card starter" id="starterBox" style="gap:10px"><div class="spread" style="gap:12px;flex-wrap:wrap"><span><b>Starter brain</b> <span class="tag" style="color:var(--a)">ONE CLICK</span><br><span class="muted small">A small AI that runs on this computer. Free, private, no account, works offline. About a 1 GB download. Good for questions, chats and talk mode. Bigger work needs one of the options below.</span></span>
+    ${busy ? '' : `<button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : 'Set it up'}</button>`}</div>
+    ${j ? `<div class="col" style="gap:6px"><span class="small ${j.error ? '' : 'okc'}" style="${j.error ? 'color:var(--amber)' : ''}" id="starterMsg">${h(j.msg || '')}</span>${busy && j.step === 'download' ? `<div class="pbar"><i id="starterBar" style="width:${j.pct || 0}%"></i></div>` : ''}</div>` : ''}</div>`;
+}
+async function starterGo() {
+  try { await api('/api/starter', { method: 'POST' }); ST.job = { step: 'check', msg: 'Checking this computer…' }; starterPaint(); } catch (e) { toast(e.message); }
+}
+function starterPaint() {
+  const box = document.getElementById('starterBox'); if (box) box.outerHTML = starterCard();
+  const m = document.querySelector('[data-hp-starter]'); if (m) m.textContent = ST.job ? ST.job.msg : '';
+}
+
 function talkStatus() { return { idle: REMOTE ? 'TAP THE ORB TO TALK' : 'WAITING FOR YOUR VOICE', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING' }[TK.state] || ''; }
 function vTalk() {
+  setTimeout(talkBeatStart, 0);
   const where = (k, l) => `<button class="chip${TK.where === k ? ' on' : ''}" data-act="talk-where" data-v="${k}">${l}</button>`;
   return `<section class="talkview t-${TK.state}" id="talkView">
     <div class="talk-top"><span class="mono small" style="color:var(--a);letter-spacing:.18em" id="talkSt">${talkStatus()}</span>${REMOTE ? `<span class="mono small" style="color:var(--mut)">LINKED TO ${h(((activePair() || {}).name || 'YOUR COMPUTER').toUpperCase())}</span>` : ''}</div>
     <button class="talk-orb" data-act="talk-tap" aria-label="${TK.state === 'listening' ? 'Stop listening' : 'Talk'}">${orb(REMOTE ? 260 : 300)}</button>
-    <div class="talk-lines"><p class="talk-you" id="talkYou">${h(TK.you)}</p><p class="talk-reply" id="talkReply">${h(TK.reply)}</p></div>
+    <div class="talk-lines"><p class="talk-you" id="talkYou">${h(TK.you)}</p><p class="talk-reply" id="talkReply">${h(TK.reply)}</p><p class="mono small" id="talkNote" style="color:var(--mut);margin:0">${h(TK.note)}</p></div>
     ${SR ? '' : `<form data-form="talk-type" class="row" style="gap:8px;width:min(520px,100%)"><input name="text" class="inp" placeholder="Voice isn’t available in this browser. Type to ${h(sysName())}…" style="flex:1"><button class="btn">Send</button></form>`}
-    <div class="talk-opts"><span class="lb">${h(sysName().toUpperCase())} ANSWERS ON</span><div class="tabs">${REMOTE ? where('computer', 'My computer') + where('phone', 'This phone') + where('both', 'Both') : where('computer', 'This computer') + where('both', 'Here and my phone')}</div>
+    <div class="talk-opts"><span class="lb">${h(sysName().toUpperCase())} ANSWERS ON</span>${REMOTE ? `<div class="tabs">${where('auto', 'My computer') + where('phone', 'This phone') + where('both', 'Both')}</div>${TK.where === 'auto' ? '<span class="muted small">If your computer has no speakers or its voice is off, this phone answers instead.</span>' : ''}` : `<span class="small ${TK.voiceOk && TK.speakers !== false ? 'okc' : 'muted'}">${TK.speakers === false ? 'No speakers found on this computer. Your phone will say the answers.' : TK.voiceOk ? 'This computer says the answers out loud.' : 'Voice is off here, so your phone says the answers. Turn it on below to hear them here.'}</span>`}
     <label class="check" style="min-height:36px"><input type="checkbox" data-act="talk-hands" ${TK.hands ? 'checked' : ''}>Hands-free: keep listening after each answer</label></div>
     ${REMOTE || TK.voiceOk ? '' : '<button class="btn sm" data-act="talk-voice">Turn on Milo’s voice on this computer</button>'}
-    ${REMOTE ? '' : `<span class="muted small" style="text-align:center;max-width:520px">On your phone, open ${h(sysName())} and press <b>Talk to ${h(sysName())}</b>. What you say shows up here and ${h(sysName())} answers out loud on this computer.</span>`}
+    ${REMOTE ? '' : `<span class="muted small" style="text-align:center;max-width:520px">On your phone, open ${h(sysName())} and press <b>Talk to ${h(sysName())}</b>. What you say shows up here and ${h(sysName())} answers out loud on this computer, or on your phone if this computer can’t speak.</span>`}
   </section>`;
 }
 function talkPaint() {
@@ -665,6 +743,7 @@ function talkPaint() {
   const st = document.getElementById('talkSt'); if (st) st.textContent = talkStatus() + (TK.from && !REMOTE && TK.state !== 'idle' ? ' · ' + TK.from.toUpperCase() : '');
   const y = document.getElementById('talkYou'); if (y) y.textContent = TK.you;
   const r = document.getElementById('talkReply'); if (r) r.textContent = TK.reply;
+  const n = document.getElementById('talkNote'); if (n) n.textContent = TK.note;
 }
 function speakHere(text, done) {
   if (!('speechSynthesis' in window)) return done && done();
@@ -686,9 +765,10 @@ function talkEvent(d) {
   else if (d.type === 'end' && TK.state === 'listening') TK.state = 'idle';
   else if (d.type === 'reply') {
     TK.reply = d.text;
-    const mine = TK.where === 'both' || TK.where === here || (!REMOTE && TK.where === 'computer');
-    const speakNow = REMOTE ? (TK.where === 'phone' || TK.where === 'both') : (TK.where !== 'phone');
-    if (speakNow && mine) { TK.state = 'speaking'; talkPaint(); speakHere(d.text, () => { TK.state = 'idle'; talkPaint(); if (REMOTE && TK.hands) talkListen(); }); return; }
+    const on = d.speakOn || 'computer';
+    const speakNow = on === 'both' || on === here;
+    TK.note = REMOTE && on === 'phone' && TK.where === 'auto' ? 'YOUR COMPUTER CAN’T SPEAK RIGHT NOW · ANSWERING HERE' : !REMOTE && on === 'phone' ? 'ANSWERED ON YOUR PHONE' : '';
+    if (speakNow) { TK.state = 'speaking'; talkPaint(); speakHere(d.text, () => { TK.state = 'idle'; talkPaint(); if (REMOTE && TK.hands) talkListen(); }); return; }
     TK.state = 'idle';
     if (REMOTE && TK.hands) setTimeout(talkListen, 2200 + Math.min(8000, d.text.length * 45));
   }
@@ -706,7 +786,7 @@ function talkListen() {
     const now = Date.now(); if (now - TK.lastPartial > 350) { TK.lastPartial = now; api('/api/talk', { method: 'POST', body: { type: 'partial', text: TK.you } }).catch(() => {}); }
   };
   rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Allow the microphone for this page, then tap the orb again.'); };
-  rec.onend = () => { TK.rec = null; const t = (final || TK.you).trim(); if (t) { TK.state = 'thinking'; talkPaint(); api('/api/talk', { method: 'POST', body: { type: 'final', text: t } }).catch((err) => toast(err.message)); } else { TK.state = 'idle'; talkPaint(); } };
+  rec.onend = () => { TK.rec = null; const t = (final || TK.you).trim(); if (t) { TK.state = 'thinking'; talkPaint(); api('/api/talk', { method: 'POST', body: { type: 'final', text: t, want: TK.where } }).catch((err) => toast(err.message)); } else { TK.state = 'idle'; talkPaint(); } };
   try { rec.start(); } catch {}
 }
 
@@ -1198,7 +1278,7 @@ document.addEventListener('submit', async (ev) => {
       if (!confirmBox('Save every change in this project folder and push it to GitHub?')) return;
       await api(`/api/projects/${f.dataset.id}/git/push`, { method: 'POST', body: { message: v.message } }); toast('Pushed to GitHub.'); render(true);
     } else if (kind === 'talk-type') {
-      const t = String(v.text || '').trim(); if (t) { TK.you = t; TK.state = 'thinking'; talkPaint(); await api('/api/talk', { method: 'POST', body: { type: 'final', text: t } }); f.reset(); }
+      const t = String(v.text || '').trim(); if (t) { TK.you = t; TK.state = 'thinking'; talkPaint(); await api('/api/talk', { method: 'POST', body: { type: 'final', text: t, want: REMOTE ? TK.where : undefined } }); f.reset(); }
     } else if (kind === 'routine-add') {
       await api(`/api/projects/${f.dataset.id}/routines`, { method: 'POST', body: v }); toast('Routine added.'); render(true);
     } else if (kind === 'sync-setup') {
@@ -1259,7 +1339,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
     else if (a === 'talk-tap') { if (!TK.voiceOk && 'speechSynthesis' in window) { try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); TK.voiceOk = true; } catch {} } talkListen(); }
-    else if (a === 'talk-voice') { TK.voiceOk = true; speakHere('Voice is on. I’m listening through your phone.'); render(true); }
+    else if (a === 'talk-voice') { TK.voiceOk = true; speakHere('Voice is on. I’m listening through your phone.'); talkBeat(); render(true); }
     else if (a === 'talk-where') { TK.where = d.v; talkSave(); render(true); }
     else if (a === 'talk-hands') { TK.hands = b.checked; talkSave(); }
     else if (a === 'routine-toggle') { await api(`/api/projects/${d.p}/routines/${d.r}`, { method: 'PATCH', body: { enabled: d.v === '1' } }); render(true); }
@@ -1289,6 +1369,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'handbook') { const eng = document.getElementById('te'); await api(`/api/projects/${d.id}/handbook`, { method: 'POST', body: { engine: eng ? eng.value : 'claude' } }); toast('Handbook task started.'); render(true); }
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
+    else if (a === 'starter-go') starterGo();
     else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }

@@ -27,6 +27,7 @@ import * as routines from './lib/routines.js';
 import * as swarm from './lib/swarm.js';
 import * as helper from './lib/helper.js';
 import * as talk from './lib/talk.js';
+import * as starter from './lib/starter.js';
 installer.extendPath();
 
 const VERSION = '1.0.0';
@@ -262,6 +263,8 @@ async function api(req, res, url, user, token, preBody) {
     return ok(res, { name: path.relative(rd, f), text: fs.readFileSync(f, 'utf8').slice(0, 200000) });
   }
   // ---- talk mode: phone as the microphone, computer as the screen and voice ----
+  if (p === '/api/starter' && m === 'GET') { const st = await local.status(); return ok(res, { job: starter.state(), model: starter.MODEL, gb: starter.SIZE_GB, ready: st.running && st.models.some((x) => x.name.startsWith(starter.MODEL)), installed: st.installed, running: st.running }); }
+  if (p === '/api/starter' && m === 'POST') { r = await starter.start(user.id, () => refreshLocal(true)); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/talk' && m === 'POST') { r = talk.handle(user.id, b, req.deviceName); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- Milo, the helper in the corner ----
   if (p === '/api/helper' && m === 'GET') return ok(res, { messages: helper.history(user.id) });
@@ -428,7 +431,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
