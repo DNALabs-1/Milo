@@ -16,8 +16,15 @@ export function Hero({ ref, litRef, onDemo }: Props) {
     <div className={styles.hero} ref={ref}>
       <span className={styles.pill}>
         <i aria-hidden="true" />
-        <b ref={litRef}>{HERO.lit}</b>
-        {` ${HERO.litLabel}`}
+        <b ref={litRef} hidden />
+        <span className={styles.acro}>
+          {HERO.acronym.map((w) => (
+            <span key={w}>
+              <b>{w[0]}</b>
+              {w.slice(1)}
+            </span>
+          ))}
+        </span>
       </span>
       <h1 className={styles.title}>
         <span>Meet</span>

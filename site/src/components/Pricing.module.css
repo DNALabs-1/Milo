@@ -40,7 +40,7 @@
   flex-direction: column;
 }
 .top {
-  background: var(--white);
+  background: var(--sheet);
   border-radius: 18px;
   padding: 24px 22px 22px;
   display: flex;

@@ -79,7 +79,7 @@ export type Meadow = {
 };
 
 export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
-  const { canvas, stage, sticky, hero, cue, fadeOut, board, boardTitle, rows, dots, scores, scoreValues, litCount } = el;
+  const { canvas, stage, sticky, hero, cue, fadeOut, board, boardTitle, rows, dots, scores, scoreValues } = el;
   // phones and small tablets get a lighter meadow (decided once, at start)
   const mobile = Math.min(innerWidth, innerHeight) < 700;
   const counts: MeadowCounts = {
@@ -264,8 +264,6 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
       flies.filter((f) => f.role === "perim"),
     )
     .slice(0, NL);
-  let lit = 24;
-  let litT = 0;
   let raf = 0;
 
   function frame() {
@@ -334,12 +332,7 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
     boardTitle.style.transform = `translateY(${(1 - tIn) * BEATS.titleRise}px)`;
 
     // the hero pill's counter ticks up every 2.6 s (by 2, three times in ten)
-    litT += dt;
-    if (litT > 2.6 && !reduce) {
-      litT = 0;
-      lit = Math.max(18, Math.min(36, lit + (Math.random() < 0.5 ? 1 : Math.random() < 0.5 ? -1 : 2)));
-      litCount.textContent = String(lit);
-    }
+
 
     const sr = sticky.getBoundingClientRect();
     const br = board.getBoundingClientRect();

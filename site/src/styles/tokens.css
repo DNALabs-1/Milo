@@ -6,8 +6,10 @@
   --night: #05070d; /* the meadow's sky, behind the canvas */
   --white: #fff;
   --ink: #111111;
-  --card: #f5f5f5;
-  --line: #ececec;
+  --card: #eceef1;
+  --paper: #e2e4e8; /* the page: a soft grey instead of bright white */
+  --sheet: #f4f5f7;
+  --line: #d6d8dd;
   --muted: #737373;
   --muted-dark: #8f8f8f;
   --btn-dark: #2b2b2b;

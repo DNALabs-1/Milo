@@ -16,7 +16,7 @@ html {
 }
 body {
   margin: 0;
-  background: var(--white);
+  background: var(--paper);
   color: var(--ink);
   font-family: var(--body);
   font-size: 16px;

@@ -10,11 +10,11 @@ export const NAV_LINKS = [
   { label: "What is Milo", href: "#problem" },
   { label: "How it works", href: "#how" },
   { label: "Start a project", href: "#start" },
+  { label: "Under the Hood", href: "/under-the-hood/" },
 ];
 
 export const HERO = {
-  lit: 24, // "24 agents working right now": drifts while you watch
-  litLabel: "agents working right now",
+  acronym: ["Multi-engine", "Intelligence", "Launchpad", "Operator"],
   cta: { label: "Download free", href: "#join" },
   demo: "Watch it work",
   cue: "Scroll to explore",
@@ -22,29 +22,24 @@ export const HERO = {
 
 export const BOARD = {
   title: "Every AI. One launch pad.",
-  label: "The Milo app: your projects, the AI agents on each one, and how far along each task is",
-  nav: ["Projects", "Chats", "Think Tank", "Workflows", "Connections"],
-  newSignal: { label: "Audit report", text: "Store launch · step 3 checked" },
-  account: { initial: "M", name: "Your computer", email: "Online · phone connected" },
-  footerNav: ["Help", "Settings"],
-  heading: "Your projects",
-  sub: "24 agents working · updated just now",
-  search: "Ask Milo anything",
-  segments: ["Active", "Review", "All"],
-  stats: [
-    { label: "AIs connected", value: "9", note: "+ any MCP tool", tone: "up" },
-    { label: "Agents working", value: "24", note: "3 swarms", tone: "up" },
-    { label: "Checks passed", value: "118", note: "2 need you", tone: "hot" },
+  label: "The Milo app: a briefing, your projects, and the AI agents at work on each task",
+  nav: ["Home", "Chats", "Projects", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Settings"],
+  ask: "Talk to Milo: ask anything, or start a chat",
+  brief: "Afternoon. 3 projects running, 24 agents at work.",
+  briefSub: "2 audit reports are ready for you to review.",
+  projects: [
+    { name: "Online store", done: "3/5" },
+    { name: "YouTube channel", done: "2/4" },
+    { name: "Booking site", done: "1/3" },
   ],
-  columns: ["Task", "Team", "Progress"],
   // one row per lead firefly, top to bottom
   rows: [
-    { name: "Write 120 listings", meta: "Online store · Claude", chips: ["Swarm ×12", "Audited"], score: 91 },
-    { name: "Edit 5 Shorts", meta: "YouTube · Higgsfield", chips: ["Swarm ×6", "Your review"], score: 86 },
-    { name: "Build the booking page", meta: "Website · Codex", chips: ["3 agents"], score: 79 },
-    { name: "Plan level 2", meta: "Game · Claude + Tripo", chips: ["Think Tank"], score: 74 },
-    { name: "Answer 60 emails", meta: "Business · Free local AI", chips: ["Swarm ×8"], score: 67 },
-    { name: "Weekly report", meta: "Automation · Gemini", chips: ["Every Monday"], score: 58 },
+    { name: "Write 120 listings", meta: "Online store · Claude", chips: ["SWARM ×12", "AUDITED"], score: 91 },
+    { name: "Edit 5 Shorts", meta: "YouTube · Higgsfield", chips: ["SWARM ×6", "REVIEW"], score: 86 },
+    { name: "Build the booking page", meta: "Website · Codex", chips: ["3 AGENTS"], score: 79 },
+    { name: "Plan level 2", meta: "Game · Claude + Tripo", chips: ["THINK TANK"], score: 74 },
+    { name: "Answer 60 emails", meta: "Business · Free local AI", chips: ["SWARM ×8"], score: 67 },
+    { name: "Weekly report", meta: "Automation · Gemini", chips: ["EVERY MON"], score: 58 },
   ],
 } as const;
 
@@ -68,7 +63,7 @@ export const HOW = {
       per: "for now",
       dark: false,
       inc: "You get:",
-      features: ["Mac and Windows", "Installs the AIs you pick", "Ready in a few minutes"],
+      features: ["Mac and Windows", "Installs the AIs you pick", "Then pair your phone: scan one code and use Milo from anywhere"],
       cta: { label: "Download Milo", href: "#join" },
     },
     {
@@ -123,7 +118,7 @@ export const REMOTE = {
 export const JOIN = {
   lines: ["Get", "Milo"],
   logoLabel: "Rotating 3D metal Milo mark",
-  login: { label: "Use on your phone", href: PHONE_APP },
+  login: { label: "Under the Hood", href: "/under-the-hood/" },
   demo: { label: "Download free", href: DOWNLOAD },
 };
 
@@ -140,14 +135,13 @@ export const FOOTER = {
         ["What is Milo", "#problem"],
         ["How it works", "#how"],
         ["Start a project", "#start"],
-        ["Your phone", "#remote"],
+        ["Under the Hood", "/under-the-hood/"],
       ],
     },
     {
       title: "Get it",
       links: [
         ["Download", DOWNLOAD],
-        ["Use on your phone", PHONE_APP],
         ["Get Node.js", "https://nodejs.org/en/download"],
       ],
     },

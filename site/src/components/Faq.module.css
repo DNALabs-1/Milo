@@ -39,7 +39,7 @@
   width: 26px;
   height: 26px;
   border-radius: 6px;
-  background: var(--white);
+  background: var(--sheet);
   display: grid;
   place-items: center;
   font: 500 12px/1 var(--display);

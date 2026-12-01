@@ -3,6 +3,7 @@ import { BRAND, FOOTER } from "../content";
 import { Brand } from "./Brand";
 import { ButtonLink } from "./Button";
 import styles from "./Footer.module.css";
+import { homeHref } from "../lib/href";
 
 export function Footer({ ref }: { ref: Ref<HTMLElement> }) {
   return (
@@ -29,7 +30,7 @@ export function Footer({ ref }: { ref: Ref<HTMLElement> }) {
               <ul>
                 {col.links.map(([label, href]) => (
                   <li key={label}>
-                    <a href={href}>{label}</a>
+                    <a href={homeHref(href)}>{label}</a>
                   </li>
                 ))}
               </ul>

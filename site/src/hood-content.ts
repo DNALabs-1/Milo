@@ -1,0 +1,144 @@
+// Under the Hood: how Milo works, in depth, without the parts that would let someone copy it.
+
+export type Card = { t: string; d: string; soon?: boolean };
+export type Chapter = { id: string; kicker: string; title: string; lead: string; cards: Card[]; diagram?: "engines" | "tank" | "phone" | "handoff" | "loop" };
+
+export const HOOD_INTRO = {
+  title: "Under the Hood",
+  lead: "Milo is an operator. It lives on your main computer, holds the keys to every AI you use, and runs your projects like a well-run team. Here's how it all fits together. We keep the secret sauce to ourselves.",
+};
+
+export const CHAPTERS: Chapter[] = [
+  {
+    id: "core",
+    kicker: "The core",
+    title: "One operator, many engines",
+    lead: "Milo is a small app that runs on your main computer. You use it from your browser, or from your phone. It doesn't replace your AIs: it conducts them.",
+    diagram: "engines",
+    cards: [
+      { t: "Bring the AIs you already pay for", d: "Claude Code, Codex, Gemini, Antigravity, ChatGPT and Grok sign in with your own accounts. No second subscription, no middleman marking up your usage." },
+      { t: "Free AI on your own machine", d: "Local models run right on your computer at no cost. They're great for bulk work, private files and first drafts." },
+      { t: "The right engine for each job", d: "Writing, code, images, video, research and bulk work each go to the engine best at it. You can always pick a different one." },
+      { t: "Add any engine", d: "Got an API key or another command-line AI? Add it as a custom engine and it works everywhere in Milo." },
+    ],
+  },
+  {
+    id: "connect",
+    kicker: "Connections",
+    title: "Plug in anything",
+    lead: "Connections give your AIs hands: make videos, build 3D models, edit docs, browse the web. Connect a tool once and every engine can use it.",
+    cards: [
+      { t: "One-click plug-ins", d: "Higgsfield for video and images, Tripo for 3D, Blender, Notion, a real web browser, and more being added all the time." },
+      { t: "Any MCP tool", d: "MCP is the open standard AI tools use to talk to each other. Paste any MCP server's address and Milo sets it up for Claude, Codex, Gemini and Antigravity at the same time." },
+      { t: "Sign in where it belongs", d: "When a tool needs you to log in, Milo opens that tool's own sign-in. Milo never sees your passwords." },
+      { t: "Each project gets only what it needs", d: "You decide which tools a project can use. A store project doesn't need your 3D tools, so it doesn't get them." },
+    ],
+  },
+  {
+    id: "projects",
+    kicker: "Projects",
+    title: "Every project is a folder and a repo",
+    lead: "Projects are real folders on your computer, not trapped in someone's cloud. Each one has its own history, so nothing gets lost and anything can be undone.",
+    cards: [
+      { t: "Your folder, your files", d: "Point Milo at a folder you already have, or let it create a tidy one with plans, work and reports." },
+      { t: "Saved like code", d: "Each project is its own Git repo. Every step an agent takes is saved, so you can see what changed and roll back." },
+      { t: "Private GitHub in one click", d: "Push a project to your own private GitHub to back it up, share it, or pick it up on another computer." },
+      { t: "Fenced in", d: "Agents can only touch files inside that project's folder. The rest of your computer is off-limits." },
+      { t: "Start from a repo", d: "Pull in any GitHub repo you want, or start from our curated list of starter projects." },
+    ],
+  },
+  {
+    id: "plan",
+    kicker: "Idea to plan",
+    title: "Think it through before you build",
+    lead: "Most projects fail at the idea, not the build. Milo slows down at the start so the work that follows is aimed right.",
+    diagram: "tank",
+    cards: [
+      { t: "Milo asks first", d: "Share an idea and Milo asks a few short questions until it has enough to work with. Then choose 'Send now' or 'Think more first'." },
+      { t: "The Think Tank", d: "Pick the AIs you want on the panel. Each reviews the idea on its own. Then they audit each other's thinking. Then they agree on a verdict." },
+      { t: "One easy report", d: "You get the bottom line, what each AI said differently, what they all agreed on, a game plan and the biggest risks. It's saved to the project." },
+      { t: "Plans or just ideas", d: "Have a clear goal? Milo builds a plan for it. Just a hunch? It tells you whether it's worth chasing, and the smallest way to test it." },
+    ],
+  },
+  {
+    id: "workflows",
+    kicker: "Workflows",
+    title: "A board you can see and change",
+    lead: "The game plan becomes a workflow board: every task is a card, arrows show what comes first, and you can reshape it any time.",
+    cards: [
+      { t: "Suggested or your own", d: "Start from Milo's suggested workflow, a ready-made one for YouTube, a store or a business, or draw your own. Edit any of them." },
+      { t: "Your OK built in", d: "Drop 'Your OK' cards anywhere. Milo stops there and waits for you before going on." },
+      { t: "As big or small as you like", d: "Three steps or three hundred. Run the whole board, one card, or let it keep going on its own." },
+      { t: "Pick the AI per card", d: "Every card can use a different engine and different tools. Mix free local AI with the big models." },
+    ],
+  },
+  {
+    id: "agents",
+    kicker: "Agents & swarms",
+    title: "Teams that check their own work",
+    lead: "Each task gets a main agent. Big tasks get a swarm of helpers. Everything they make is checked before it reaches you.",
+    diagram: "loop",
+    cards: [
+      { t: "Main agents", d: "Each task gets one agent in charge of it. It plans the task, breaks it into smaller jobs and owns the result." },
+      { t: "Swarms for the heavy lifting", d: "120 product listings or 60 emails? The main agent hands small pieces to a swarm of helpers working at the same time." },
+      { t: "The audit loop", d: "Finished pieces go back to the main agent or a stronger AI to be checked. Anything that isn't right goes back to be fixed." },
+      { t: "Fastest, best or cheapest", d: "Pick a team mode for each project. Cap how many helpers can run at once and how much a step can spend." },
+    ],
+  },
+  {
+    id: "review",
+    kicker: "You're in charge",
+    title: "Audit reports and steering",
+    lead: "Milo doesn't disappear and come back with a surprise. It reports at every step and asks before anything that matters.",
+    cards: [
+      { t: "Reports at every step", d: "What was done, what was checked, what was fixed and what needs you, in plain words. Every report is kept with the project." },
+      { t: "Steer as much as you want", d: "Approve, ask for changes, or give new direction from your computer or your phone. Or let it run." },
+      { t: "Always asks first", d: "Milo stops and asks before it deletes or overwrites files, spends past your limits, goes live, or messages anyone as you." },
+      { t: "Usage you can see", d: "See which AIs did what and what it cost, project by project." },
+    ],
+  },
+  {
+    id: "publish",
+    kicker: "Finish line",
+    title: "Publish, then walk-through",
+    lead: "When the work is done, Milo ships it. Anything it can't do for you, it walks you through.",
+    cards: [
+      { t: "Published on your behalf", d: "Push the code, deploy the site, upload the drafts, post the update: with your OK, using the accounts you connected." },
+      { t: "Walked through the rest", d: "Some steps need a human, like a bank check or an app store form. Milo gives you a short checklist with the exact links and what to type." },
+      { t: "Then make it routine", d: "Turn a finished workflow into something that runs daily or weekly, for every project and every business.", soon: true },
+    ],
+  },
+  {
+    id: "phone",
+    kicker: "Remote",
+    title: "Your phone is the remote",
+    lead: "Milo lives on your computer, but you don't have to sit at it. Pair your phone once and run everything from anywhere.",
+    diagram: "phone",
+    cards: [
+      { t: "Pair once", d: "Open Milo on your computer, scan the code with your phone, done. No account with us needed." },
+      { t: "Sealed end to end", d: "Your phone and computer talk through a relay that only passes sealed messages. The relay can't read them, and neither can we." },
+      { t: "Everything that matters", d: "Chat with Milo, start projects, watch agents work live, read reports and approve steps." },
+      { t: "Sensitive stuff stays home", d: "Some settings, like adding connections and keys, can only be changed on the computer itself." },
+    ],
+  },
+  {
+    id: "security",
+    kicker: "Your data",
+    title: "Local first. Cloud when you want it.",
+    lead: "Your work lives where you put it. By default that's your own computer.",
+    diagram: "handoff",
+    cards: [
+      { t: "Nothing on our servers", d: "Your projects, chats, files and keys stay on your computer. There's no Milo account holding your data." },
+      { t: "Keys in a vault", d: "API keys and secrets are encrypted on your computer and only unlocked when an engine needs them." },
+      { t: "Files in your Google Drive", d: "Want files everywhere? Point a project at a Google Drive folder. Code still lives in its repo, where it belongs.", soon: true },
+      { t: "Continue on another computer", d: "PC goes down? Open your Mac and hit 'Continue here'. The code comes from GitHub, files and progress come from your Drive, and one computer holds the baton at a time.", soon: true },
+    ],
+  },
+];
+
+export const MAGIC = {
+  title: "What we keep to ourselves",
+  lead: "Some of what makes Milo, Milo stays behind the curtain:",
+  items: ["How Milo picks the engine for each job", "The instructions behind every agent", "How swarms split work and stitch it back together", "How the audit loop decides what passes"],
+  outro: "You don't need to know how the engine is tuned to drive the car.",
+};
