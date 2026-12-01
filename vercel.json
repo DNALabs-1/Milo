@@ -1,0 +1,21 @@
+{
+  "buildCommand": "node scripts/build-web.mjs",
+  "outputDirectory": "dist",
+  "installCommand": "echo no-install",
+  "framework": null,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self' wss://tllqhibgtcyjdxpkxbdg.supabase.co; frame-ancestors 'none'" }
+      ]
+    },
+    {
+      "source": "/download/(.*)",
+      "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"Jarvis.zip\"" }]
+    }
+  ]
+}

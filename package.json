@@ -1,0 +1,11 @@
+{
+  "name": "jarvis",
+  "version": "1.0.0",
+  "description": "Your AI dashboard. Runs on your own computer.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": { "start": "node server.js --open" },
+  "engines": { "node": ">=22" },
+  "license": "UNLICENSED",
+  "private": true
+}

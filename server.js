@@ -1,0 +1,353 @@
+// Jarvis v1 — local server. Runs only on this computer (127.0.0.1).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import * as store from './lib/store.js';
+import * as auth from './lib/auth.js';
+import * as vault from './lib/vault.js';
+import * as sys from './lib/system.js';
+import * as engines from './lib/engines.js';
+import * as local from './lib/local.js';
+import * as projects from './lib/projects.js';
+import * as chats from './lib/chats.js';
+import * as events from './lib/events.js';
+import * as relay from './lib/relay.js';
+
+const VERSION = '1.0.0';
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PUB = path.join(ROOT, 'public');
+const PORT = Number(process.env.JARVIS_PORT || 4777);
+const HOST = '127.0.0.1';
+
+store.load();
+projects.watchAll();
+const startedAt = Date.now();
+
+// ---------- helpers ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+function send(res, status, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(status, { 'Content-Type': isObj ? 'application/json' : 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+const ok = (res, body = { ok: true }) => send(res, 200, body);
+const bad = (res, msg, extra = {}) => send(res, 400, { error: msg, ...extra });
+function cookies(req) { const o = {}; (req.headers.cookie || '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1)); }); return o; }
+function setSession(res, token) { res.setHeader('Set-Cookie', `jsid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}`); }
+function body(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > 2e6) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}); } catch { resolve({}); } });
+    req.on('error', reject);
+  });
+}
+function serveStatic(req, res, p) {
+  let f = path.join(PUB, p === '/' ? 'index.html' : p);
+  if (!f.startsWith(PUB)) return send(res, 403, 'no');
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(PUB, 'index.html');
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'none'" });
+  fs.createReadStream(f).pipe(res);
+}
+
+function engineSummary(userId) {
+  const d = engines.detect();
+  const keys = vault.list(userId);
+  return { cli: { claude: d.claude, codex: d.codex }, checkedAt: d.checkedAt, keys };
+}
+
+function setupChecklist(user) {
+  const db = store.get();
+  const d = engines.detect();
+  return [
+    { id: 'engine', label: 'Connect an engine', done: d.claude.installed || d.codex.installed || db.vault.some((v) => v.userId === user.id), where: 'settings/engines' },
+    { id: 'folder', label: 'Give ' + db.settings.sysName + ' a folder to work in', done: db.folders.some((f) => f.userId === user.id && f.access === 'rw'), where: 'settings/files' },
+    { id: 'project', label: 'Create your first project', done: db.projects.some((p) => p.userId === user.id && !p.archived), where: 'projects/new' },
+    { id: 'task', label: 'Run your first task', done: db.runs.some((r) => r.userId === user.id && r.status === 'done'), where: 'projects' }
+  ];
+}
+
+function usage(userId) {
+  const runs = store.get().runs.filter((r) => r.userId === userId);
+  const by = {};
+  const since = Date.now() - 30 * 86400000;
+  for (const r of runs) {
+    if (!r.startedAt || new Date(r.startedAt).getTime() < since) continue;
+    const k = r.engine; by[k] = by[k] || { engine: k, runs: 0, done: 0, failed: 0, minutes: 0, input: 0, output: 0, costUsd: 0 };
+    const b = by[k]; b.runs++; if (r.status === 'done') b.done++; if (r.status === 'failed') b.failed++;
+    b.minutes += (r.durationMs || 0) / 60000; b.input += r.usage.input || 0; b.output += r.usage.output || 0; b.costUsd += r.usage.costUsd || 0;
+  }
+  const byProject = {};
+  for (const r of runs) { if (!r.projectId || !r.startedAt || new Date(r.startedAt).getTime() < since) continue; const p = store.get().projects.find((x) => x.id === r.projectId); const n = p ? p.name : 'Deleted project'; byProject[n] = (byProject[n] || 0) + (r.durationMs || 0) / 60000; }
+  return { engines: Object.values(by), byProject: Object.entries(byProject).map(([name, minutes]) => ({ name, minutes })), days: 30 };
+}
+
+function playbook(userId) {
+  const runs = store.get().runs.filter((r) => r.userId === userId && r.taskId && r.endedAt);
+  const db = store.get();
+  const stats = {};
+  for (const r of runs) {
+    const k = r.engine; stats[k] = stats[k] || { engine: k, runs: 0, handedOff: 0, failed: 0, avgMin: 0, tot: 0 };
+    const s = stats[k]; s.runs++; s.tot += (r.durationMs || 0) / 60000;
+    const p = db.projects.find((x) => x.id === r.projectId); const t = p && p.tasks.find((x) => x.id === r.taskId);
+    if (t && t.status === 'done' && t.runId === r.id) s.handedOff++;
+    if (r.status === 'failed') s.failed++;
+  }
+  return Object.values(stats).map((s) => ({ ...s, avgMin: s.runs ? Math.round(s.tot / s.runs * 10) / 10 : 0, rate: s.runs ? Math.round(s.handedOff / s.runs * 100) : 0 }));
+}
+
+// ---------- routes ----------
+async function api(req, res, url, user, token, preBody) {
+  const m = req.method; const p = url.pathname;
+  const db = store.get();
+  const needUser = () => { if (!user) { send(res, 401, { error: 'Sign in first.' }); return false; } return true; };
+  const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
+  const b = preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req);
+  let r;
+
+  if (p === '/api/state' && m === 'GET') {
+    return ok(res, { version: VERSION, hasUsers: db.users.length > 0, registration: db.settings.registration, sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
+  }
+  // ---- auth ----
+  if (p === '/api/auth/register' && m === 'POST') {
+    r = auth.register(b.email, b.password, b.invite); if (r.error) return bad(res, r.error, { needInvite: r.needInvite });
+    setSession(res, auth.createSession(r.user)); return ok(res, { user: auth.publicUser(r.user) });
+  }
+  if (p === '/api/auth/password' && m === 'POST') {
+    if (!needUser()) return; r = user.password ? auth.changePassword(user, b.old, b.password) : auth.setPassword(user, b.password); if (r.error) return bad(res, r.error); return ok(res);
+  }
+  if (p === '/api/auth/login' && m === 'POST') {
+    r = auth.login(b.email, b.password); if (r.error) return bad(res, r.error);
+    setSession(res, auth.createSession(r.user)); store.log(r.user.id, 'auth', 'Signed in'); return ok(res, { user: auth.publicUser(r.user) });
+  }
+  if (p === '/api/auth/logout' && m === 'POST') { if (token) auth.endSession(token); res.setHeader('Set-Cookie', 'jsid=; Path=/; Max-Age=0'); return ok(res); }
+
+  if (!needUser()) return;
+  const prof = db.profiles[user.id] = db.profiles[user.id] || { prefs: {} };
+
+  if (p === '/api/events' && m === 'GET') return events.attach(req, res, user.id);
+  if (p === '/api/onboarding' && m === 'POST') {
+    prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; prof.onboarded = true; store.save(); return ok(res, { user: auth.publicUser(user) });
+  }
+  if (p === '/api/profile' && m === 'POST') {
+    if ('name' in b) prof.name = String(b.name).slice(0, 60);
+    if (b.prefs) prof.prefs = { ...prof.prefs, ...b.prefs };
+    if ('tourDone' in b) prof.tourDone = !!b.tourDone;
+    store.save(); return ok(res, { user: auth.publicUser(user) });
+  }
+  if (p === '/api/home' && m === 'GET') {
+    const mine = projects.list(user.id);
+    const runs = db.runs.filter((x) => x.userId === user.id);
+    return ok(res, { name: prof.name, tourDone: !!prof.tourDone, checklist: setupChecklist(user), projects: mine.map((x) => ({ id: x.id, name: x.name, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, waiting: x.tasks.filter((t) => t.status === 'needs-check' || t.status === 'failed').length, running: x.tasks.filter((t) => t.status === 'running' || t.status === 'queued').length })), active: runs.filter((x) => x.status === 'running' || x.status === 'queued').length, recent: runs.filter((x) => x.endedAt).slice(0, 5) });
+  }
+
+  // ---- engines, keys, local models ----
+  if (p === '/api/engines' && m === 'GET') return ok(res, engineSummary(user.id));
+  if (p === '/api/engines/refresh' && m === 'POST') { engines.detect(true); return ok(res, engineSummary(user.id)); }
+  if (p === '/api/vault/detect' && m === 'POST') { const k = vault.detect(b.key); return ok(res, { provider: k, name: k ? vault.PROVIDERS[k].name : '' }); }
+  if (p === '/api/vault' && m === 'POST') { r = await vault.add(user.id, b.key, b.provider, b.baseUrl); if (r.error) return bad(res, r.error, { needProvider: r.needProvider }); return ok(res, r); }
+  if (p.startsWith('/api/vault/') && m === 'DELETE') { vault.remove(user.id, p.split('/')[3]); return ok(res); }
+  if (p.match(/^\/api\/vault\/[^/]+\/refresh$/) && m === 'POST') { r = await vault.refresh(user.id, p.split('/')[3]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p.match(/^\/api\/vault\/[^/]+\/model$/) && m === 'POST') { vault.toggleModel(user.id, p.split('/')[3], b.model); return ok(res); }
+  if (p === '/api/vault/providers' && m === 'GET') return ok(res, { providers: Object.entries(vault.PROVIDERS).map(([k, v]) => ({ id: k, name: v.name, keyUrl: v.keyUrl || '' })) });
+  if (p === '/api/local' && m === 'GET') { const st = await local.status(); const g = sys.gpu(); return ok(res, { ...st, gpu: g, sizes: local.SIZES, recommend: local.recommend(g.vramGB) }); }
+  if (p === '/api/local/pull' && m === 'POST') { const size = local.SIZES.find((s) => s.model === b.model); if (!size) return bad(res, 'Unknown model.'); r = await local.pull(user.id, b.model); if (r.error) return bad(res, r.error); return ok(res); }
+
+  // ---- folders ----
+  if (p === '/api/folders' && m === 'GET') return ok(res, { folders: db.folders.filter((f) => f.userId === user.id), home: os.homedir(), sep: path.sep });
+  if (p === '/api/folders' && m === 'POST') {
+    r = sys.checkFolder(b.path); if (r.error) return bad(res, r.error);
+    if (db.folders.some((f) => f.userId === user.id && f.path === r.abs)) return bad(res, 'That folder is already added.');
+    db.folders.push({ id: store.id('f_'), userId: user.id, path: r.abs, name: path.basename(r.abs) || r.abs, access: b.access === 'rw' ? 'rw' : 'r', addedAt: new Date().toISOString() });
+    store.log(user.id, 'folder', `Added folder ${r.abs}`); store.save(); return ok(res, { warn: r.warn || '' });
+  }
+  if (p.startsWith('/api/folders/') && m === 'PATCH') { const f = db.folders.find((x) => x.id === p.split('/')[3] && x.userId === user.id); if (f && ['r', 'rw', 'off'].includes(b.access)) { f.access = b.access; store.save(); } return ok(res); }
+  if (p.startsWith('/api/folders/') && m === 'DELETE') { db.folders = db.folders.filter((x) => !(x.id === p.split('/')[3] && x.userId === user.id)); store.save(); return ok(res); }
+  if (p === '/api/open' && m === 'POST') {
+    const allowed = db.folders.some((f) => f.userId === user.id && f.access !== 'off' && sys.inside(path.resolve(b.path || ''), f.path)) || (b.path === store.dataDir());
+    if (!allowed) return bad(res, 'Jarvis can only open folders you’ve added.');
+    sys.openPath(path.resolve(b.path)); return ok(res);
+  }
+
+  // ---- projects ----
+  if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length })) });
+  if (p === '/api/projects' && m === 'POST') { r = b.adopt ? projects.adopt(user.id, b.path) : projects.create(user.id, b.name, b.parent); if (r.error) return bad(res, r.error); return ok(res, { id: r.project.id }); }
+  let mm;
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)$/))) {
+    const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
+    if (m === 'GET') return ok(res, { project: pr, handoffs: projects.handoffs(user.id, pr.id), runs: db.runs.filter((x) => x.projectId === pr.id).slice(0, 50) });
+    if (m === 'PATCH') { if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); return ok(res); }
+    if (m === 'DELETE') { projects.archive(user.id, pr.id); return ok(res); }
+  }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/handbook$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], { ...projects.HANDBOOK_TASK, engine: b.engine }); if (r.error) return bad(res, r.error); const rr = projects.runTask(user.id, mm[1], r.task.id); if (rr.error) return bad(res, rr.error); return ok(res); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/run$/)) && m === 'POST') { r = projects.runTask(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)$/))) {
+    if (m === 'DELETE') { projects.removeTask(user.id, mm[1], mm[2]); return ok(res); }
+    if (m === 'PATCH' && ['done', 'todo'].includes(b.status)) { projects.markTask(user.id, mm[1], mm[2], b.status); return ok(res); }
+  }
+
+  // ---- runs ----
+  if (p === '/api/runs' && m === 'GET') return ok(res, { runs: db.runs.filter((x) => x.userId === user.id).slice(0, 200) });
+  if ((mm = p.match(/^\/api\/runs\/([^/]+)$/)) && m === 'GET') { const run = db.runs.find((x) => x.id === mm[1] && x.userId === user.id); if (!run) return send(res, 404, { error: 'Not found' }); return ok(res, { run, log: engines.readLog(run.id) }); }
+  if ((mm = p.match(/^\/api\/runs\/([^/]+)\/stop$/)) && m === 'POST') { engines.stop(mm[1], user.id); return ok(res); }
+  if (p === '/api/usage' && m === 'GET') return ok(res, usage(user.id));
+  if (p === '/api/playbook' && m === 'GET') return ok(res, { engines: playbook(user.id) });
+
+  // ---- chats ----
+  if (p === '/api/chats' && m === 'GET') return ok(res, { chats: chats.list(user.id) });
+  if (p === '/api/chats' && m === 'POST') { const c = chats.create(user.id, b.engine, b.projectId); if (b.text) chats.send(user.id, c.id, b.text); return ok(res, { id: c.id }); }
+  if ((mm = p.match(/^\/api\/chats\/([^/]+)$/))) {
+    if (m === 'GET') { const c = chats.get(user.id, mm[1]); if (!c) return send(res, 404, { error: 'Not found' }); return ok(res, { chat: c }); }
+    if (m === 'PATCH') { chats.update(user.id, mm[1], b); return ok(res); }
+    if (m === 'DELETE') { chats.remove(user.id, mm[1]); return ok(res); }
+  }
+  if ((mm = p.match(/^\/api\/chats\/([^/]+)\/send$/)) && m === 'POST') { r = chats.send(user.id, mm[1], b.text); if (r.error) return bad(res, r.error); return ok(res, r); }
+
+  // ---- settings ----
+  if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
+  if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/phone/reset' && m === 'POST') { if (!needAdmin()) return; relay.reset(); store.log(user.id, 'phone', 'Signed out all phones (new pairing code)'); return ok(res, relay.status()); }
+  if (p === '/api/settings' && m === 'GET') return ok(res, { guard: db.settings.guard, features: db.settings.features, sysName: db.settings.sysName, dataDir: store.dataDir(), isAdmin: user.role === 'admin' });
+  if (p === '/api/export' && m === 'GET') {
+    const mine = { exportedAt: new Date().toISOString(), profile: prof, folders: db.folders.filter((f) => f.userId === user.id), projects: projects.list(user.id), chats: db.chats.filter((c) => c.userId === user.id), runs: db.runs.filter((x) => x.userId === user.id), keys: vault.list(user.id).map((k) => ({ name: k.name, mask: k.mask })) };
+    return send(res, 200, mine, { 'Content-Disposition': 'attachment; filename="jarvis-export.json"' });
+  }
+  if (p === '/api/account' && m === 'DELETE') {
+    if (user.role === 'admin' && db.users.filter((u) => u.role === 'admin').length === 1 && db.users.length > 1) return bad(res, 'Make someone else an admin before deleting the only admin account.');
+    const uid = user.id;
+    db.users = db.users.filter((u) => u.id !== uid); db.sessions = db.sessions.filter((s) => s.userId !== uid); db.vault = db.vault.filter((v) => v.userId !== uid);
+    db.folders = db.folders.filter((f) => f.userId !== uid); db.chats = db.chats.filter((c) => c.userId !== uid); delete db.profiles[uid];
+    db.projects.forEach((x) => { if (x.userId === uid) x.archived = true; });
+    store.log(uid, 'auth', 'Account deleted'); store.save(); res.setHeader('Set-Cookie', 'jsid=; Path=/; Max-Age=0'); return ok(res);
+  }
+
+  // ---- admin ----
+  if (p === '/api/admin' && m === 'GET') {
+    if (!needAdmin()) return;
+    const d = engines.detect();
+    return ok(res, {
+      users: db.users.map((u) => ({ id: u.id, email: u.email, role: u.role, disabled: u.disabled, createdAt: u.createdAt, lastLogin: u.lastLogin, name: (db.profiles[u.id] || {}).name || '', projects: db.projects.filter((x) => x.userId === u.id && !x.archived).length, runs: db.runs.filter((x) => x.userId === u.id).length })),
+      settings: { sysName: db.settings.sysName, registration: db.settings.registration, email: { provider: db.settings.email.provider, from: db.settings.email.from, hasKey: !!db.settings.email.apiKey }, googleClientId: db.settings.googleClientId, features: db.settings.features, guard: db.settings.guard, theme: db.settings.theme },
+      invites: db.invites,
+      system: { version: VERSION, node: process.version, platform: `${process.platform} ${os.release()}`, dataDir: store.dataDir(), uptimeMin: Math.round((Date.now() - startedAt) / 60000), port: PORT, claude: d.claude, codex: d.codex, totals: { users: db.users.length, projects: db.projects.filter((x) => !x.archived).length, runs: db.runs.length, chats: db.chats.length } },
+      activity: db.activity.slice(0, 100).map((a) => ({ ...a, email: (db.users.find((u) => u.id === a.userId) || {}).email || '' }))
+    });
+  }
+  if (p === '/api/admin/settings' && m === 'POST') {
+    if (!needAdmin()) return;
+    const s = db.settings;
+    if (b.sysName) s.sysName = String(b.sysName).slice(0, 24);
+    if (['open', 'invite', 'closed'].includes(b.registration)) s.registration = b.registration;
+    if (b.theme) s.theme = b.theme;
+    if (b.email) { if (['none', 'resend'].includes(b.email.provider)) s.email.provider = b.email.provider; if ('from' in b.email) s.email.from = String(b.email.from); if (b.email.apiKey) s.email.apiKey = String(b.email.apiKey); }
+    if ('googleClientId' in b) s.googleClientId = String(b.googleClientId).trim();
+    if (b.features) s.features = { ...s.features, ...b.features };
+    if (b.guard) { const g = b.guard; if ('projectLock' in g) s.guard.projectLock = !!g.projectLock; if (g.maxParallel) s.guard.maxParallel = Math.min(8, Math.max(1, Number(g.maxParallel))); if (['acceptEdits', 'default', 'plan', 'dontAsk', 'bypassPermissions'].includes(g.claudePermissionMode)) s.guard.claudePermissionMode = g.claudePermissionMode; if (['read-only', 'workspace-write'].includes(g.codexSandbox)) s.guard.codexSandbox = g.codexSandbox; }
+    store.log(user.id, 'admin', 'Updated settings'); store.save(); return ok(res);
+  }
+  if (p === '/api/admin/invites' && m === 'POST') {
+    if (!needAdmin()) return;
+    const code = Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    db.invites.unshift({ code, createdAt: new Date().toISOString(), createdBy: user.id, usedBy: null, note: String(b.note || '').slice(0, 60) }); store.save(); return ok(res, { code });
+  }
+  if ((mm = p.match(/^\/api\/admin\/invites\/([^/]+)$/)) && m === 'DELETE') { if (!needAdmin()) return; db.invites = db.invites.filter((i) => i.code !== mm[1]); store.save(); return ok(res); }
+  if ((mm = p.match(/^\/api\/admin\/users\/([^/]+)$/))) {
+    if (!needAdmin()) return;
+    const u = db.users.find((x) => x.id === mm[1]); if (!u) return send(res, 404, { error: 'Not found' });
+    const admins = db.users.filter((x) => x.role === 'admin' && !x.disabled);
+    if (m === 'PATCH') {
+      if (b.role && ['admin', 'member'].includes(b.role)) { if (u.role === 'admin' && b.role === 'member' && admins.length === 1) return bad(res, 'There has to be at least one admin.'); u.role = b.role; }
+      if ('disabled' in b) { if (u.id === user.id) return bad(res, 'You can’t turn off your own account.'); u.disabled = !!b.disabled; if (u.disabled) db.sessions = db.sessions.filter((s) => s.userId !== u.id); }
+      store.log(user.id, 'admin', `Changed ${u.email}`); store.save(); return ok(res);
+    }
+    if (m === 'DELETE') {
+      if (u.id === user.id) return bad(res, 'Delete your own account from Settings, Your data.');
+      db.users = db.users.filter((x) => x.id !== u.id); db.sessions = db.sessions.filter((s) => s.userId !== u.id); db.vault = db.vault.filter((v) => v.userId !== u.id); db.folders = db.folders.filter((f) => f.userId !== u.id); db.chats = db.chats.filter((c) => c.userId !== u.id); delete db.profiles[u.id];
+      db.projects.forEach((x) => { if (x.userId === u.id) x.archived = true; });
+      store.log(user.id, 'admin', `Removed ${u.email}`); store.save(); return ok(res);
+    }
+  }
+  if (p === '/api/admin/open-data' && m === 'POST') { if (!needAdmin()) return; sys.openPath(store.dataDir()); return ok(res); }
+
+  return send(res, 404, { error: 'Not found' });
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    // Only this computer may talk to Jarvis.
+    const hostOk = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
+    if (!hostOk) return send(res, 403, 'Forbidden');
+    if (url.pathname.startsWith('/api/')) {
+      if (req.method !== 'GET' && req.headers['x-jarvis'] !== '1') return send(res, 403, { error: 'Bad request origin.' });
+      const token = cookies(req).jsid;
+      const user = auth.userFromToken(token);
+      return await api(req, res, url, user, token);
+    }
+    serveStatic(req, res, decodeURIComponent(url.pathname));
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, { error: 'Something went wrong inside Jarvis. Check the Jarvis window for details.' });
+  }
+});
+
+// ---------- phone access: requests that arrive through the encrypted relay ----------
+// Things that must be done on the computer itself are refused when they come from a phone.
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/];
+const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
+const loginTries = [];
+relay.start(async (msg) => {
+  if (msg.t === 'hello') { relay.touchDevice(msg.dev, msg.name); return relay.send({ t: 'hello', re: msg.id, sysName: store.get().settings.sysName, version: VERSION }); }
+  if (msg.t !== 'req' || typeof msg.path !== 'string' || !msg.path.startsWith('/api/')) return;
+  const method = ['GET', 'POST', 'PATCH', 'DELETE'].includes(msg.method) ? msg.method : 'GET';
+  const url = new URL(msg.path, 'http://relay');
+  const p = url.pathname;
+  const reply = (status, body) => relay.send({ t: 'res', re: msg.id, status, body });
+  const readOk = method === 'GET' && PHONE_READ_OK.some((rx) => rx.test(p));
+  if (!readOk && PHONE_BLOCKED.some((rx) => rx.test(p))) return reply(403, { error: 'For safety, do this on your computer.' });
+  if (p === '/api/auth/login') {
+    const now = Date.now(); while (loginTries.length && now - loginTries[0] > 15 * 60000) loginTries.shift();
+    if (loginTries.length >= 10) return reply(429, { error: 'Too many sign-in tries from phones. Wait 15 minutes.' });
+    loginTries.push(now);
+  }
+  relay.touchDevice(msg.dev, msg.name);
+  const token = typeof msg.token === 'string' ? msg.token : '';
+  const user = auth.userFromToken(token);
+  const out = { status: 200, headers: {}, data: '', headersSent: false,
+    setHeader(k, v) { this.headers[k] = v; }, writeHead(st, h) { this.status = st; Object.assign(this.headers, h || {}); this.headersSent = true; },
+    write() {}, end(d) { this.data = d ? String(d) : ''; } };
+  try { await api({ method, headers: {}, remote: true, on() {} }, out, url, user, token, method === 'GET' ? {} : (msg.body || {})); }
+  catch (e) { console.error(e); return reply(500, { error: 'Something went wrong inside Jarvis.' }); }
+  let body = out.data; try { body = JSON.parse(out.data); } catch {}
+  const ck = out.headers['Set-Cookie'];
+  if (ck && body && typeof body === 'object') { const mm = /jsid=([^;]*)/.exec(ck); body._token = mm ? mm[1] : ''; }
+  reply(out.status, body);
+});
+// Live updates for paired phones. Log lines are bundled so the relay isn't flooded.
+const logBuf = new Map();
+events.hooks.add((userId, type, data) => {
+  if (!relay.status().connected) return;
+  if (type === 'runlog') {
+    const e = logBuf.get(data.id) || { userId, lines: [] }; e.lines.push(data.text); logBuf.set(data.id, e);
+    if (!e.timer) e.timer = setTimeout(() => { logBuf.delete(data.id); relay.send({ t: 'ev', type: 'runlog', uid: e.userId, data: { id: data.id, text: e.lines.join('\n').slice(-6000) } }); }, 700);
+    return;
+  }
+  if (type === 'pull' && !data.done && !data.error) return;
+  relay.send({ t: 'ev', type, uid: userId, data });
+});
+
+server.listen(PORT, HOST, () => {
+  const link = `http://localhost:${PORT}`;
+  console.log(`\n  ${store.get().settings.sysName} is running at ${link}`);
+  console.log(`  Your data is saved in: ${store.dataDir()}`);
+  console.log('  Keep this window open while you use it. Close it to stop.\n');
+  if (process.argv.includes('--open')) sys.openUrl(link);
+});
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') { console.log(`\n  Jarvis is already running. Opening it...\n`); if (process.argv.includes('--open')) sys.openUrl(`http://localhost:${PORT}`); setTimeout(() => process.exit(0), 1500); }
+  else { console.error(e); process.exit(1); }
+});
+process.on('SIGINT', () => { store.saveNow(); process.exit(0); });

@@ -1,0 +1,73 @@
+// Builds the website Vercel serves:
+//   /            landing + download page
+//   /app/        the phone web app (same screens as Jarvis, talking through the encrypted relay)
+//   /download/jarvis.zip   the app people install, zipped fresh from this repo
+// No dependencies: run with `node scripts/build-web.mjs`.
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { RELAY } from '../lib/config.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, 'dist');
+fs.rmSync(OUT, { recursive: true, force: true });
+const mk = (p) => fs.mkdirSync(path.join(OUT, p), { recursive: true });
+const cp = (from, to) => { fs.mkdirSync(path.dirname(path.join(OUT, to)), { recursive: true }); fs.copyFileSync(path.join(ROOT, from), path.join(OUT, to)); };
+
+// ---- website ----
+mk('app'); mk('download');
+for (const f of fs.readdirSync(path.join(ROOT, 'web'))) cp('web/' + f, f);
+for (const f of ['app.js', 'app.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
+for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) if (fs.existsSync(path.join(ROOT, 'web', f))) cp('web/' + f, 'app/' + f);
+fs.writeFileSync(path.join(OUT, 'app/config.js'), `window.JARVIS_REMOTE = true;\nwindow.JARVIS_RELAY = ${JSON.stringify({ url: RELAY.url, key: RELAY.key })};\n`);
+fs.writeFileSync(path.join(OUT, 'app/manifest.webmanifest'), JSON.stringify({
+  name: 'Jarvis', short_name: 'Jarvis', start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#04080B', theme_color: '#04080B',
+  icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/app/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
+}, null, 2));
+const appHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8')
+  .replace('<link rel="icon" href="/icon.svg" type="image/svg+xml">', '<link rel="icon" href="/app/icon.svg" type="image/svg+xml">\n<link rel="manifest" href="/app/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/app/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="theme-color" content="#04080B">')
+  .replace('<link rel="stylesheet" href="/app.css">', '<link rel="stylesheet" href="/app/app.css">')
+  .replace('<script src="/vendor/qrcode.js"></script>\n', '')
+  .replace('<script src="/app.js" type="module"></script>', '<script src="/app/config.js"></script>\n<script src="/app/app.js" type="module"></script>');
+fs.writeFileSync(path.join(OUT, 'app/index.html'), appHtml);
+
+// ---- download zip (store + deflate, unix permissions so start-mac.command stays double-clickable) ----
+const files = [];
+const walk = (rel) => {
+  const abs = path.join(ROOT, rel);
+  for (const name of fs.readdirSync(abs)) {
+    const r = rel ? rel + '/' + name : name; const st = fs.statSync(path.join(ROOT, r));
+    if (st.isDirectory()) walk(r); else files.push(r);
+  }
+};
+for (const top of ['server.js', 'package.json', 'README.md', 'start-mac.command', 'start-windows.bat', 'LICENSE']) if (fs.existsSync(path.join(ROOT, top))) files.push(top);
+walk('lib'); walk('public');
+
+const local = []; const central = []; let offset = 0;
+const dosTime = (() => { const d = new Date(); return { t: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), d: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() }; })();
+for (const rel of files) {
+  const data = fs.readFileSync(path.join(ROOT, rel));
+  const comp = zlib.deflateRawSync(data, { level: 9 });
+  const name = Buffer.from('Jarvis/' + rel);
+  const crc = zlib.crc32(data) >>> 0;
+  const mode = rel.endsWith('.command') ? 0o100755 : 0o100644;
+  const lh = Buffer.alloc(30);
+  lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(8, 8);
+  lh.writeUInt16LE(dosTime.t, 10); lh.writeUInt16LE(dosTime.d, 12); lh.writeUInt32LE(crc, 14);
+  lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(name.length, 26); lh.writeUInt16LE(0, 28);
+  local.push(lh, name, comp);
+  const ch = Buffer.alloc(46);
+  ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE((3 << 8) | 20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(8, 10);
+  ch.writeUInt16LE(dosTime.t, 12); ch.writeUInt16LE(dosTime.d, 14); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(data.length, 24);
+  ch.writeUInt16LE(name.length, 28); ch.writeUInt16LE(0, 30); ch.writeUInt16LE(0, 32); ch.writeUInt16LE(0, 34); ch.writeUInt16LE(0, 36);
+  ch.writeUInt32LE((mode << 16) >>> 0, 38); ch.writeUInt32LE(offset, 42);
+  central.push(ch, name);
+  offset += 30 + name.length + comp.length;
+}
+const cd = Buffer.concat(central);
+const end = Buffer.alloc(22);
+end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
+end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+fs.writeFileSync(path.join(OUT, 'download/jarvis.zip'), Buffer.concat([...local, cd, end]));
+console.log(`Built dist/ (${files.length} files in the download).`);

@@ -1,0 +1,661 @@
+// Jarvis v1 interface. Plain JavaScript, no build step.
+// The same screens run in two places: on the computer (talking to localhost) and in the
+// phone web app (talking to the computer through the encrypted relay).
+import { Relay } from './relay-client.js';
+const REMOTE = !!window.JARVIS_REMOTE;
+const $app = document.getElementById('app');
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem('jarvis.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('jarvis.' + k) : localStorage.setItem('jarvis.' + k, JSON.stringify(v)); } catch {} } };
+let RL = null;
+const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' } }, tour: -1, es: null, liveRun: null, mic: null };
+
+const THEMES = { cyan: ['Holo Cyan', '#5CFFE0', '#4CC9F0'], blue: ['Arc Blue', '#6CCBFF', '#8C9EFF'], green: ['Matrix Green', '#5CFF8A', '#B6FF5C'], ember: ['Ember', '#FFB547', '#FF7A59'], violet: ['Violet Pulse', '#C3A6FF', '#6EE7FF'] };
+const ENG = { claude: 'Claude Code', codex: 'Codex' };
+
+// ---------- helpers ----------
+const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(path, opts = {}) {
+  if (REMOTE) {
+    const r = await RL.call({ t: 'req', method: opts.method || 'GET', path, body: opts.body, token: LS.get('token') || '' });
+    const j = r.body && typeof r.body === 'object' ? r.body : {};
+    if ('_token' in j) LS.set('token', j._token || null);
+    if (r.status === 401 && S.user) { S.user = null; LS.set('token', null); }
+    if (r.status >= 400) { const e = new Error(j.error || 'Something went wrong.'); e.data = j; e.status = r.status; throw e; }
+    return j;
+  }
+  const o = { method: opts.method || 'GET', headers: { 'x-jarvis': '1' } };
+  if (opts.body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opts.body); }
+  const r = await fetch(path, o);
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.data = j; e.status = r.status; throw e; }
+  return j;
+}
+function toast(text) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.getElementById('toasts').appendChild(t); setTimeout(() => t.remove(), 5000); }
+function ago(iso) { if (!iso) return ''; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
+function dur(ms) { if (!ms) return '—'; const m = ms / 60000; return m < 1 ? Math.round(ms / 1000) + ' s' : m < 60 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' h'; }
+const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n || 0)));
+function setTheme(k) { const t = THEMES[k] || THEMES.cyan; document.documentElement.style.setProperty('--a', t[1]); document.documentElement.style.setProperty('--b', t[2]); }
+const route = () => (location.hash.replace(/^#\/?/, '') || '').split('/');
+const go = (r) => { if (location.hash === '#/' + r) render(); else location.hash = '/' + r; };
+const sysName = () => (S.meta && S.meta.sysName) || 'Jarvis';
+const orb = (size, mini) => `<div class="orb${mini ? ' mini' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oc"></div></div>`;
+const statusTag = (s) => `<span class="tag st-${h(s)}">${h(String(s || '').replace('-', ' ').toUpperCase())}</span>`;
+const sw = (on, attrs) => `<button type="button" role="switch" aria-checked="${on}" class="sw${on ? ' on' : ''}" ${attrs}></button>`;
+
+const ICON = {
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', chats: 'M4 5h16v11H9l-5 4z', projects: 'M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+  workers: 'M4 6h16M4 12h16M4 18h10', reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', usage: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  playbook: 'M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5v3h7v-3c1-1 2.5-2.5 2.5-5a6 6 0 0 0-6-6zM9.5 21h5', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01'
+};
+const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+// ---------- boot ----------
+async function boot() {
+  if (REMOTE) { const okk = await remoteBoot(); if (!okk) return; }
+  try { S.meta = await api('/api/state'); } catch (e) { if (REMOTE) return offline(e.message); $app.innerHTML = '<div class="authbox pn"><p>Can’t reach Jarvis. Is the Jarvis window still open?</p></div>'; return; }
+  S.user = S.meta.user;
+  setTheme(S.meta.theme);
+  document.title = sysName();
+  if (S.user) connect();
+  render();
+}
+function connect() {
+  if (REMOTE) return;
+  if (S.es) S.es.close();
+  S.es = new EventSource('/api/events');
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+}
+const EV = {};
+function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
+{
+  const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
+  S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
+  S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
+  S_es.addEventListener('project', () => { if (['project', 'projects', 'home'].includes(route()[0])) softRefresh(); });
+  S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(`Handoff: ${d.project} · ${d.taskId} ${d.title} is done.`); });
+  S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
+  S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error) { toast(d.model + ' installed.'); softRefresh(); } });
+}
+// ---------- phone web app: pairing and connection ----------
+async function remoteBoot() {
+  const m = /pair=([0-9a-f]{32})\.([A-Za-z0-9_-]{40,})/.exec(location.hash);
+  if (m) { LS.set('pair', { channel: m[1], secret: m[2] }); LS.set('token', null); history.replaceState(null, '', location.pathname + '#/'); }
+  const pair = LS.get('pair');
+  if (!pair) { pairScreen(); return false; }
+  let dev = LS.get('device'); if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set('device', dev); }
+  const ua = navigator.userAgent; const devName = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Mac/.test(ua) ? 'Mac browser' : /Windows/.test(ua) ? 'Windows browser' : 'Browser';
+  if (RL) RL.close();
+  RL = new Relay({ url: window.JARVIS_RELAY.url, key: window.JARVIS_RELAY.key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName });
+  RL.onEvent((msg) => { if (!S.user || (msg.uid && msg.uid !== S.user.id)) return; onEvent(msg.type, msg.data); });
+  RL.onStatus((on) => { const b = document.getElementById('linkdot'); if (b) b.className = on ? 'linkdot on' : 'linkdot'; if (on && S.wasOffline) { S.wasOffline = false; render(true); } if (!on) S.wasOffline = true; });
+  $app.innerHTML = `<section class="landing">${orb(180)}<span class="mono" style="color:var(--a);letter-spacing:.2em">CONNECTING TO YOUR COMPUTER<span class="caret">_</span></span></section>`;
+  try { await RL.init(); const hh = await RL.call({ t: 'hello' }, 10000); if (hh.sysName) document.title = hh.sysName; return true; }
+  catch (e) { offline(e.message === 'offline' ? 'Can\u2019t reach the relay. Check your phone\u2019s internet connection.' : e.message); return false; }
+}
+function pairScreen() {
+  $app.innerHTML = `<section class="landing"><div class="gridfx" aria-hidden="true"></div>${orb(170)}
+  <h1 class="hd" style="margin:0;font-size:clamp(30px,7vw,48px);font-weight:500;color:#F2FFFC">Pair with your <span class="grad">computer</span></h1>
+  <div class="pn col" style="max-width:460px;text-align:left;gap:10px"><ol class="muted" style="margin:0;padding-left:20px;line-height:1.8">
+  <li>On your computer, open Jarvis.</li><li>Go to <b>Settings \u203a Phone</b> and turn on phone access.</li><li>Scan the QR code with this phone\u2019s camera.</li></ol>
+  <span class="muted small">Don\u2019t have Jarvis yet? <a href="/">Download it free</a>.</span></div></section>`;
+}
+function offline(msg) {
+  $app.innerHTML = `<section class="landing">${orb(150)}<h1 class="hd" style="margin:0;font-size:30px;font-weight:500;color:#F2FFFC">Your computer isn\u2019t answering</h1>
+  <p class="muted" style="max-width:440px;margin:0">${h(msg || '')} Make sure the computer is on, Jarvis is running, and phone access is on in Settings \u203a Phone.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn" data-act="retry">Try again</button><button class="btn2" data-act="unpair">Pair again</button></div></section>`;
+}
+
+let softTimer = null;
+function softRefresh() { clearTimeout(softTimer); softTimer = setTimeout(() => { const a = document.activeElement; if (a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.value) return; render(true); }, 250); }
+window.addEventListener('hashchange', () => render());
+
+// ---------- render ----------
+async function render(soft) {
+  const r = route();
+  if (!S.user) return renderPublic(r);
+  if (!S.user.onboarded) return renderOnboarding();
+  const view = r[0] || 'home';
+  let html = '';
+  try {
+    if (view === 'home') html = await vHome();
+    else if (view === 'chats') html = await vChats(r[1]);
+    else if (view === 'projects') html = r[1] === 'new' ? await vNewProject() : await vProjects();
+    else if (view === 'project') html = await vProject(r[1], r[2] || 'tasks');
+    else if (view === 'workers') html = await vWorkers();
+    else if (view === 'run') html = await vRun(r[1]);
+    else if (view === 'reports') html = await vReports(r[1]);
+    else if (view === 'usage') html = await vUsage();
+    else if (view === 'playbook') html = await vPlaybook();
+    else if (view === 'settings') html = await vSettings(r[1] || 'account');
+    else if (view === 'help') html = vHelp();
+    else html = await vHome();
+  } catch (e) { html = `<div class="pn err">${h(e.message)}</div>`; }
+  const scroll = window.scrollY;
+  $app.innerHTML = shell(view, html) + tourHtml();
+  if (soft) window.scrollTo(0, scroll);
+  const lg = document.querySelector('.log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  const ms = document.querySelector('.msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
+}
+
+function shell(view, inner) {
+  const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['settings', 'Settings']];
+  const cur = view === 'project' ? 'projects' : view === 'run' ? 'workers' : view;
+  return `<div class="shell">
+<nav class="side pn" aria-label="Main">
+  <div class="brand">${orb(40, true)}<div><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.user.role === 'admin' ? 'ADMIN' : 'AI DASHBOARD'}</div></div></div>
+  <div class="navlist">${items.map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${svg(ICON[k])}<span>${l}</span></a>`).join('')}</div>
+  <a href="#/projects/new" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">New project</a>
+  <a href="#/help" class="btn2 sm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">How to use</a>
+</nav>
+<main>
+  <form class="cmd" data-form="cmd" autocomplete="off">
+    ${REMOTE ? `<span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}" title="Link to your computer"></span>` : ''}<span class="mono" style="font-size:11px;letter-spacing:.18em;color:var(--a)">${S.mic ? 'LISTENING' : 'READY'}</span>
+    <label for="cmdIn" class="sr">Talk to ${h(sysName())}</label>
+    <input id="cmdIn" name="text" placeholder="Talk to ${h(sysName())}: ask anything, or start a chat">
+    <button type="button" class="mic${S.mic ? ' live' : ''}" data-act="mic" aria-label="${S.mic ? 'Stop listening' : 'Speak'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  </form>
+  ${inner}
+</main></div>`;
+}
+
+// ---------- public pages ----------
+function renderPublic(r) {
+  const p = r[0];
+  if (p === 'signup') return renderSignup();
+  if (p === 'signin') return renderSignin();
+  $app.innerHTML = `<section class="landing">
+  <div class="gridfx" aria-hidden="true"></div><div class="scanline" aria-hidden="true"></div>
+  <div class="orb" style="width:min(300px,70vw);height:min(300px,70vw)" aria-hidden="true"><div class="radar"></div><div class="ticks"></div><div class="o1"></div><div class="o2"></div><div class="o3"></div><div class="oc"></div></div>
+  <span class="lb boot1" style="color:var(--a);letter-spacing:.3em">[ SYSTEM ONLINE ]</span>
+  <h1 class="hd flick" style="margin:0;font-size:clamp(40px,7vw,78px);line-height:1.02;font-weight:500;color:#F2FFFC">Your new<br><span class="grad">AI dashboard.</span></h1>
+  <span class="mono boot2" style="font-size:14px;color:#9FD8E8">&gt; ${h(sysName().toLowerCase())} // ${REMOTE ? 'linked to your computer' : S.meta.hasUsers ? 'ready for operator' : 'awaiting first operator'}<span class="caret">_</span></span>
+  <div class="boot3" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+    ${REMOTE || (S.meta.hasUsers && S.meta.registration === 'closed') ? '' : '<a href="#/signup" class="btn" style="display:inline-flex;align-items:center;min-height:52px;padding:0 30px;text-decoration:none">Get started</a>'}
+    ${S.meta.hasUsers ? '<a href="#/signin" class="btn2" style="display:inline-flex;align-items:center;min-height:52px;padding:0 30px;text-decoration:none">Sign in</a>' : ''}
+  </div>
+  <div class="bootlog mono" aria-hidden="true"><span class="boot1">› core.init ............ ok</span><span class="boot2">› link.secure .......... ok</span><span class="boot3">› storage.local ........ ok</span><span class="boot4">› awaiting operator<span class="caret">_</span></span></div>
+</section>`;
+}
+
+function renderSignup() {
+  const first = !S.meta.hasUsers;
+  $app.innerHTML = `<div style="padding:20px"><a href="#/" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">← Back</a><section class="pn authbox">
+  <span class="lb" style="color:var(--a)">${first ? 'FIRST ACCOUNT · BECOMES ADMIN' : 'NEW ACCOUNT'}</span><h1 class="h1">Create your account</h1>
+  <p class="muted small" style="margin:0">Your account lives only on this computer. Nothing is sent anywhere.</p>
+  <form data-form="register" class="col" style="gap:12px"><div class="field"><label class="lb" for="em">EMAIL</label><input id="em" name="email" type="email" class="inp" value="${h(S.signup.email)}" placeholder="you@example.com" autocomplete="email" required><span class="muted small">Used as your sign-in name.</span></div>
+  <div class="field"><label class="lb" for="pw1">PASSWORD</label><input id="pw1" name="password" type="password" class="inp" autocomplete="new-password" minlength="8" required></div>
+  <div class="field"><label class="lb" for="pw2">TYPE IT AGAIN</label><input id="pw2" name="password2" type="password" class="inp" autocomplete="new-password" required></div>
+  ${S.signup.needInvite ? '<div class="field"><label class="lb" for="inv">INVITE CODE</label><input id="inv" name="invite" class="inp mono" placeholder="ABCD-EFGH"></div>' : ''}
+  <div class="err" id="formErr"></div><button class="btn">Create account</button></form>
+  ${S.meta.hasUsers ? '<div class="small muted">Already have an account? <a href="#/signin">Sign in</a></div>' : ''}</section></div>`;
+  const f = $app.querySelector('input'); if (f) f.focus();
+}
+
+function renderSignin() {
+  $app.innerHTML = `<div style="padding:20px"><a href="#/" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">← Back</a><section class="pn authbox">
+  <h1 class="h1">Welcome back</h1>${REMOTE ? '<p class="muted small" style="margin:0">Sign in with the email and password you use on your computer.</p>' : ''}
+  <form data-form="login" class="col" style="gap:12px"><div class="field"><label class="lb" for="lem">EMAIL</label><input id="lem" name="email" type="email" class="inp" autocomplete="email" required></div>
+  <div class="field"><label class="lb" for="lpw">PASSWORD</label><input id="lpw" name="password" type="password" class="inp" autocomplete="current-password" required></div>
+  <div class="err" id="formErr"></div><button class="btn">Sign in</button></form>
+  ${REMOTE ? '<div class="small muted">Wrong computer? <button class="link" data-act="unpair">Pair again</button></div>' : S.meta.registration !== 'closed' ? '<div class="small muted">New here? <a href="#/signup">Get started</a></div>' : ''}</section></div>`;
+  const f = $app.querySelector('input'); if (f) f.focus();
+}
+
+const USES = ['Building apps & software', 'Content & YouTube', 'Running a business', 'Research & decisions', '3D, games & design', 'Something else'];
+const HAVE = { 'AI services': ['Claude Pro or Max', 'Claude API', 'ChatGPT Plus or Pro', 'OpenAI API', 'Gemini / Google AI', 'Grok / xAI', 'Perplexity', 'OpenRouter'], 'Coding agents': ['Claude Code', 'Codex'], 'Apps': ['GitHub', 'Supabase', 'Vercel', 'Google Drive', 'Telegram', 'Unreal Engine', 'Blender'], 'Hardware': ['A PC with a graphics card', 'A Mac with an Apple chip'] };
+
+function renderOnboarding() {
+  const o = S.ob;
+  const titles = ['Let’s get you set up', 'What do you already have?', 'A few preferences'];
+  const subs = ['Two quick questions so ' + sysName() + ' fits how you work.', 'Check everything you use. You’ll connect them in one guided step.', 'You can change all of this later in Settings.'];
+  let body = '';
+  if (o.step === 0) body = `<div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp" data-ob="name" value="${h(o.name)}" placeholder="Your first name"></div>
+    <div class="field"><span class="lb">WHAT WILL YOU USE IT FOR? PICK ANY</span><div class="tabs">${USES.map((u) => `<button type="button" class="chip${o.uses.includes(u) ? ' on' : ''}" aria-pressed="${o.uses.includes(u)}" data-act="ob-use" data-v="${h(u)}">${h(u)}</button>`).join('')}</div></div>`;
+  if (o.step === 1) body = Object.entries(HAVE).map(([g, list]) => `<span class="lb">${h(g)}</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px">${list.map((x, i) => { const id = 'hv-' + g.replace(/\W/g, '') + i; const on = o.have.includes(x); return `<label class="check${on ? ' on' : ''}" for="${id}"><input type="checkbox" id="${id}" data-act="ob-have" data-v="${h(x)}" ${on ? 'checked' : ''}>${h(x)}</label>`; }).join('')}</div>`).join('') + `<span class="mono small okc">${o.have.length} SELECTED</span>`;
+  if (o.step === 2) {
+    const ch = (key, opts) => `<div class="tabs">${opts.map(([v, l]) => `<button type="button" class="chip${o.prefs[key] === v ? ' on' : ''}" aria-pressed="${o.prefs[key] === v}" data-act="ob-pref" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
+    body = `<div class="field"><span class="lb">HOW SHOULD I TALK TO YOU?</span>${ch('style', [['short', 'Short and simple'], ['detailed', 'More detail']])}</div>
+    <div class="field"><span class="lb">HOW MUCH SHOULD I DO ON MY OWN?</span>${ch('autonomy', [['ask', 'Ask me first'], ['suggest', 'Suggest, I approve'], ['auto', 'Just do it']])}</div>
+    <div class="field"><span class="lb">YOUR DEFAULT ENGINE</span>${ch('defaultEngine', [['claude', 'Claude Code'], ['codex', 'Codex']])}</div>
+    <div class="card"><span class="lb okc">WHERE YOUR DATA LIVES</span><span class="muted small">Everything runs and is saved on this computer: chats, projects, keys, reports and usage.</span></div>`;
+  }
+  $app.innerHTML = `<div style="padding:20px"><section class="pn authbox" style="max-width:760px">
+  <div class="dots" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="${i <= o.step ? 'on' : ''}"></span>`).join('')}</div>
+  <h1 class="h1">${titles[o.step]}</h1><p class="muted" style="margin:0">${subs[o.step]}</p>
+  <div class="col" style="gap:14px">${body}</div>
+  <div class="spread">${o.step > 0 ? '<button class="btn2" data-act="ob-back">Back</button>' : '<span></span>'}<button class="btn" data-act="ob-next">${o.step === 2 ? 'Finish' : 'Continue'}</button></div>
+  </section></div>`;
+}
+
+// ---------- tour ----------
+const TOUR = [
+  ['home', 'Welcome', 'This is your home base. It shows what needs you and walks you through setup.'],
+  ['home', 'Talk any time', 'Type in the bar at the top of every screen, or tap the mic to speak. It starts a chat with your default engine.'],
+  ['projects', 'Projects', 'Each project is a folder on your computer with a set layout. Add tasks, assign an engine to each, and run them.'],
+  ['workers', 'Workers', 'Every run, live: what each engine is doing right now, and what finished.'],
+  ['settings', 'Settings', 'Connect engines, add folders, install local models and, as admin, manage users. You can replay this tour from How to use.']
+];
+function tourHtml() {
+  if (S.tour < 0) return '';
+  const [, t, x] = TOUR[S.tour];
+  return `<div class="overlay" role="dialog" aria-label="Intro tour"><div class="dialog"><span class="lb okc">INTRO · ${S.tour + 1} OF ${TOUR.length}</span><span class="hd" style="font-size:22px">${h(t)}</span><span class="muted">${h(x)}</span>
+  <div class="spread"><button class="btn2 sm" data-act="tour-skip">Skip tour</button><div style="display:flex;gap:8px">${S.tour > 0 ? '<button class="btn2 sm" data-act="tour-back">Back</button>' : ''}<button class="btn sm" data-act="tour-next">${S.tour === TOUR.length - 1 ? 'Done' : 'Next'}</button></div></div></div></div>`;
+}
+function tourGo(i) { if (i >= TOUR.length || i < 0) { S.tour = -1; api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {}); go('home'); return; } S.tour = i; go(TOUR[i][0]); render(); }
+
+// ---------- home ----------
+async function vHome() {
+  const d = await api('/api/home');
+  if (!d.tourDone && S.tour < 0 && !S.cache.tourShown) { S.cache.tourShown = true; S.tour = 0; }
+  const doneN = d.checklist.filter((c) => c.done).length;
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
+  const attention = d.projects.reduce((a, p) => a + p.waiting, 0);
+  const say = !d.projects.length ? `${greet}${d.name ? ', ' + h(d.name) : ''}. Let’s get ${h(sysName())} set up. It takes a few minutes.`
+    : `${greet}${d.name ? ', ' + h(d.name) : ''}. ${d.active ? d.active + (d.active === 1 ? ' task is' : ' tasks are') + ' running.' : 'Nothing is running right now.'} ${attention ? attention + (attention === 1 ? ' task needs' : ' tasks need') + ' a look.' : ''}`;
+  return `<section class="pn" style="padding:26px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;background:radial-gradient(circle at 16% 50%,color-mix(in srgb,var(--a) 12%,transparent),var(--panel) 50%)">
+  <div style="margin:0 auto">${orb(170)}</div>
+  <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:14px"><span class="lb">BRIEFING</span><p class="say" style="font-size:24px">${say}</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a><a href="#/chats" class="btn2" style="display:inline-flex;align-items:center;text-decoration:none">Start a chat</a></div></div></section>
+  ${doneN < d.checklist.length ? `<section class="pn col" style="border-color:color-mix(in srgb,var(--a) 45%,transparent)"><div class="spread"><span class="lb okc">SET UP · ${doneN} OF ${d.checklist.length} DONE</span></div><div class="bar"><div style="width:${Math.max(4, doneN / d.checklist.length * 100)}%"></div></div>
+  <div class="grid">${d.checklist.map((c, i) => `<a href="#/${c.where}" class="card" style="text-decoration:none;color:var(--ink)"><span class="mono small ${c.done ? 'okc' : ''}">${c.done ? '✓ DONE' : 'STEP ' + (i + 1)}</span><span style="font-weight:500">${h(c.label)}</span></a>`).join('')}</div></section>` : ''}
+  <section class="col" style="gap:12px"><div class="spread"><span class="lb">PROJECTS</span><a href="#/projects" class="small">All projects</a></div>
+  ${d.projects.length ? `<div class="grid">${d.projects.map((p) => `<a href="#/project/${p.id}" class="pn" style="text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:8px"><span class="hd" style="font-size:18px">${h(p.name)}</span><span class="mono small" style="color:var(--mut)">${p.done}/${p.tasks} TASKS DONE${p.running ? ' · ' + p.running + ' RUNNING' : ''}${p.waiting ? ' · <span style="color:var(--amber)">' + p.waiting + ' NEED A LOOK</span>' : ''}</span></a>`).join('')}</div>`
+    : `<div class="empty"><span class="hd" style="font-size:18px">No projects yet</span><span class="muted small">A project is a folder on your computer that your engines work in together.</span><a href="#/projects/new" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Create a project</a></div>`}</section>
+  ${d.recent.length ? `<section class="pn col" style="gap:8px"><span class="lb">RECENTLY FINISHED</span>${d.recent.map((r) => `<a href="#/run/${r.id}" class="spread" style="text-decoration:none;color:var(--ink);padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span>${h(r.title)}</span><span>${statusTag(r.status)} <span class="mono small" style="color:var(--mut)">${ago(r.endedAt)}</span></span></a>`).join('')}</section>` : ''}`;
+}
+
+// ---------- chats ----------
+async function engineChoices() { if (!S.cache.eng || Date.now() - S.cache.engAt > 60000) { S.cache.eng = await api('/api/engines'); S.cache.engAt = Date.now(); } return S.cache.eng; }
+async function vChats(id) {
+  const [{ chats }, eng, prj] = await Promise.all([api('/api/chats'), engineChoices(), api('/api/projects')]);
+  const installed = ['claude', 'codex'].filter((k) => eng.cli[k].installed);
+  let chat = null;
+  if (id) { try { chat = (await api('/api/chats/' + id)).chat; } catch {} }
+  const list = `<section class="pn col" style="flex:1 1 240px;min-width:0;gap:8px"><button class="btn" data-act="chat-new" style="border-radius:10px" ${installed.length ? '' : 'disabled'}>New chat</button><span class="lb" style="margin-top:6px">CHATS</span>
+    ${chats.length ? chats.map((c) => `<a href="#/chats/${c.id}" class="card" style="text-decoration:none;color:var(--ink);${chat && chat.id === c.id ? 'border-color:color-mix(in srgb,var(--a) 55%,transparent)' : ''}"><span style="font-weight:500">${h(c.title)}</span><span class="mono" style="font-size:10px;color:var(--mut)">${h(ENG[c.engine])}${c.saved ? ' · SAVED' : ''} · ${ago(c.updatedAt)}</span></a>`).join('') : '<span class="muted small">No chats yet.</span>'}</section>`;
+  if (!installed.length) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">No engine connected yet</span><span class="muted small">Chats run on Claude Code or Codex on this computer. Install one and sign in once, then come back.</span><a href="#/settings/engines" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Connect an engine</a></div></section></div>`;
+  if (!chat) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">Start a chat</span><span class="muted small">Pick a chat on the left, press New chat, or just type in the bar at the top.</span></div></section></div>`;
+  const pending = chat.messages.find((m) => m.pending);
+  return `<div class="row">${list}<section class="pn col" style="flex:3 1 480px;min-width:0;gap:12px">
+  <div class="spread"><span class="hd" style="font-size:20px">${h(chat.title)}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="btn-danger" data-act="chat-del" data-id="${chat.id}">Delete</button></div></div>
+  <div class="row" style="gap:10px"><div class="field" style="flex:1 1 200px"><label class="lb" for="chE">ENGINE</label><select id="chE" class="inp" data-change="chat-engine" data-id="${chat.id}">${installed.map((k) => `<option value="${k}" ${chat.engine === k ? 'selected' : ''}>${ENG[k]}</option>`).join('')}</select></div>
+  <div class="field" style="flex:1 1 200px"><label class="lb" for="chP">PROJECT KNOWLEDGE</label><select id="chP" class="inp" data-change="chat-project" data-id="${chat.id}"><option value="">Not in a project</option>${prj.projects.map((p) => `<option value="${p.id}" ${chat.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div>
+  <div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai"><span class="typing" id="typing-${m.runId}">${h(ENG[m.engine] || '')} is working…</span></div>` : `<div class="msg ${m.role}" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${h(m.text)}</div>`).join('') : `<span class="muted small">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine])} and shows the reply here.</span>`}</div>
+  <form data-form="chat-send" data-id="${chat.id}" style="display:flex;gap:10px;align-items:flex-end"><label for="chIn" class="sr">Message</label><textarea id="chIn" name="text" rows="2" class="inp" style="min-height:52px" placeholder="Message ${h(ENG[chat.engine])}" ${pending ? 'disabled' : ''}></textarea><button class="btn" style="border-radius:12px" ${pending ? 'disabled' : ''}>Send</button></form>
+  </section></div>`;
+}
+
+// ---------- projects ----------
+async function vProjects() {
+  const { projects } = await api('/api/projects');
+  return `<div class="spread"><h1 class="h1">Projects</h1><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a></div>
+  ${projects.length ? `<div class="grid">${projects.map((p) => `<a href="#/project/${p.id}" class="pn" style="text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:10px;min-height:150px"><span class="hd" style="font-size:22px">${h(p.name)}</span><span class="mono" style="font-size:11px;color:var(--mut);word-break:break-all">${h(p.dir)}</span><span class="mono small" style="margin-top:auto">${p.done}/${p.tasks} TASKS DONE${p.running ? ' · <span style="color:var(--b)">' + p.running + ' RUNNING</span>' : ''}${p.attention ? ' · <span style="color:var(--amber)">' + p.attention + ' NEED A LOOK</span>' : ''}</span></a>`).join('')}</div>`
+    : `<div class="empty"><span class="hd" style="font-size:20px">No projects yet</span><span class="muted small" style="max-width:520px">Create a new one, or turn a folder you already have (like an app’s code) into a project and ask an engine to write its handbook.</span><a href="#/projects/new" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">New project</a></div>`}`;
+}
+
+async function vNewProject() {
+  const { folders, sep } = await api('/api/folders');
+  const rw = folders.filter((f) => f.access === 'rw');
+  if (!rw.length) return `<h1 class="h1">New project</h1><div class="empty"><span class="hd" style="font-size:18px">First, give ${h(sysName())} a folder</span><span class="muted small">Projects live in a folder on your computer that ${h(sysName())} can read and write. Add one in Files & folders.</span><a href="#/settings/files" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Add a folder</a></div>`;
+  return `<h1 class="h1">New project</h1>
+  <section class="pn col"><span class="lb okc">START FRESH</span>
+  <form data-form="new-project" class="col" style="gap:12px">
+  <div class="field"><label class="lb" for="npn">PROJECT NAME</label><input id="npn" name="name" class="inp" placeholder="e.g. City level, Online store, Shop app" required></div>
+  <div class="field"><label class="lb" for="npf">CREATE IT INSIDE</label><select id="npf" name="parent" class="inp">${rw.map((f) => `<option value="${h(f.path)}">${h(f.path)}</option>`).join('')}</select></div>
+  <span class="muted small">${h(sysName())} makes a folder with this layout: 00_brief · 01_tasks · 02_handoffs · 03_research · 04_refs · 05_assets · 06_builds · 07_exports · 08_reports, plus CLAUDE.md and AGENTS.md so every engine follows the same rules.</span>
+  <div class="err" id="formErr"></div><div><button class="btn">Create project</button></div></form></section>
+  <section class="pn col"><span class="lb">USE A FOLDER YOU ALREADY HAVE</span><span class="muted small">For an existing app or game folder. ${h(sysName())} adds its layout and rules without touching your files, then you can ask an engine to write the project handbook.</span>
+  <form data-form="adopt-project" class="col" style="gap:12px"><div class="field"><label class="lb" for="adp">FOLDER PATH</label><input id="adp" name="path" class="inp mono" placeholder="${h(rw[0].path + sep)}my-app" required></div><div class="err" id="formErr2"></div><div><button class="btn2">Add as project</button></div></form></section>`;
+}
+
+async function vProject(id, tab) {
+  const [{ project: p, handoffs, runs }, eng] = await Promise.all([api('/api/projects/' + id), engineChoices()]);
+  const installed = ['claude', 'codex'].filter((k) => eng.cli[k].installed);
+  const tabs = [['tasks', 'Tasks'], ['handoffs', 'Handoffs'], ['runs', 'Runs']];
+  let body = '';
+  if (tab === 'tasks') {
+    body = `<section class="pn col"><div class="spread"><span class="lb">TASK BOARD</span><span style="display:flex;align-items:center;gap:10px"><span class="small">Start the next task automatically when a handoff arrives</span>${sw(p.auto, `data-act="proj-auto" data-id="${p.id}" data-v="${p.auto ? 0 : 1}" aria-label="Auto-start next tasks"`)}</span></div>
+    ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
+      <td style="white-space:nowrap;text-align:right">${['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Watch</a>` : `<button class="btn sm" data-act="task-run" data-p="${p.id}" data-t="${t.id}">${t.status === 'todo' ? 'Run' : 'Run again'}</button>`} ${t.status === 'needs-check' ? `<button class="btn2 sm" data-act="task-done" data-p="${p.id}" data-t="${t.id}">Mark done</button>` : ''} ${t.runId && !['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Log</a>` : ''} <button class="btn-danger" data-act="task-del" data-p="${p.id}" data-t="${t.id}" aria-label="Delete ${h(t.id)}">×</button></td></tr>`).join('')}</tbody></table></div>`
+      : `<span class="muted small">No tasks yet. Add one below, or start with the project handbook.</span>`}
+    </section>
+    <section class="pn col"><span class="lb okc">ADD A TASK</span>
+    ${installed.length ? `<form data-form="add-task" data-id="${p.id}" class="col" style="gap:12px">
+      <div class="row" style="gap:12px"><div class="field" style="flex:2 1 260px"><label class="lb" for="tt">TASK</label><input id="tt" name="title" class="inp" placeholder="e.g. List every building type in the game" required></div>
+      <div class="field" style="flex:1 1 160px"><label class="lb" for="te">ENGINE</label><select id="te" name="engine" class="inp">${installed.map((k) => `<option value="${k}" ${((S.user.prefs || {}).defaultEngine || 'claude') === k ? 'selected' : ''}>${ENG[k]}</option>`).join('')}</select></div></div>
+      <div class="field"><label class="lb" for="tg">GOAL (WHAT AND WHY, IN PLAIN WORDS)</label><textarea id="tg" name="goal" class="inp" placeholder="Describe the result you want."></textarea></div>
+      <div class="row" style="gap:12px"><div class="field" style="flex:1 1 220px"><label class="lb" for="ti">READ THESE FILES (ONE PER LINE)</label><textarea id="ti" name="inputs" class="inp mono" placeholder="03_research/building_types.md"></textarea></div>
+      <div class="field" style="flex:1 1 220px"><label class="lb" for="to">SAVE RESULTS HERE (ONE PER LINE)</label><textarea id="to" name="outputs" class="inp mono" placeholder="03_research/layouts.md"></textarea></div>
+      <div class="field" style="flex:1 1 220px"><label class="lb" for="tc">DONE MEANS (ONE PER LINE)</label><textarea id="tc" name="checks" class="inp" placeholder="Every type has a layout&#10;No two types share a layout"></textarea></div></div>
+      ${p.tasks.length ? `<div class="field"><span class="lb">START AFTER THESE TASKS HAND OFF</span><div class="tabs">${p.tasks.map((t) => `<label class="check" style="min-height:38px"><input type="checkbox" name="dep" value="${t.id}">${t.id} ${h(t.title.slice(0, 30))}</label>`).join('')}</div></div>` : ''}
+      <label class="check" style="align-self:flex-start"><input type="checkbox" name="pilot">Pilot first: make 2 examples and stop for my approval</label>
+      <div class="err" id="formErr"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" name="go" value="run">Add and run</button><button class="btn2" name="go" value="add">Add to board</button><button type="button" class="btn2" data-act="handbook" data-id="${p.id}">Write the project handbook</button></div>
+    </form>` : `<span class="muted small">Connect Claude Code or Codex to add tasks. <a href="#/settings/engines">Connect an engine</a></span>`}</section>`;
+  } else if (tab === 'handoffs') {
+    body = handoffs.length ? `<div class="col">${handoffs.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="mono">${h(x.file)}</span><span class="mono small" style="color:var(--mut)">${ago(x.at)}</span></div><pre class="note">${h(x.text)}</pre></section>`).join('')}</div>` : `<div class="empty"><span class="muted">No handoffs yet. Each finished task writes one into 02_handoffs, and ${h(sysName())} starts the next task when it appears.</span></div>`;
+  } else {
+    body = runs.length ? `<section class="pn tablewrap"><table><thead><tr><th>RUN</th><th>ENGINE</th><th>STATUS</th><th>TIME</th><th></th></tr></thead><tbody>${runs.map((r) => `<tr><td>${h(r.title)}</td><td>${h(ENG[r.engine])}</td><td>${statusTag(r.status)}</td><td class="mono small">${dur(r.durationMs)} · ${ago(r.createdAt)}</td><td><a href="#/run/${r.id}">Open</a></td></tr>`).join('')}</tbody></table></section>` : `<div class="empty"><span class="muted">No runs yet.</span></div>`;
+  }
+  return `<div><a href="#/projects" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← All projects</a></div>
+  <section class="pn spread" style="padding:22px 24px"><div style="min-width:0;flex:1 1 300px"><h1 class="h1" style="font-size:30px">${h(p.name)}</h1><span class="mono small" style="color:var(--mut);word-break:break-all">${h(p.dir)}</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="open-folder" data-path="${h(p.dir)}">Open folder</button><button class="btn-danger" data-act="proj-archive" data-id="${p.id}">Remove from ${h(sysName())}</button></div></section>
+  <div class="tabs" role="group" aria-label="Project view">${tabs.map(([k, l]) => `<a href="#/project/${p.id}/${k}" class="chip${tab === k ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${l}${k === 'handoffs' && handoffs.length ? ' · ' + handoffs.length : ''}</a>`).join('')}</div>
+  ${body}`;
+}
+
+// ---------- workers & runs ----------
+async function vWorkers() {
+  const { runs } = await api('/api/runs');
+  const active = runs.filter((r) => ['running', 'queued'].includes(r.status));
+  const rest = runs.filter((r) => !['running', 'queued'].includes(r.status)).slice(0, 60);
+  return `<h1 class="h1">Workers</h1>
+  <section class="pn col"><span class="lb okc">ACTIVE NOW · ${active.length}</span>${active.length ? active.map((r) => `<div class="card"><div class="spread"><span style="font-weight:500">${h(r.title)}</span>${statusTag(r.status)}</div><span class="mono small" style="color:var(--mut)">${h(ENG[r.engine])} · started ${ago(r.startedAt || r.createdAt)}</span><div style="display:flex;gap:8px"><a href="#/run/${r.id}" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Watch live</a><button class="btn-danger" data-act="run-stop" data-id="${r.id}">Stop</button></div></div>`).join('') : '<span class="muted small">Nothing running right now.</span>'}</section>
+  <section class="pn col"><span class="lb">RECENT RUNS</span>${rest.length ? `<div class="tablewrap"><table><thead><tr><th>RUN</th><th>ENGINE</th><th>STATUS</th><th>TIME</th></tr></thead><tbody>${rest.map((r) => `<tr><td><a href="#/run/${r.id}">${h(r.title)}</a></td><td>${h(ENG[r.engine])}</td><td>${statusTag(r.status)}</td><td class="mono small">${dur(r.durationMs)} · ${ago(r.createdAt)}</td></tr>`).join('')}</tbody></table></div>` : '<span class="muted small">No runs yet.</span>'}</section>`;
+}
+
+async function vRun(id) {
+  const { run, log } = await api('/api/runs/' + id);
+  const live = ['running', 'queued'].includes(run.status);
+  return `<div><a href="#/workers" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← Workers</a></div>
+  <section class="pn col"><div class="spread"><span class="hd" style="font-size:20px">${h(run.title)}</span>${statusTag(run.status)}</div>
+  <span class="mono small" style="color:var(--mut)">${h(ENG[run.engine])} · ${h(run.cwd)} · ${dur(run.durationMs)}${run.usage.input || run.usage.output ? ` · ${fmtN(run.usage.input)} in / ${fmtN(run.usage.output)} out tokens` : ''}</span>
+  ${run.error ? `<div class="err">${h(run.error)}</div>` : ''}
+  ${live ? `<div><button class="btn-danger" data-act="run-stop" data-id="${run.id}">Stop</button></div>` : ''}
+  <span class="lb">${live ? 'LIVE LOG' : 'LOG'}</span><div class="log" id="log-${run.id}">${h(log.join('\n'))}</div>
+  ${run.summary ? `<span class="lb">FINAL REPLY</span><pre class="note">${h(run.summary)}</pre>` : ''}</section>`;
+}
+
+// ---------- reports, usage, playbook ----------
+async function vReports(pid) {
+  const [{ runs }, { projects }] = await Promise.all([api('/api/runs'), api('/api/projects')]);
+  const done = runs.filter((r) => r.taskId && r.endedAt && (!pid || r.projectId === pid));
+  return `<h1 class="h1">Reports</h1><div class="tabs"><a href="#/reports" class="chip${!pid ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">All</a>${projects.map((p) => `<a href="#/reports/${p.id}" class="chip${pid === p.id ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${h(p.name)}</a>`).join('')}</div>
+  ${done.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${done.map((r) => `<section class="pn col" style="gap:8px"><div class="spread">${statusTag(r.status)}<span class="mono small" style="color:var(--mut)">${ago(r.endedAt)} · ${dur(r.durationMs)}</span></div><span class="hd" style="font-size:17px">${h(r.title)}</span><span class="muted small">${h((r.summary || r.error || 'No summary.').slice(0, 420))}</span><a href="#/run/${r.id}" class="small">Open full log</a></section>`).join('')}</div>` : `<div class="empty"><span class="muted">Reports appear here when tasks finish. Each one shows what the engine did, how long it took, and its final reply.</span></div>`}`;
+}
+
+async function vUsage() {
+  const u = await api('/api/usage');
+  const maxP = Math.max(1, ...u.byProject.map((x) => x.minutes));
+  return `<h1 class="h1">Usage</h1>
+  <section class="pn col" style="gap:6px"><span class="lb">LAST ${u.days} DAYS · WHAT ${h(sysName().toUpperCase())} RAN</span><span class="muted small">Your Claude and ChatGPT plans don’t share their remaining limits with other apps yet, so ${h(sysName())} tracks what it ran: runs, time and tokens from each engine’s own reports.</span></section>
+  ${u.engines.length ? `<div class="grid">${u.engines.map((e) => `<section class="pn col" style="gap:8px"><span class="hd" style="font-size:18px">${h(ENG[e.engine] || e.engine)}</span><span class="mono" style="font-size:28px;color:var(--a)">${e.runs} <span style="font-size:13px;color:var(--mut)">RUNS</span></span><span class="mono small">${e.done} done · ${e.failed} failed · ${dur(e.minutes * 60000)}</span><span class="mono small" style="color:var(--mut)">${fmtN(e.input)} tokens in · ${fmtN(e.output)} out${e.costUsd ? ' · $' + e.costUsd.toFixed(2) + ' (as reported)' : ''}</span></section>`).join('')}</div>` : `<div class="empty"><span class="muted">No usage yet. Run a task or a chat and it shows up here.</span></div>`}
+  ${u.byProject.length ? `<section class="pn col"><span class="lb">TIME BY PROJECT</span>${u.byProject.map((x) => `<div class="col" style="gap:6px"><div class="spread small"><span>${h(x.name)}</span><span class="mono">${dur(x.minutes * 60000)}</span></div><div class="bar"><div style="width:${x.minutes / maxP * 100}%"></div></div></div>`).join('')}</section>` : ''}`;
+}
+
+async function vPlaybook() {
+  const { engines } = await api('/api/playbook');
+  return `<h1 class="h1">Playbook</h1><section class="pn col" style="gap:6px"><span class="lb">WHAT’S WORKING</span><span class="muted small">${h(sysName())} learns from every task: whether the engine finished and handed off, and how long it took. Grades and recommendations build up as you run more tasks. Nothing changes until you approve it.</span></section>
+  ${engines.length ? `<div class="grid">${engines.map((e) => `<section class="pn col" style="gap:8px"><span class="hd" style="font-size:18px">${h(ENG[e.engine] || e.engine)}</span><span class="mono" style="font-size:28px;color:var(--a)">${e.rate}% <span style="font-size:13px;color:var(--mut)">HANDED OFF</span></span><div class="bar"><div style="width:${e.rate}%"></div></div><span class="mono small" style="color:var(--mut)">${e.runs} task runs · ${e.failed} failed · avg ${e.avgMin} min</span></section>`).join('')}</div>` : `<div class="empty"><span class="muted">Nothing to learn from yet. Run a few project tasks first.</span></div>`}`;
+}
+
+// ---------- settings ----------
+async function vSettings(tab) {
+  const admin = S.user.role === 'admin';
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['local', 'Local models'], ['files', 'Files & folders'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['phone', 'Phone']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  let body = '';
+  if (tab === 'account') {
+    const pr = S.user.prefs || {};
+    body = `<section class="pn col" style="max-width:720px"><span class="lb">PROFILE</span>
+    <form data-form="profile" class="col" style="gap:12px"><div class="field"><label class="lb" for="pn">NAME</label><input id="pn" name="name" class="inp" value="${h(S.user.name)}"></div>
+    <div class="field"><span class="lb">EMAIL</span><span>${h(S.user.email)} ${S.user.role === 'admin' ? '<span class="tag okc">ADMIN</span>' : ''}</span></div>
+    <div class="field"><label class="lb" for="de">DEFAULT ENGINE</label><select id="de" name="defaultEngine" class="inp"><option value="claude" ${pr.defaultEngine !== 'codex' ? 'selected' : ''}>Claude Code</option><option value="codex" ${pr.defaultEngine === 'codex' ? 'selected' : ''}>Codex</option></select><span class="muted small">${h(sysName())} always uses your choice. It never switches engines on its own.</span></div>
+    <div class="field"><label class="lb" for="as">ANSWER STYLE</label><select id="as" name="style" class="inp"><option value="short" ${pr.style !== 'detailed' ? 'selected' : ''}>Short and simple</option><option value="detailed" ${pr.style === 'detailed' ? 'selected' : ''}>More detail</option></select></div>
+    <div><button class="btn">Save</button></div></form></section>
+    <section class="pn col" style="max-width:720px"><span class="lb">PASSWORD</span><form data-form="chpw" class="col" style="gap:12px"><div class="field"><label class="lb" for="op">CURRENT PASSWORD</label><input id="op" name="old" type="password" class="inp" autocomplete="current-password"></div><div class="field"><label class="lb" for="np">NEW PASSWORD</label><input id="np" name="password" type="password" class="inp" autocomplete="new-password" minlength="8"></div><div class="err" id="formErr"></div><div><button class="btn2">Change password</button></div></form></section>
+    <div><button class="btn2" data-act="logout">Sign out</button></div>`;
+  } else if (tab === 'engines') {
+    const e = await api('/api/engines');
+    const { providers } = await api('/api/vault/providers');
+    body = `<section class="pn col"><div class="spread"><span class="lb okc">CODING AGENTS ON THIS COMPUTER</span><button class="btn2 sm" data-act="eng-refresh">Check again</button></div>
+    <span class="muted small">These run on the plans you already pay for. ${h(sysName())} starts them inside your project folders and hands them each task.</span>
+    <div class="grid">${['claude', 'codex'].map((k) => { const c = e.cli[k]; return `<div class="card"><div class="spread"><span class="hd" style="font-size:18px">${h(c.name)}</span><span class="mono small ${c.installed ? 'okc' : ''}" style="${c.installed ? '' : 'color:var(--amber)'}">${c.installed ? '✓ FOUND' : 'NOT FOUND'}</span></div>${c.installed ? `<span class="mono small" style="color:var(--mut)">${h(c.version || c.path)}</span><span class="muted small">${h(c.plan)}. If you haven’t signed in yet, open it once and sign in.</span>` : `<span class="muted small">Install it, open it once to sign in with your plan, then press Check again.</span><a href="${h(c.install)}" target="_blank" rel="noopener noreferrer" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none;align-self:flex-start">How to install ↗</a>`}</div>`; }).join('')}</div></section>
+    ${REMOTE ? '<section class="pn"><span class="muted small">Add API keys on your computer, so keys are never typed on a phone.</span></section>' : `<section class="pn col" style="max-width:860px"><span class="lb okc">ADD AN API KEY</span><span class="muted small">Paste any key. ${h(sysName())} recognizes the service and loads the models your key can use. Keys are encrypted and stored only on this computer. Engines connected by key show here now; using them for chats and tasks arrives in the next update.</span>
+    <form data-form="add-key" class="col" style="gap:10px"><label for="nk" class="sr">API key</label><input id="nk" name="key" type="password" class="inp mono" placeholder="Paste an API key" autocomplete="off">
+    <div class="row" style="gap:10px"><div class="field" style="flex:1 1 220px"><label class="lb" for="kp">SERVICE (AUTO-DETECTED IF BLANK)</label><select id="kp" name="provider" class="inp"><option value="">Detect from the key</option>${providers.map((p) => `<option value="${p.id}">${h(p.name)}</option>`).join('')}</select></div><div class="field" style="flex:2 1 260px"><label class="lb" for="kb">BASE URL (CUSTOM SERVICES ONLY)</label><input id="kb" name="baseUrl" class="inp mono" placeholder="https://api.example.com/v1"></div></div>
+    <div class="err" id="formErr"></div><div><button class="btn">Connect</button></div></form>
+    <div class="small muted">Where to get keys: ${providers.filter((p) => p.keyUrl).map((p) => `<a href="${h(p.keyUrl)}" target="_blank" rel="noopener noreferrer">${h(p.name)}</a>`).join(' · ')}</div></section>`}
+    ${e.keys.length ? `<section class="pn col"><span class="lb">CONNECTED BY KEY</span>${e.keys.map((k) => `<div class="card"><div class="spread"><span style="font-weight:600">${h(k.name)}</span><span class="mono small" style="color:var(--mut)">${h(k.mask)}</span><span style="display:flex;gap:6px"><button class="btn2 sm" data-act="key-refresh" data-id="${k.id}">Refresh models</button><button class="btn-danger" data-act="key-del" data-id="${k.id}">Disconnect</button></span></div>
+      ${k.models.length ? `<div class="tabs">${k.models.slice(0, 60).map((m) => { const off = k.disabledModels.includes(m); return `<button class="chip${off ? '' : ' on'}" style="min-height:32px;font-size:12px" data-act="key-model" data-id="${k.id}" data-v="${h(m)}" aria-pressed="${!off}">${off ? '' : '✓ '}${h(m)}</button>`; }).join('')}${k.models.length > 60 ? `<span class="muted small">+${k.models.length - 60} more</span>` : ''}</div>` : `<span class="muted small">${h(k.note || 'No models listed.')}</span>`}</div>`).join('')}</section>` : ''}`;
+  } else if (tab === 'local') {
+    const l = await api('/api/local');
+    const rec = l.recommend;
+    body = `<section class="pn col" style="gap:8px"><span class="lb okc">FREE MODELS ON THIS COMPUTER</span><span class="muted small">Local models run through Ollama, a free app. They cost nothing per use and keep private data on your machine.</span>
+    <span class="small" style="color:#9FD8E8">${l.gpu.name ? `Detected: ${h(l.gpu.name)}${l.gpu.vramGB ? ` · about ${l.gpu.vramGB} GB ${l.gpu.shared ? 'shared memory' : 'of graphics memory'}` : ''}` : 'Couldn’t read the graphics card.'} · ${l.gpu.ramGB} GB system memory</span>
+    <span class="small">Ollama: ${l.running ? '<span class="okc">✓ running</span>' : l.installed ? '<span style="color:var(--amber)">installed but not open. Open the Ollama app.</span>' : `<span style="color:var(--amber)">not installed.</span> <a href="${l.download}" target="_blank" rel="noopener noreferrer">Download Ollama ↗</a>, open it once, then come back.`}</span></section>
+    <div class="grid">${l.sizes.map((s) => { const have = l.models.some((m) => m.name === s.model || m.name.startsWith(s.model)); return `<section class="pn col" style="gap:8px;${s.id === rec ? 'border-color:color-mix(in srgb,var(--a) 50%,transparent)' : ''}"><div class="spread"><span class="tag okc">${s.label.toUpperCase()}</span><span class="mono small" style="color:var(--mut)">${s.gb} GB DOWNLOAD</span></div>${s.id === rec ? '<span class="tag" style="align-self:flex-start;color:#03201C;background:var(--a);border-color:var(--a)">BEST FIT FOR THIS COMPUTER</span>' : ''}<span class="hd" style="font-size:19px">${h(s.name)}</span><span class="muted small">${h(s.good)}</span><span class="mono small" style="color:#9FD8E8">Needs about ${s.needs} GB of graphics memory</span>
+      ${have ? '<span class="mono small okc">✓ INSTALLED</span>' : `<button class="btn sm" data-act="pull" data-v="${h(s.model)}" ${l.running ? '' : 'disabled'}>Install</button><span class="mono small" id="pull-${s.model.replace(/[^\w]/g, '_')}" style="color:var(--mut)">${l.running ? '' : 'Open Ollama first'}</span>`}</section>`; }).join('')}</div>
+    ${l.models.length ? `<section class="pn col"><span class="lb">INSTALLED MODELS</span>${l.models.map((m) => `<div class="spread small"><span class="mono">${h(m.name)}</span><span class="mono" style="color:var(--mut)">${m.sizeGB} GB</span></div>`).join('')}</section>` : ''}`;
+  } else if (tab === 'files') {
+    const f = await api('/api/folders');
+    body = `<section class="pn col"><span class="lb okc">FOLDERS ${h(sysName().toUpperCase())} CAN USE</span><span class="muted small">${h(sysName())} only sees folders you add here. Projects can only be created inside a read & write folder.</span>
+    ${f.folders.length ? f.folders.map((x) => `<div class="spread" style="padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span style="min-width:0;flex:1 1 260px"><span style="font-weight:600">${h(x.name)}</span><br><span class="mono small" style="color:var(--mut);word-break:break-all">${h(x.path)}</span></span>
+      <label class="sr" for="fa-${x.id}">Access</label><select id="fa-${x.id}" class="inp" style="width:auto" data-change="folder-access" data-id="${x.id}"><option value="rw" ${x.access === 'rw' ? 'selected' : ''}>Read & write</option><option value="r" ${x.access === 'r' ? 'selected' : ''}>Read only</option><option value="off" ${x.access === 'off' ? 'selected' : ''}>Paused</option></select>
+      <span style="display:flex;gap:6px"><button class="btn2 sm" data-act="open-folder" data-path="${h(x.path)}">Open</button><button class="btn-danger" data-act="folder-del" data-id="${x.id}">Remove</button></span></div>`).join('') : '<span class="muted small">No folders yet.</span>'}
+    ${REMOTE ? '<span class="muted small">Add folders on your computer.</span>' : `<form data-form="add-folder" class="col" style="gap:10px"><div class="field"><label class="lb" for="fp">FOLDER PATH ON THIS COMPUTER</label><input id="fp" name="path" class="inp mono" placeholder="${h(f.home + f.sep)}Projects" required><span class="muted small">Tip: in Finder or File Explorer, right-click a folder and copy its path, then paste it here.</span></div>
+    <div class="field"><label class="lb" for="fac">ACCESS</label><select id="fac" name="access" class="inp" style="max-width:260px"><option value="rw">Read & write</option><option value="r">Read only</option></select></div><div class="err" id="formErr"></div><div><button class="btn">Add folder</button></div></form>`}</section>
+    <section class="pn col" style="border-color:rgba(255,196,107,.3)"><span class="lb" style="color:var(--amber)">ALWAYS TRUE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>System folders and security folders (like .ssh) can’t be added.</li><li>Every engine runs inside its project folder, with the project lock on (Guardrails).</li><li>Files are read on this computer. Only what a task needs goes to the engine you chose.</li></ul></section>`;
+  } else if (tab === 'look') {
+    const cur = (S.user.prefs || {}).theme || S.meta.theme;
+    body = `<section class="pn col"><span class="lb">COLOR THEME</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${Object.entries(THEMES).map(([k, t]) => `<button class="card" data-act="theme" data-v="${k}" aria-pressed="${cur === k}" style="text-align:left;color:var(--ink);${cur === k ? 'border:2px solid ' + t[1] : ''}"><span style="display:flex;gap:6px"><span style="width:26px;height:26px;border-radius:50%;background:${t[1]};box-shadow:0 0 12px ${t[1]}"></span><span style="width:26px;height:26px;border-radius:50%;background:${t[2]}"></span></span><span>${t[0]}</span></button>`).join('')}</div></section>`;
+  } else if (tab === 'guard') {
+    const s = await api('/api/settings');
+    const g = s.guard;
+    const dis = admin ? '' : 'disabled';
+    body = `<section class="pn col" style="max-width:820px"><span class="lb" style="color:var(--amber)">GUARDRAILS${admin ? '' : ' · SET BY YOUR ADMIN'}</span>
+    <div class="spread"><span><b>Project lock</b><br><span class="muted small">Writes a locked settings file into each project so Claude Code stays inside it. Codex always runs in its workspace sandbox.${S.meta.platform === 'win32' ? ' Note: Claude Code’s sandbox isn’t available on native Windows; the permission rules still apply.' : ''}</span></span>${sw(g.projectLock, `data-act="guard" data-k="projectLock" data-v="${g.projectLock ? 0 : 1}" aria-label="Project lock" ${dis}`)}</div>
+    <div class="spread"><span><b>Auto-start the next task on handoff</b><br><span class="muted small">Projects can still turn this off one by one.</span></span>${sw(s.features.autoRun, `data-act="feature" data-k="autoRun" data-v="${s.features.autoRun ? 0 : 1}" aria-label="Auto-start" ${dis}`)}</div>
+    <div class="field"><label class="lb" for="mp">TASKS RUNNING AT THE SAME TIME</label><select id="mp" class="inp" style="max-width:200px" data-change="guard-max" ${dis}>${[1, 2, 3, 4, 6, 8].map((n) => `<option ${g.maxParallel === n ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="muted small">Fewer runs at once makes your plan limits last longer.</span></div>
+    <div class="field"><label class="lb" for="cpm">CLAUDE CODE PERMISSION MODE</label><select id="cpm" class="inp" style="max-width:320px" data-change="guard-cpm" ${dis}>${[['acceptEdits', 'Edit files, ask for anything else (recommended)'], ['dontAsk', 'Refuse anything not pre-approved'], ['plan', 'Plan only, no changes'], ['default', 'Default']].map(([v, l]) => `<option value="${v}" ${g.claudePermissionMode === v ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="muted small">Unattended runs can’t answer questions, so anything that needs approval is skipped and noted in the log.</span></div>
+    <div class="field"><label class="lb" for="cs">CODEX SANDBOX</label><select id="cs" class="inp" style="max-width:320px" data-change="guard-cs" ${dis}><option value="workspace-write" ${g.codexSandbox === 'workspace-write' ? 'selected' : ''}>Edit inside the project only (recommended)</option><option value="read-only" ${g.codexSandbox === 'read-only' ? 'selected' : ''}>Read only</option></select></div></section>`;
+  } else if (tab === 'data') {
+    const s = await api('/api/settings');
+    body = `<div class="row"><section class="pn col" style="flex:1.3 1 340px"><span class="lb okc">SAVED ON THIS COMPUTER</span><span class="mono small" style="word-break:break-all">${h(s.dataDir)}</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Your account, chats, projects list, runs and logs</li><li>API keys, encrypted with a key that never leaves this computer</li><li>Project files stay in the folders you chose</li></ul><span class="muted small">AI requests go straight from this computer to the engines you use. Nothing passes through a ${h(sysName())} server.</span></section>
+    <section class="pn col" style="flex:1 1 300px"><span class="lb">YOUR DATA, YOUR CALL</span>${REMOTE ? '<span class="muted small">Export or delete your data from Jarvis on your computer.</span>' : '<a href="/api/export" class="btn2" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" download>Export my data</a><button class="btn-danger" data-act="delete-account">Delete my account</button>'}<span class="muted small">Deleting removes your account, keys, folders list and chats from ${h(sysName())}. Your project folders and files stay on your computer.</span></section></div>`;
+  } else if (tab === 'phone' && admin && !REMOTE) {
+    body = await vPhone();
+  } else if (tab === 'admin' && admin) {
+    body = await vAdmin();
+  }
+  return `<h1 class="h1">Settings</h1><div class="tabs" role="group" aria-label="Settings sections">${tabs.map(([k, l]) => `<a href="#/settings/${k}" class="chip${tab === k ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${l}</a>`).join('')}</div>${body}`;
+}
+
+async function vAdmin() {
+  const a = await api('/api/admin');
+  const s = a.settings, sy = a.system;
+  return `<section class="pn col"><span class="lb okc">ADMIN DASHBOARD</span>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${[['USERS', sy.totals.users], ['PROJECTS', sy.totals.projects], ['RUNS', sy.totals.runs], ['CHATS', sy.totals.chats]].map(([l, n]) => `<div class="card"><span class="lb">${l}</span><span class="mono" style="font-size:28px;color:var(--a)">${n}</span></div>`).join('')}</div></section>
+  <section class="pn col"><span class="lb">USERS</span><div class="tablewrap"><table><thead><tr><th>EMAIL</th><th>NAME</th><th>ROLE</th><th>STATUS</th><th>LAST SIGN-IN</th><th>PROJECTS</th><th></th></tr></thead><tbody>${a.users.map((u) => `<tr><td>${h(u.email)}${u.id === S.user.id ? ' <span class="tag okc">YOU</span>' : ''}</td><td>${h(u.name || '—')}</td>
+    <td><label class="sr" for="ur-${u.id}">Role</label><select id="ur-${u.id}" class="inp" style="width:auto;min-height:36px" data-change="admin-role" data-id="${u.id}"><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option><option value="member" ${u.role === 'member' ? 'selected' : ''}>Member</option></select></td>
+    <td>${u.disabled ? '<span class="tag" style="color:var(--red)">OFF</span>' : '<span class="tag okc">ACTIVE</span>'}</td><td class="mono small">${u.lastLogin ? ago(u.lastLogin) : 'never'}</td><td class="mono small">${u.projects}</td>
+    <td style="white-space:nowrap">${u.id === S.user.id ? '' : `<button class="btn2 sm" data-act="admin-disable" data-id="${u.id}" data-v="${u.disabled ? 0 : 1}">${u.disabled ? 'Turn on' : 'Turn off'}</button> <button class="btn-danger" data-act="admin-remove" data-id="${u.id}">Remove</button>`}</td></tr>`).join('')}</tbody></table></div></section>
+  <div class="row"><section class="pn col" style="flex:1 1 340px"><span class="lb">SIGN-UPS</span><div class="tabs">${[['open', 'Open'], ['invite', 'Invite only'], ['closed', 'Closed']].map(([v, l]) => `<button class="chip${s.registration === v ? ' on' : ''}" aria-pressed="${s.registration === v}" data-act="admin-reg" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="spread"><span class="lb">INVITE CODES</span><button class="btn2 sm" data-act="admin-invite">New invite code</button></div>
+    ${a.invites.length ? a.invites.map((i) => `<div class="spread small"><span class="mono">${h(i.code)}</span><span class="mono" style="color:var(--mut)">${i.usedBy ? 'USED' : 'UNUSED'} · ${ago(i.createdAt)}</span><button class="btn-danger" data-act="admin-uninvite" data-v="${h(i.code)}">Revoke</button></div>`).join('') : '<span class="muted small">No invite codes yet.</span>'}</section>
+  <section class="pn col" style="flex:1 1 340px"><span class="lb">BRANDING</span><form data-form="admin-brand" class="col" style="gap:10px"><div class="field"><label class="lb" for="sn">ASSISTANT NAME</label><input id="sn" name="sysName" class="inp" value="${h(s.sysName)}" maxlength="24"></div>
+    <div class="field"><label class="lb" for="dt">DEFAULT THEME FOR NEW USERS</label><select id="dt" name="theme" class="inp">${Object.entries(THEMES).map(([k, t]) => `<option value="${k}" ${s.theme === k ? 'selected' : ''}>${t[0]}</option>`).join('')}</select></div><div><button class="btn sm">Save</button></div></form></section></div>
+  <section class="pn col"><span class="lb">FEATURES</span>
+    <div class="spread"><span>Chats</span>${sw(s.features.chats, `data-act="feature" data-k="chats" data-v="${s.features.chats ? 0 : 1}" aria-label="Chats"`)}</div>
+    <div class="spread"><span>Auto-start tasks on handoff</span>${sw(s.features.autoRun, `data-act="feature" data-k="autoRun" data-v="${s.features.autoRun ? 0 : 1}" aria-label="Auto-start"`)}</div>
+    <span class="muted small">Guardrails live in their own tab.</span></section>
+  <section class="pn col"><div class="spread"><span class="lb">SYSTEM</span><button class="btn2 sm" data-act="admin-open-data">Open data folder</button></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">${[['Version', sy.version], ['Node', sy.node], ['Platform', sy.platform], ['Address', 'localhost:' + sy.port], ['Running for', sy.uptimeMin + ' min'], ['Claude Code', sy.claude.installed ? sy.claude.version || 'found' : 'not found'], ['Codex', sy.codex.installed ? sy.codex.version || 'found' : 'not found']].map(([k, v]) => `<div class="card" style="gap:2px"><span class="lb">${k}</span><span class="mono small" style="word-break:break-all">${h(v)}</span></div>`).join('')}<div class="card" style="gap:2px"><span class="lb">Data folder</span><span class="mono small" style="word-break:break-all">${h(sy.dataDir)}</span></div></div></section>
+  <section class="pn col"><span class="lb">ACTIVITY</span>${a.activity.length ? `<div class="tablewrap"><table><thead><tr><th>WHEN</th><th>WHO</th><th>WHAT</th></tr></thead><tbody>${a.activity.map((x) => `<tr><td class="mono small">${ago(x.at)}</td><td class="small">${h(x.email || '—')}</td><td class="small">${h(x.text)}</td></tr>`).join('')}</tbody></table></div>` : '<span class="muted small">Nothing yet.</span>'}</section>`;
+}
+
+// ---------- phone access (computer only) ----------
+async function vPhone() {
+  const st = await api('/api/phone');
+  let qr = '';
+  if (st.enabled && st.link && window.qrcode) { try { const q = window.qrcode(0, 'M'); q.addData(st.link); q.make(); qr = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); } catch {} }
+  const state = !st.enabled ? '<span class="mono small" style="color:var(--mut)">OFF</span>' : st.connected ? '<span class="mono small okc">\u25cf CONNECTED</span>' : `<span class="mono small" style="color:var(--amber)">CONNECTING\u2026 ${h(st.error || '')}</span>`;
+  return `<section class="pn col" style="max-width:860px"><div class="spread"><span><b>Phone access</b><br><span class="muted small">Use ${h(sysName())} from your phone or any browser, anywhere. Your computer must be on with ${h(sysName())} running.</span></span>${sw(st.enabled, `data-act="phone-on" data-v="${st.enabled ? 0 : 1}" aria-label="Phone access"`)}</div>${state}</section>
+  ${st.enabled ? `<div class="row"><section class="pn col" style="flex:0 1 300px;align-items:center;text-align:center"><span class="lb okc">SCAN WITH YOUR PHONE</span><div class="qrbox">${qr || '<span class="muted small">QR code unavailable. Use the link.</span>'}</div><span class="muted small">Point your phone\u2019s camera at the code and open the link. Then tap Share \u203a Add to Home Screen.</span></section>
+  <section class="pn col" style="flex:1 1 340px"><span class="lb">OR OPEN THIS LINK ON THE DEVICE</span><span class="mono small" style="word-break:break-all;color:var(--mut)">${h(st.link.replace(/#pair=.*/, '#pair=\u2022\u2022\u2022\u2022\u2022\u2022'))}</span><div><button class="btn2 sm" data-act="phone-copy" data-v="${h(st.link)}">Copy link</button></div>
+  <span class="muted small">Treat this link like a key: anyone with it reaches your sign-in screen (they still need your password).</span>
+  <span class="lb" style="margin-top:8px">PAIRED DEVICES</span>${st.devices.length ? st.devices.map((x) => `<div class="spread small"><span>${h(x.name)}</span><span class="mono" style="color:var(--mut)">last seen ${ago(x.lastSeen)}</span></div>`).join('') : '<span class="muted small">None yet.</span>'}
+  <div><button class="btn-danger" data-act="phone-reset">Sign out all phones</button></div></section></div>
+  <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}`;
+}
+
+// ---------- help ----------
+function vHelp() {
+  const n = sysName();
+  const items = [
+    ['Getting started', `Follow the setup steps on Home: connect an engine (Claude Code or Codex), give ${n} a folder, create a project, and run a task.`],
+    ['How tasks work', `Each task is a card: what to do, which files to read, where to save, and what "done" means. ${n} starts the engine you picked inside the project folder and hands it the card. The engine writes a handoff note in 02_handoffs when it’s finished.`],
+    ['Handoffs and chaining', `When a task can start only after others, tick them under "Start after these tasks hand off". The moment a handoff note appears, ${n} starts the next task. Turn this off per project with the switch on the task board.`],
+    ['Pilots', 'Tick "Pilot first" and the engine makes only 2 examples, then stops for your look. Run it again without the pilot box to do the rest.'],
+    ['Project handbook', `On any project, press "Write the project handbook". The engine reads the folder and writes 00_brief/HANDBOOK.md: what it is, how it’s built, how to run and fix it. That file becomes ${n}’s memory for the project.`],
+    ['Chats', `Chats run on Claude Code or Codex on this computer. Attach a project to give the chat that project’s files and rules.`],
+    ['Folders and safety', `${n} only sees folders you add in Settings, Files & folders. Each run is locked to its project folder (Guardrails).`],
+    ['Local models', 'Settings, Local models. Install Ollama, then install the size marked best fit for your computer.'],
+    ['Usage', `Your plans don’t share their remaining limits with other apps, so ${n} tracks what it ran: runs, time and tokens.`],
+    ['Your data', `Everything is saved on this computer. Settings, Your data shows where, and lets you export or delete it.`],
+    ['Admin', 'The first account is the admin. Admins manage users, sign-ups, invite codes, branding, phone access and guardrails in Settings.'],
+    ['Phone and other devices', `Admins can turn on Settings, Phone and scan the QR code with a phone. ${n} then works from the phone anywhere, as long as this computer is on with ${n} running. Messages are encrypted end to end.`]
+  ];
+  return `<div class="spread"><h1 class="h1">How to use ${h(n)}</h1><button class="btn2" data-act="tour-start">Replay the intro tour</button></div>
+  <div class="col" style="gap:8px">${items.map(([t, b]) => `<details class="pn"><summary class="hd" style="cursor:pointer;font-size:16px">${h(t)}</summary><p class="muted" style="margin:12px 0 0">${h(b)}</p></details>`).join('')}</div>`;
+}
+
+// ---------- events ----------
+document.addEventListener('submit', async (ev) => {
+  const f = ev.target.closest('form[data-form]'); if (!f) return;
+  ev.preventDefault();
+  const kind = f.dataset.form; const fd = new FormData(f); const v = Object.fromEntries(fd.entries());
+  const errEl = f.querySelector('.err');
+  const fail = (e) => { if (errEl) errEl.textContent = e.message; else toast(e.message); };
+  const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
+  try {
+    if (kind === 'register') {
+      S.signup.email = v.email;
+      if (v.password !== v.password2) throw new Error('The two passwords don\u2019t match.');
+      try { const r = await api('/api/auth/register', { method: 'POST', body: { email: v.email, password: v.password, invite: v.invite } }); S.user = r.user; S.meta.hasUsers = true; connect(); location.hash = '/'; render(); }
+      catch (e) { if (e.data && e.data.needInvite && !S.signup.needInvite) { S.signup.needInvite = true; renderSignup(); document.getElementById('formErr').textContent = e.message; } else throw e; }
+    } else if (kind === 'login') {
+      const r = await api('/api/auth/login', { method: 'POST', body: v });
+      S.user = r.user; setTheme((S.user.prefs || {}).theme || S.meta.theme); connect(); location.hash = '/home'; render();
+    } else if (kind === 'cmd') {
+      const text = (v.text || '').trim(); if (!text) return;
+      const eng = await engineChoices(); const pref = (S.user.prefs || {}).defaultEngine || 'claude';
+      const engine = eng.cli[pref].installed ? pref : eng.cli.claude.installed ? 'claude' : eng.cli.codex.installed ? 'codex' : '';
+      if (!engine) { toast('Connect Claude Code or Codex first.'); go('settings/engines'); return; }
+      const r = await api('/api/chats', { method: 'POST', body: { engine, text } }); go('chats/' + r.id);
+    } else if (kind === 'chat-send') {
+      await api(`/api/chats/${f.dataset.id}/send`, { method: 'POST', body: { text: v.text } }); render(true);
+    } else if (kind === 'new-project') {
+      const r = await api('/api/projects', { method: 'POST', body: { name: v.name, parent: v.parent } }); toast('Project created.'); go('project/' + r.id);
+    } else if (kind === 'adopt-project') {
+      try { const r = await api('/api/projects', { method: 'POST', body: { adopt: true, path: v.path } }); toast('Folder added as a project.'); go('project/' + r.id); } catch (e) { document.getElementById('formErr2').textContent = e.message; }
+    } else if (kind === 'add-task') {
+      const deps = fd.getAll('dep');
+      const runNow = ev.submitter && ev.submitter.value === 'run';
+      const r = await api(`/api/projects/${f.dataset.id}/tasks`, { method: 'POST', body: { title: v.title, engine: v.engine, goal: v.goal, inputs: v.inputs, outputs: v.outputs, checks: v.checks, dependsOn: deps, pilot: !!v.pilot } });
+      if (runNow && !deps.length) { try { await api(`/api/projects/${f.dataset.id}/tasks/${r.task.id}/run`, { method: 'POST' }); toast(`${r.task.id} started.`); } catch (e) { toast(e.message); } }
+      else toast(deps.length ? `${r.task.id} added. It starts when ${deps.join(', ')} hand off.` : `${r.task.id} added to the board.`);
+      render();
+    } else if (kind === 'profile') {
+      const r = await api('/api/profile', { method: 'POST', body: { name: v.name, prefs: { defaultEngine: v.defaultEngine, style: v.style } } }); S.user = r.user; toast('Saved.'); render(true);
+    } else if (kind === 'chpw') {
+      await api('/api/auth/password', { method: 'POST', body: { old: v.old, password: v.password } }); toast('Password changed.'); f.reset();
+    } else if (kind === 'add-key') {
+      try { const r = await api('/api/vault', { method: 'POST', body: v }); toast(`Connected ${r.entry.name}. ${r.entry.models.length} models found.`); S.cache.eng = null; render(); }
+      catch (e) { fail(e); }
+    } else if (kind === 'add-folder') {
+      const r = await api('/api/folders', { method: 'POST', body: v }); if (r.warn) toast(r.warn); render();
+    } else if (kind === 'admin-brand') {
+      await api('/api/admin/settings', { method: 'POST', body: { sysName: v.sysName, theme: v.theme } }); S.meta.sysName = v.sysName; document.title = v.sysName; toast('Saved.'); render();
+    } else if (kind === 'admin-email') {
+      await api('/api/admin/settings', { method: 'POST', body: { email: { provider: v.on ? 'resend' : 'none', apiKey: v.apiKey, from: v.from } } }); toast('Saved.'); render();
+    } else if (kind === 'admin-google') {
+      await api('/api/admin/settings', { method: 'POST', body: { googleClientId: v.googleClientId } }); toast('Saved.');
+    }
+  } catch (e) { fail(e); }
+  finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
+});
+
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, d = b.dataset;
+  try {
+    if (a === 'retry') { boot(); }
+    else if (a === 'unpair') { if (!confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; LS.set('pair', null); LS.set('token', null); if (RL) RL.close(); RL = null; S.user = null; pairScreen(); }
+    else if (a === 'phone-on') { await api('/api/phone', { method: 'POST', body: { enabled: d.v === '1' } }); render(true); if (d.v === '1') setTimeout(() => render(true), 2500); }
+    else if (a === 'phone-reset') { if (!confirmBox('Sign out every paired phone? They\u2019ll need to scan the new QR code.')) return; await api('/api/phone/reset', { method: 'POST' }); toast('All phones signed out. New QR code ready.'); render(true); setTimeout(() => render(true), 2500); }
+    else if (a === 'phone-copy') { try { await navigator.clipboard.writeText(d.v); toast('Link copied. Open it on your phone.'); } catch { toast('Couldn\u2019t copy. Select the link and copy it.'); } }
+    else if (a === 'ob-use') { const o = S.ob.uses; const i = o.indexOf(d.v); i >= 0 ? o.splice(i, 1) : o.push(d.v); renderOnboarding(); }
+    else if (a === 'ob-have') { const o = S.ob.have; const i = o.indexOf(d.v); i >= 0 ? o.splice(i, 1) : o.push(d.v); renderOnboarding(); }
+    else if (a === 'ob-pref') { S.ob.prefs[d.k] = d.v; renderOnboarding(); }
+    else if (a === 'ob-back') { S.ob.step--; renderOnboarding(); }
+    else if (a === 'ob-next') {
+      const nm = document.querySelector('[data-ob=name]'); if (nm) S.ob.name = nm.value;
+      if (S.ob.step < 2) { S.ob.step++; renderOnboarding(); return; }
+      const r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs } });
+      S.user = r.user; location.hash = '/home'; render();
+    }
+    else if (a === 'tour-next') tourGo(S.tour + 1);
+    else if (a === 'tour-back') tourGo(S.tour - 1);
+    else if (a === 'tour-skip') tourGo(99);
+    else if (a === 'tour-start') { S.tour = 0; go('home'); render(); }
+    else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; LS.set('token', null); if (S.es) S.es.close(); location.hash = '/'; render(); }
+    else if (a === 'mic') toggleMic();
+    else if (a === 'chat-new') { const eng = await engineChoices(); const pref = (S.user.prefs || {}).defaultEngine || 'claude'; const engine = eng.cli[pref].installed ? pref : (eng.cli.claude.installed ? 'claude' : 'codex'); const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
+    else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
+    else if (a === 'chat-del') { if (!confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
+    else if (a === 'proj-auto') { await api('/api/projects/' + d.id, { method: 'PATCH', body: { auto: d.v === '1' } }); render(true); }
+    else if (a === 'proj-archive') { if (!confirmBox('Remove this project from Jarvis? Its folder and files stay on your computer.')) return; await api('/api/projects/' + d.id, { method: 'DELETE' }); go('projects'); }
+    else if (a === 'task-run') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); toast(`${d.t} started.`); render(true); }
+    else if (a === 'task-done') { await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'PATCH', body: { status: 'done' } }); render(true); }
+    else if (a === 'task-del') { if (!confirmBox(`Delete ${d.t}?`)) return; await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'DELETE' }); render(true); }
+    else if (a === 'handbook') { const eng = document.getElementById('te'); await api(`/api/projects/${d.id}/handbook`, { method: 'POST', body: { engine: eng ? eng.value : 'claude' } }); toast('Handbook task started.'); render(true); }
+    else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
+    else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
+    else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); render(true); }
+    else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
+    else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
+    else if (a === 'key-model') { await api(`/api/vault/${d.id}/model`, { method: 'POST', body: { model: d.v } }); render(true); }
+    else if (a === 'pull') { b.disabled = true; await api('/api/local/pull', { method: 'POST', body: { model: d.v } }); toast('Download started. You can keep using the app.'); }
+    else if (a === 'folder-del') { await api('/api/folders/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'theme') { setTheme(d.v); const r = await api('/api/profile', { method: 'POST', body: { prefs: { theme: d.v } } }); S.user = r.user; render(true); }
+    else if (a === 'guard') { await api('/api/admin/settings', { method: 'POST', body: { guard: { [d.k]: d.v === '1' } } }); render(true); }
+    else if (a === 'feature') { await api('/api/admin/settings', { method: 'POST', body: { features: { [d.k]: d.v === '1' } } }); S.meta.features[d.k] = d.v === '1'; render(true); }
+    else if (a === 'delete-account') { if (!confirmBox('Delete your account? This can’t be undone. Your project folders stay on your computer.')) return; await api('/api/account', { method: 'DELETE' }); S.user = null; location.hash = '/'; boot(); }
+    else if (a === 'admin-reg') { await api('/api/admin/settings', { method: 'POST', body: { registration: d.v } }); S.meta.registration = d.v; render(true); }
+    else if (a === 'admin-invite') { const r = await api('/api/admin/invites', { method: 'POST', body: {} }); toast('Invite code: ' + r.code); render(true); }
+    else if (a === 'admin-uninvite') { await api('/api/admin/invites/' + d.v, { method: 'DELETE' }); render(true); }
+    else if (a === 'admin-disable') { await api('/api/admin/users/' + d.id, { method: 'PATCH', body: { disabled: d.v === '1' } }); render(true); }
+    else if (a === 'admin-remove') { if (!confirmBox('Remove this user? Their keys and chats are deleted. Their project folders stay on this computer.')) return; await api('/api/admin/users/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'admin-open-data') { await api('/api/admin/open-data', { method: 'POST' }); }
+  } catch (e) { toast(e.message); }
+});
+
+document.addEventListener('change', async (ev) => {
+  const el = ev.target; const k = el.dataset.change; if (!k) return;
+  try {
+    if (k === 'chat-engine') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { engine: el.value } }); render(true); }
+    else if (k === 'chat-project') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { projectId: el.value } }); render(true); }
+    else if (k === 'folder-access') { await api('/api/folders/' + el.dataset.id, { method: 'PATCH', body: { access: el.value } }); toast('Access updated.'); }
+    else if (k === 'guard-max') { await api('/api/admin/settings', { method: 'POST', body: { guard: { maxParallel: Number(el.value) } } }); toast('Saved.'); }
+    else if (k === 'guard-cpm') { await api('/api/admin/settings', { method: 'POST', body: { guard: { claudePermissionMode: el.value } } }); toast('Saved.'); }
+    else if (k === 'guard-cs') { await api('/api/admin/settings', { method: 'POST', body: { guard: { codexSandbox: el.value } } }); toast('Saved.'); }
+    else if (k === 'admin-role') { await api('/api/admin/users/' + el.dataset.id, { method: 'PATCH', body: { role: el.value } }); toast('Role updated.'); render(true); }
+  } catch (e) { toast(e.message); render(true); }
+});
+
+function confirmBox(text) { return window.confirm(text); }
+
+// ---------- voice input (browser speech recognition, where available) ----------
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('Voice input isn’t available in this browser. Chrome and Edge support it.'); return; }
+  if (S.mic) { S.mic.stop(); S.mic = null; render(true); return; }
+  const rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true;
+  rec.onresult = (e) => { const t = Array.from(e.results).map((r) => r[0].transcript).join(' '); const inp = document.getElementById('cmdIn'); if (inp) inp.value = t; };
+  rec.onend = () => { S.mic = null; const inp = document.getElementById('cmdIn'); const m = document.querySelector('.mic'); if (m) m.classList.remove('live'); if (inp && inp.value.trim()) inp.form.requestSubmit(); };
+  rec.onerror = () => { S.mic = null; };
+  S.mic = rec; rec.start(); const m = document.querySelector('.mic'); if (m) m.classList.add('live');
+}
+
+boot();
