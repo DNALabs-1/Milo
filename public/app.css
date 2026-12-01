@@ -141,3 +141,27 @@ main{width:100%}
 @keyframes ctlpulse{50%{box-shadow:0 0 22px rgba(255,90,70,.35)}}
 .ctlcheck{border-color:rgba(255,110,90,.4)!important}
 .protag{color:#FFD27A;border-color:rgba(255,210,122,.5)!important;background:rgba(255,210,122,.08)}
+.navsec{display:block;margin:12px 0 4px 12px;font-size:10px}
+.mytab .tabico{width:20px;text-align:center;font-size:14px;color:var(--a)}
+.mytab.add{opacity:.7}
+.tabico.big{color:var(--a);margin-right:4px}
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.widget{display:flex;flex-direction:column;gap:10px;min-width:0}
+.w-s{grid-column:span 1}.w-m{grid-column:span 2}.w-l{grid-column:1/-1}
+.wbig{font-family:"Space Grotesk",Inter,sans-serif;font-size:40px;line-height:1;color:var(--a)}
+.wchart{width:100%;height:auto;color:var(--ink);font-family:"JetBrains Mono",monospace;font-size:11px}
+.wchart text{fill:var(--mut)}
+.wnote{white-space:normal;line-height:1.6;color:var(--ink2)}
+.wcheck{display:flex;gap:10px;align-items:center;padding:4px 0;cursor:pointer}
+.wcheck input{width:18px;height:18px;accent-color:var(--a)}
+.wcheck .done{text-decoration:line-through;color:var(--mut)}
+.wlink{display:block;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 8%,transparent)}
+.wreport{white-space:pre-wrap;line-height:1.55;max-height:420px;overflow:auto;font-size:14px;color:var(--ink2)}
+.wreport.err{color:var(--amber)}
+.wtools{display:flex;gap:4px}
+.iconbtn{min-width:30px;height:30px;border-radius:8px;border:1px solid color-mix(in srgb,var(--a) 25%,transparent);background:transparent;color:var(--ink);font-size:13px}
+.iconbtn:disabled{opacity:.3}
+.iconbtn.danger{color:var(--red);border-color:rgba(255,138,122,.4)}
+.aibuild{border-color:color-mix(in srgb,var(--a) 35%,transparent)}
+@media (max-width:900px){.wgrid{grid-template-columns:1fr 1fr}.w-m,.w-l{grid-column:1/-1}}
+@media (max-width:700px){.navsec{display:none}.wgrid{grid-template-columns:1fr}.w-s,.w-m,.w-l{grid-column:1/-1}}

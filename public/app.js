@@ -78,14 +78,14 @@ async function boot() {
   S.user = S.meta.user;
   setTheme(S.meta.theme);
   document.title = sysName();
-  if (S.user) { connect(); seedCtl(); }
+  if (S.user) { connect(); seedCtl(); await loadBoards(); }
   render();
 }
 function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -110,6 +110,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
   S_es.addEventListener('install', (e) => { const d = JSON.parse(e.data); toast(d.status === 'done' ? `${d.tool} installed.` : `${d.tool} didn\u2019t install. Open Settings \u203a Engines for details.`); S.cache.eng = null; softRefresh(); });
   S_es.addEventListener('repo', (e) => { const d = JSON.parse(e.data); toast(d.ok ? `${d.full} is ready.` : `${d.full}: ${d.error}`); if (route()[1] === 'repos') softRefresh(); });
+  S_es.addEventListener('board', (e) => { const d = JSON.parse(e.data); if (d.built !== undefined) toast(d.built ? `Added ${d.built} widget${d.built === 1 ? '' : 's'}.` : d.error); if (route()[0] === 'tab' && route()[1] === d.id) softRefresh(); });
   S_es.addEventListener('control', () => { if (route()[1] === 'control') softRefresh(); });
   S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); trackCtl(r); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
   S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
@@ -173,6 +174,7 @@ async function render(soft) {
     else if (view === 'playbook') html = await vPlaybook();
     else if (view === 'settings') html = await vSettings(r[1] || 'account');
     else if (view === 'help') html = vHelp();
+    else if (view === 'tab') html = await vTab(r[1]);
     else html = await vHome();
   } catch (e) { html = `<div class="pn err">${h(e.message)}</div>`; }
   const scroll = window.scrollY;
@@ -189,7 +191,8 @@ function shell(view, inner) {
   return `<div class="shell">
 <nav class="side pn" aria-label="Main">
   <div class="brand">${orb(40, true)}<div><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.user.role === 'admin' ? 'ADMIN' : 'AI DASHBOARD'}</div></div></div>
-  <div class="navlist">${items.map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${svg(ICON[k])}<span>${l}</span></a>`).join('')}</div>
+  <div class="navlist">${items.map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${svg(ICON[k])}<span>${l}</span></a>`).join('')}
+  <span class="navsec lb">MY TABS</span>${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<a href="#" data-act="tab-new" class="mytab add"><span class="tabico" aria-hidden="true">+</span><span>New tab</span></a></div>
   <a href="#/projects/new" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">New project</a>
   <a href="#/help" class="btn2 sm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">How to use</a>
 </nav>
@@ -598,6 +601,72 @@ async function vAdmin() {
   <section class="pn col"><span class="lb">ACTIVITY</span>${a.activity.length ? `<div class="tablewrap"><table><thead><tr><th>WHEN</th><th>WHO</th><th>WHAT</th></tr></thead><tbody>${a.activity.map((x) => `<tr><td class="mono small">${ago(x.at)}</td><td class="small">${h(x.email || '—')}</td><td class="small">${h(x.text)}</td></tr>`).join('')}</tbody></table></div>` : '<span class="muted small">Nothing yet.</span>'}</section>`;
 }
 
+// ---------- My tabs (custom dashboards) ----------
+async function loadBoards() { try { S.boards = (await api('/api/boards')).boards; } catch { S.boards = []; } }
+const WTYPES = { stat: 'Number', chart: 'Graph', report: 'Daily report', checklist: 'Checklist', note: 'Note', links: 'Links', project: 'Project card' };
+function chartSvg(points, kind) {
+  if (!points || !points.length) return '<span class="muted small">No data yet.</span>';
+  const W = 600, H = 180, pad = 26, max = Math.max(1, ...points.map((p) => p.value));
+  const x = (i) => pad + (points.length === 1 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (points.length - 1));
+  const y = (v) => H - pad - (v / max) * (H - 2 * pad);
+  let marks = '';
+  if (kind === 'bar') { const bw = Math.max(6, (W - 2 * pad) / points.length * 0.6); marks = points.map((p, i) => { const cx = pad + (i + 0.5) * (W - 2 * pad) / points.length; return `<rect x="${cx - bw / 2}" y="${y(p.value)}" width="${bw}" height="${H - pad - y(p.value)}" rx="3" fill="var(--a)" opacity=".85"><title>${h(p.label)}: ${p.value}</title></rect><text x="${cx}" y="${H - 8}" text-anchor="middle">${h(p.label.slice(0, 10))}</text>`; }).join(''); }
+  else { const pts = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' '); marks = `<polyline points="${pts}" fill="none" stroke="var(--a)" stroke-width="2.5"/><polygon points="${x(0)},${H - pad} ${pts} ${x(points.length - 1)},${H - pad}" fill="var(--a)" opacity=".08"/>` + points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="3" fill="var(--a)"><title>${h(p.label)}: ${p.value}</title></circle>${points.length <= 14 || i % Math.ceil(points.length / 7) === 0 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${h(p.label.slice(0, 8))}</text>` : ''}`).join(''); }
+  return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart"><line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="currentColor" opacity=".2"/><text x="${pad}" y="14" opacity=".6">${fmtN(max)}</text>${marks}</svg>`;
+}
+function widgetHtml(w, i, n, edit) {
+  const d = w.data || {}, c = w.cfg;
+  let body = '';
+  if (w.type === 'stat') body = `<span class="wbig">${h(c.source === 'manual' ? c.value || '—' : fmtN(d.value))}</span>${c.note ? `<span class="muted small">${h(c.note)}</span>` : ''}`;
+  if (w.type === 'chart') body = chartSvg(d.points, c.kind);
+  if (w.type === 'note') body = `<div class="wnote">${h(c.text || '').replace(/\n/g, '<br>')}</div>`;
+  if (w.type === 'checklist') body = c.items.length ? c.items.map((it, k) => `<label class="wcheck"><input type="checkbox" data-act="w-check" data-w="${w.id}" data-k="${k}" ${it.done ? 'checked' : ''}><span class="${it.done ? 'done' : ''}">${h(it.t)}</span></label>`).join('') : '<span class="muted small">No items.</span>';
+  if (w.type === 'links') body = c.items.length ? c.items.map((it) => `<a class="wlink" href="${h(it.url)}" target="_blank" rel="noopener noreferrer">${h(it.label || it.url)} \u2197</a>`).join('') : '<span class="muted small">No links.</span>';
+  if (w.type === 'project') body = d.project ? `<a href="#/project/${d.project.id}" class="hd" style="font-size:18px;color:var(--ink)">${h(d.project.name)}</a><span class="mono small">${d.project.done}/${d.project.tasks} DONE${d.project.running ? ' \u00b7 ' + d.project.running + ' RUNNING' : ''}${d.project.attention ? ' \u00b7 <span style="color:var(--amber)">' + d.project.attention + ' NEED A LOOK</span>' : ''}</span>${d.project.recent.map((t) => `<div class="spread small"><span>${h(t.id)} ${h(t.title)}</span>${statusTag(t.status)}</div>`).join('')}` : '<span class="muted small">Pick a project in edit.</span>';
+  if (w.type === 'report') body = `<span class="mono small" style="color:var(--mut)">${c.time ? 'DAILY AT ' + h(c.time) : 'ON DEMAND'}${d.engineName ? ' \u00b7 ' + h(d.engineName) : ''}${c.last && c.last.at ? ' \u00b7 LAST ' + ago(c.last.at).toUpperCase() : ''}</span>
+    ${d.running ? '<span class="typing">Writing the report\u2026</span>' : c.last && c.last.text ? `<div class="wreport${c.last.error ? ' err' : ''}">${h(c.last.text)}</div>` : '<span class="muted small">No report yet. Press Run now.</span>'}
+    <div><button class="btn2 sm" data-act="w-report" data-w="${w.id}" ${d.running ? 'disabled' : ''}>Run now</button></div>`;
+  const tools = edit ? `<span class="wtools"><button class="iconbtn" data-act="w-move" data-w="${w.id}" data-v="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move left">\u2190</button><button class="iconbtn" data-act="w-move" data-w="${w.id}" data-v="1" ${i === n - 1 ? 'disabled' : ''} aria-label="Move right">\u2192</button><button class="iconbtn" data-act="w-size" data-w="${w.id}" aria-label="Change size">${{ s: 'S', m: 'M', l: 'L' }[w.size]}</button><button class="iconbtn" data-act="w-edit" data-w="${w.id}" aria-label="Edit">\u270e</button><button class="iconbtn danger" data-act="w-del" data-w="${w.id}" aria-label="Delete">\u00d7</button></span>` : '';
+  return `<section class="pn widget w-${w.size}"><div class="spread"><span class="lb">${h(w.title || WTYPES[w.type])}</span>${tools}</div>${body}</section>`;
+}
+async function vTab(id) {
+  let res; try { res = await api('/api/boards/' + id); } catch { return '<div class="empty"><span class="muted">This tab was removed.</span></div>'; }
+  const b = res.board; S.board = b; S.boardMeta = { metrics: res.metrics, series: res.series };
+  const edit = !!S.tabEdit;
+  const eng = await engineChoices();
+  return `<div class="spread"><h1 class="h1"><span class="tabico big" aria-hidden="true">${h(b.icon)}</span> ${h(b.name)}</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="w-add">Add widget</button><button class="btn2 sm" data-act="tab-edit">${edit ? 'Done editing' : 'Edit tab'}</button></div></div>
+  ${edit ? `<section class="pn col" style="gap:10px"><div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:0 0 90px"><label class="lb" for="ti2">ICON</label><input id="ti2" class="inp" maxlength="4" value="${h(b.icon)}" data-change="tab-icon"></div><div class="field" style="flex:1 1 240px"><label class="lb" for="tn2">TAB NAME</label><input id="tn2" class="inp" value="${h(b.name)}" data-change="tab-name"></div><button class="btn-danger" data-act="tab-del">Delete tab</button></div></section>` : ''}
+  <section class="pn col aibuild"><span class="lb okc">BUILD WITH AI</span><form data-form="tab-ai" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:3 1 320px"><label class="lb" for="tai">DESCRIBE WHAT YOU WANT ON THIS TAB</label><input id="tai" name="text" class="inp" placeholder="e.g. A morning brief: what ran overnight, what needs me, a daily report at 7am, and my store's weekly numbers"></div>
+  <div class="field" style="flex:1 1 180px"><label class="lb" for="tae">ENGINE</label><select id="tae" name="engine" class="inp">${engOptions(eng.list || [], prefEngine(eng))}</select></div><button class="btn">Build it</button></form></section>
+  ${b.widgets.length ? `<div class="wgrid">${b.widgets.map((w, i) => widgetHtml(w, i, b.widgets.length, edit)).join('')}</div>` : `<div class="empty"><span class="hd" style="font-size:18px">An empty tab</span><span class="muted small">Add numbers, graphs, daily reports, checklists, notes, links or project cards. Or describe what you want above and ${h(sysName())} builds it.</span></div>`}
+  ${S.wEdit ? widgetForm(S.wEdit, eng) : ''}`;
+}
+function widgetForm(w, eng) {
+  const c = w.cfg || {}; const M = S.boardMeta || { metrics: {}, series: {} };
+  const t = w.type;
+  const opt = (obj, sel) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${h(v)}</option>`).join('');
+  return `<div class="overlay" role="dialog" aria-label="Widget"><form class="dialog col" data-form="w-save" style="gap:12px;max-width:560px;width:100%">
+  <span class="hd" style="font-size:20px">${w.id ? 'Edit widget' : 'Add a widget'}</span>
+  <div class="row" style="gap:10px"><div class="field" style="flex:1 1 160px"><label class="lb" for="wt">TYPE</label><select id="wt" name="type" class="inp" data-change="w-type" ${w.id ? 'disabled' : ''}>${opt(WTYPES, t)}</select></div><div class="field" style="flex:2 1 220px"><label class="lb" for="wti">TITLE</label><input id="wti" name="title" class="inp" value="${h(w.title || '')}" placeholder="${h(WTYPES[t])}"></div></div>
+  ${t === 'stat' ? `<div class="field"><label class="lb" for="wsrc">SHOWS</label><select id="wsrc" name="source" class="inp"><option value="metric" ${c.source !== 'manual' ? 'selected' : ''}>A number Milo tracks</option><option value="manual" ${c.source === 'manual' ? 'selected' : ''}>A number I type in</option></select></div>
+    <div class="field"><label class="lb" for="wm">MILO NUMBER</label><select id="wm" name="metric" class="inp">${opt(M.metrics, c.metric)}</select></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:1"><label class="lb" for="wv">MY NUMBER</label><input id="wv" name="value" class="inp" value="${h(c.value || '')}"></div><div class="field" style="flex:2"><label class="lb" for="wn">NOTE</label><input id="wn" name="note" class="inp" value="${h(c.note || '')}"></div></div>` : ''}
+  ${t === 'chart' ? `<div class="row" style="gap:10px"><div class="field" style="flex:1"><label class="lb" for="wk">STYLE</label><select id="wk" name="kind" class="inp"><option value="line" ${c.kind !== 'bar' ? 'selected' : ''}>Line</option><option value="bar" ${c.kind === 'bar' ? 'selected' : ''}>Bars</option></select></div><div class="field" style="flex:2"><label class="lb" for="wsrc">DATA</label><select id="wsrc" name="source" class="inp"><option value="metric" ${c.source !== 'data' ? 'selected' : ''}>Something Milo tracks</option><option value="data" ${c.source === 'data' ? 'selected' : ''}>My own numbers</option></select></div></div>
+    <div class="field"><label class="lb" for="wm">MILO DATA</label><select id="wm" name="metric" class="inp">${opt(M.series, c.metric)}</select></div>
+    <div class="field"><label class="lb" for="wd">MY NUMBERS (ONE "LABEL, VALUE" PER LINE, OR PASTE FROM A SPREADSHEET)</label><textarea id="wd" name="data" class="inp mono" placeholder="Mon, 12&#10;Tue, 18&#10;Wed, 9">${h(c.data || '')}</textarea></div>` : ''}
+  ${t === 'report' ? `<div class="field"><label class="lb" for="wp">WHAT SHOULD THE REPORT COVER?</label><textarea id="wp" name="prompt" class="inp" placeholder="What ran overnight, what finished, what failed, and what needs me today. Keep it under 10 bullets.">${h(c.prompt || '')}</textarea></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:2"><label class="lb" for="we">ENGINE</label><select id="we" name="engine" class="inp">${engOptions(eng.list || [], c.engine || prefEngine(eng))}</select></div><div class="field" style="flex:1"><label class="lb" for="wtm">EVERY DAY AT</label><input id="wtm" name="time" type="time" class="inp" value="${h(c.time || '')}"></div></div><span class="muted small">Leave the time empty to run it only when you press Run now. Milo has to be running at that time.</span>` : ''}
+  ${t === 'note' ? `<div class="field"><label class="lb" for="wx">TEXT</label><textarea id="wx" name="text" class="inp" style="min-height:140px">${h(c.text || '')}</textarea></div>` : ''}
+  ${t === 'checklist' ? `<div class="field"><label class="lb" for="wi">ITEMS (ONE PER LINE)</label><textarea id="wi" name="items" class="inp" style="min-height:140px">${h((c.items || []).map((i) => i.t).join('\n'))}</textarea></div>` : ''}
+  ${t === 'links' ? `<div class="field"><label class="lb" for="wl">LINKS (ONE "NAME, https://…" PER LINE)</label><textarea id="wl" name="links" class="inp mono" style="min-height:120px">${h((c.items || []).map((i) => i.label + ', ' + i.url).join('\n'))}</textarea></div>` : ''}
+  ${t === 'project' ? `<div class="field"><label class="lb" for="wpj">PROJECT</label><select id="wpj" name="projectId" class="inp">${(S.cache.projList || []).map((p) => `<option value="${p.id}" ${p.id === c.projectId ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div>` : ''}
+  <div class="field"><label class="lb" for="wsz">SIZE</label><select id="wsz" name="size" class="inp" style="max-width:200px"><option value="s" ${w.size === 's' ? 'selected' : ''}>Small</option><option value="m" ${w.size === 'm' ? 'selected' : ''}>Medium</option><option value="l" ${w.size === 'l' ? 'selected' : ''}>Full width</option></select></div>
+  <div class="err" id="formErr"></div>
+  <div class="spread"><button type="button" class="btn2" data-act="w-cancel">Cancel</button><button class="btn">${w.id ? 'Save' : 'Add to tab'}</button></div></form></div>`;
+}
+const strip = (ws) => ws.map((w) => ({ id: w.id, type: w.type, title: w.title, size: w.size, cfg: w.cfg }));
+async function saveWidgets(ws) { await api('/api/boards/' + S.board.id, { method: 'PATCH', body: { widgets: strip(ws) } }); }
+
 // ---------- GitHub repos ----------
 async function vRepos(sub) {
   const subs = `<div class="tabs" role="group" aria-label="Repo lists"><a href="#/settings/repos" class="chip${sub === 'tools' ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">Tools & add-ons</a><a href="#/settings/repos/mine" class="chip${sub === 'mine' ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">My repos</a></div>`;
@@ -671,6 +740,7 @@ function vHelp() {
     ['Handoffs and chaining', `When a task can start only after others, tick them under "Start after these tasks hand off". The moment a handoff note appears, ${n} starts the next task. Turn this off per project with the switch on the task board.`],
     ['Pilots', 'Tick "Pilot first" and the engine makes only 2 examples, then stops for your look. Run it again without the pilot box to do the rest.'],
     ['Project handbook', `On any project, press "Write the project handbook". The engine reads the folder and writes 00_brief/HANDBOOK.md: what it is, how it’s built, how to run and fix it. That file becomes ${n}’s memory for the project.`],
+    ['My tabs', `Make ${n} yours: press "New tab" in the menu, then add numbers, graphs, daily reports, checklists, notes, links and project cards. Or describe what you want under "Build with AI" and an engine builds the tab for you. Daily reports run on their own at the time you set, as long as ${n} is running.`],
     ['Engines', `Settings, Engines shows every AI ${n} can use: Claude Code, Codex and Gemini CLI on this computer, any other command-line AI, free local models, and anything with an API key (Grok, Gemini, ChatGPT, Perplexity and more). You pick the engine for each chat and task.`],
     ['Chats', `Chats run on any engine. Attach a project to give the chat that project\u2019s files and rules.`],
     ['Computer control', `Admins can turn it on in Settings, Computer control. Then tick \u201cLet this task control the computer\u201d on a task, and Claude Code, Codex or Gemini CLI can use the screen, mouse and keyboard. A red banner with a Stop button shows the whole time.`],
@@ -728,6 +798,20 @@ document.addEventListener('submit', async (ev) => {
     } else if (kind === 'add-key') {
       try { const r = await api('/api/vault', { method: 'POST', body: v }); toast(`Connected ${r.entry.name}. ${r.entry.models.length} models found.`); S.cache.eng = null; render(); }
       catch (e) { fail(e); }
+    } else if (kind === 'w-save') {
+      const w = S.wEdit; const t = w.type; const c = {};
+      if (t === 'stat') Object.assign(c, { source: v.source, metric: v.metric, value: v.value, note: v.note });
+      if (t === 'chart') Object.assign(c, { kind: v.kind, source: v.source, metric: v.metric, data: v.data });
+      if (t === 'report') Object.assign(c, { prompt: v.prompt, engine: v.engine, time: v.time, last: (w.cfg || {}).last });
+      if (t === 'note') c.text = v.text;
+      if (t === 'checklist') { const old = (w.cfg && w.cfg.items) || []; c.items = String(v.items || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => ({ t: x, done: !!(old.find((o) => o.t === x) || {}).done })); }
+      if (t === 'links') c.items = String(v.links || '').split('\n').map((l) => { const i = l.lastIndexOf('http'); return i < 0 ? null : { label: l.slice(0, i).replace(/[,\s]+$/, '').trim(), url: l.slice(i).trim() }; }).filter(Boolean);
+      if (t === 'project') c.projectId = v.projectId;
+      const nw = { id: w.id, type: t, title: v.title, size: v.size, cfg: c };
+      const ws = [...S.board.widgets]; const i = ws.findIndex((x) => x.id && x.id === w.id); if (i >= 0) ws[i] = nw; else ws.push(nw);
+      await saveWidgets(ws); S.wEdit = null; render(true);
+    } else if (kind === 'tab-ai') {
+      await api(`/api/boards/${S.board.id}/ai`, { method: 'POST', body: { engine: v.engine, text: v.text } }); toast('Building your tab\u2026 widgets appear here when it\u2019s done.'); f.reset();
     } else if (kind === 'repo-add') {
       await api('/api/repos', { method: 'POST', body: { repo: v.repo } }); toast('Added to your list.'); render(true);
     } else if (kind === 'gh-user') {
@@ -798,6 +882,17 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
     else if (a === 'repo-remove') { if (!confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
     else if (a === 'repo-forget') { if (!confirmBox(`Take ${d.v} off your list${''}? Its downloaded copy is deleted too.`)) return; await api('/api/repos/forget', { method: 'POST', body: { full: d.v } }); render(true); }
+    else if (a === 'tab-new') { ev.preventDefault(); const name = window.prompt('Name your new tab', 'Morning brief'); if (!name) return; const r = await api('/api/boards', { method: 'POST', body: { name, icon: '\u25c6' } }); await loadBoards(); go('tab/' + r.id); }
+    else if (a === 'tab-edit') { S.tabEdit = !S.tabEdit; render(true); }
+    else if (a === 'tab-del') { if (!confirmBox(`Delete the tab "${S.board.name}" and everything on it?`)) return; await api('/api/boards/' + S.board.id, { method: 'DELETE' }); S.tabEdit = false; await loadBoards(); go('home'); }
+    else if (a === 'w-add') { try { S.cache.projList = (await api('/api/projects')).projects; } catch {} S.wEdit = { type: 'stat', size: 's', cfg: {} }; render(true); }
+    else if (a === 'w-edit') { try { S.cache.projList = (await api('/api/projects')).projects; } catch {} S.wEdit = JSON.parse(JSON.stringify(S.board.widgets.find((x) => x.id === d.w))); render(true); }
+    else if (a === 'w-cancel') { S.wEdit = null; render(true); }
+    else if (a === 'w-del') { if (!confirmBox('Remove this widget?')) return; await saveWidgets(S.board.widgets.filter((x) => x.id !== d.w)); render(true); }
+    else if (a === 'w-move') { const ws = [...S.board.widgets]; const i = ws.findIndex((x) => x.id === d.w); const j = i + Number(d.v); if (j < 0 || j >= ws.length) return; [ws[i], ws[j]] = [ws[j], ws[i]]; await saveWidgets(ws); render(true); }
+    else if (a === 'w-size') { const ws = S.board.widgets.map((x) => x.id === d.w ? { ...x, size: { s: 'm', m: 'l', l: 's' }[x.size] } : x); await saveWidgets(ws); render(true); }
+    else if (a === 'w-check') { const ws = S.board.widgets.map((x) => x.id === d.w ? { ...x, cfg: { ...x.cfg, items: x.cfg.items.map((it, k) => k === Number(d.k) ? { ...it, done: b.checked } : it) } } : x); S.board.widgets = ws; await saveWidgets(ws); }
+    else if (a === 'w-report') { await api(`/api/boards/${S.board.id}/report/${d.w}`, { method: 'POST' }); toast('Writing the report\u2026'); render(true); }
     else if (a === 'repo-cat') { S.repoCat = d.v; document.querySelectorAll('[data-act=repo-cat]').forEach((x) => x.classList.toggle('on', x === b)); filterRepos(); }
     else if (a === 'repo-track') { await api('/api/repos', { method: 'POST', body: { repo: d.v } }); toast('Marked as in use.'); render(true); }
     else if (a === 'repo-open') { await api('/api/repos/open', { method: 'POST', body: { full: d.v } }); }
@@ -837,6 +932,8 @@ document.addEventListener('change', async (ev) => {
     else if (k === 'folder-access') { await api('/api/folders/' + el.dataset.id, { method: 'PATCH', body: { access: el.value } }); toast('Access updated.'); }
     else if (k === 'guard-max') { await api('/api/admin/settings', { method: 'POST', body: { guard: { maxParallel: Number(el.value) } } }); toast('Saved.'); }
     else if (k === 'guard-cpm') { await api('/api/admin/settings', { method: 'POST', body: { guard: { claudePermissionMode: el.value } } }); toast('Saved.'); }
+    else if (k === 'w-type') { S.wEdit = { type: el.value, size: ['chart', 'report'].includes(el.value) ? 'm' : 's', cfg: {}, title: (document.getElementById('wti') || {}).value || '' }; render(true); }
+    else if (k === 'tab-name' || k === 'tab-icon') { await api('/api/boards/' + S.board.id, { method: 'PATCH', body: k === 'tab-name' ? { name: el.value } : { icon: el.value } }); await loadBoards(); render(true); }
     else if (k === 'key-model') { await api(`/api/vault/${el.dataset.id}/default`, { method: 'POST', body: { model: el.value } }); S.cache.eng = null; toast('Model saved.'); }
     else if (k === 'task-engine') { const e = ((S.cache.eng || {}).list || []).find((x) => x.id === el.value); const n = document.getElementById('engNote'); if (n) n.textContent = engNote(e); const w = document.getElementById('ctlWrap'); if (w) { w.style.display = e && e.canControl ? '' : 'none'; if (!(e && e.canControl)) w.querySelector('input').checked = false; } }
     else if (k === 'guard-ga') { await api('/api/admin/settings', { method: 'POST', body: { guard: { geminiApproval: el.value } } }); toast('Saved.'); }

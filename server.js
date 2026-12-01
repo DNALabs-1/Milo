@@ -19,6 +19,7 @@ import * as control from './lib/control.js';
 import * as git from './lib/git.js';
 import * as installer from './lib/installer.js';
 import * as repos from './lib/repos.js';
+import * as boards from './lib/boards.js';
 installer.extendPath();
 
 const VERSION = '1.0.0';
@@ -185,6 +186,15 @@ async function api(req, res, url, user, token, preBody) {
     const pr = projects.adopt(user.id, r.dir); if (pr.error) return bad(res, pr.error);
     store.log(user.id, 'repos', `Downloaded ${b.full} as a project`); return ok(res, { id: pr.project.id });
   }
+  if (p === '/api/boards' && m === 'GET') return ok(res, { boards: boards.summaries(user.id), metrics: boards.METRICS, series: boards.SERIES });
+  if (p === '/api/boards' && m === 'POST') { const bd = boards.create(user.id, b.name, b.icon); return ok(res, { id: bd.id }); }
+  if ((mm = p.match(/^\/api\/boards\/([^/]+)$/))) {
+    if (m === 'GET') { const v = boards.view(user.id, mm[1]); if (!v) return send(res, 404, { error: 'Tab not found.' }); return ok(res, { board: v, metrics: boards.METRICS, series: boards.SERIES }); }
+    if (m === 'PATCH') { r = boards.update(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res); }
+    if (m === 'DELETE') { boards.remove(user.id, mm[1]); return ok(res); }
+  }
+  if ((mm = p.match(/^\/api\/boards\/([^/]+)\/report\/([^/]+)$/)) && m === 'POST') { r = boards.runReport(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/boards\/([^/]+)\/ai$/)) && m === 'POST') { r = boards.buildWithAI(user.id, mm[1], String(b.engine || ''), b.text); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/control' && m === 'GET') { if (!needAdmin()) return; return ok(res, control.status()); }
   if (p === '/api/control' && m === 'POST') { if (!needAdmin()) return; control.setEnabled(!!b.enabled); store.log(user.id, 'control', b.enabled ? 'Turned ON computer control' : 'Turned off computer control'); return ok(res, control.status()); }
   if (p === '/api/control/setup' && m === 'POST') { if (!needAdmin()) return; const uid = user.id; r = control.setup(() => events.emit(uid, 'control', control.status())); if (r.error) return bad(res, r.error); store.log(user.id, 'control', 'Installing the desktop control tool'); return ok(res, control.status()); }
@@ -396,6 +406,7 @@ events.hooks.add((userId, type, data) => {
 // Keep the computer awake only while phone access is on (that's when you need it reachable).
 function applyAwake() { always.setAwake(store.get().settings.keepAwake !== false && relay.cfg().enabled); }
 applyAwake();
+setInterval(() => { try { boards.tick(); } catch (e) { console.error(e); } }, 60000);
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   console.log(`\n  ${store.get().settings.sysName} is running at ${link}`);
