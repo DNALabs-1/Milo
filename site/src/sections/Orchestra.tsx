@@ -21,9 +21,9 @@ const STEPS = [
 type RGB = [number, number, number];
 type P = [number, number];
 const TASKS: { word: string; n: number; main: string; ini: string; sn: number; c: RGB }[] = [
-  { word: "Listings", n: 120, main: "Sonnet", ini: "S", sn: 12, c: [255, 160, 110] },
-  { word: "Photos", n: 40, main: "GPT-5", ini: "G", sn: 8, c: [110, 231, 183] },
-  { word: "Emails", n: 60, main: "Gemini", ini: "G", sn: 12, c: [196, 181, 253] },
+  { word: "Listings", n: 120, main: "Agent 1", ini: "1", sn: 12, c: [255, 160, 110] },
+  { word: "Photos", n: 40, main: "Agent 2", ini: "2", sn: 8, c: [110, 231, 183] },
+  { word: "Emails", n: 60, main: "Agent 3", ini: "3", sn: 12, c: [196, 181, 253] },
 ];
 const WAVES = 3;
 const TOTAL = TASKS.reduce((a, t) => a + t.n, 0);
@@ -222,7 +222,7 @@ export default function Orchestra() {
       if (L.vert) text("Milo", L.milo[0] - 44, L.milo[1], 15, 700, "#fff", "right"); else text("Milo", L.milo[0], L.milo[1] + 48, 15, 700, "#fff");
       const checking = stage === 4;
       orb(L.aud[0], L.aud[1], 28 * (checking ? 1 + 0.08 * Math.sin(t * 8) : 1), "#fde68a", "#f59e0b", [251, 191, 36], checking ? 0.65 : 0.35);
-      if (L.vert) text("Opus checks", L.aud[0] - 42, L.aud[1], 13, 700, "#fbbf24", "right"); else text("Opus checks", L.aud[0], L.aud[1] + 46, 13, 700, "#fbbf24");
+      if (L.vert) text("Auditor", L.aud[0] - 42, L.aud[1], 13, 700, "#fbbf24", "right"); else text("Auditor", L.aud[0], L.aud[1] + 46, 13, 700, "#fbbf24");
       if (t > 16.2 && t < 17.2) { const u = (t - 16.2) / 1; ctx.strokeStyle = `rgba(165,180,252,${1 - u})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(L.milo[0], L.milo[1], 30 + u * 60, 0, Math.PI * 2); ctx.stroke(); }
 
       const VT = pieces.length;
