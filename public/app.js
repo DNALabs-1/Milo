@@ -616,7 +616,7 @@ async function vRepos(sub) {
   }
   const { repos, git, categories } = await api('/api/repos');
   const using = (r) => r.installed || (r.app && r.addedAt);
-  const card = (r) => `<section class="pn col repo" style="gap:8px" data-cat="${h(r.cat || 'Added by you')}" data-text="${h((r.full + ' ' + (r.why || r.description || '') + ' ' + (r.cat || '')).toLowerCase())}"><div class="spread"><a href="https://github.com/${h(r.full)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;word-break:break-all;color:var(--ink)">${h(r.full)} ↗</a>${r.installed ? '<span class="tag okc">INSTALLED</span>' : r.app && r.addedAt ? '<span class="tag okc">USING</span>' : ''}</div>
+  const card = (r) => `<section class="pn col repo" style="gap:8px" data-cat="${h(r.cat || 'Added by you')}" data-text="${h((r.full + ' ' + (r.why || r.description || '') + ' ' + (r.cat || '')).toLowerCase())}"><div class="spread"><a href="https://github.com/${h(r.full)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;word-break:break-all;color:var(--ink)">${h(r.full)} ↗</a><span style="display:flex;gap:6px">${r.pro ? '<span class="tag protag">\u2605 PRO</span>' : ''}${r.installed ? '<span class="tag okc">INSTALLED</span>' : r.app && r.addedAt ? '<span class="tag okc">USING</span>' : ''}</span></div>
     <span class="muted small">${h(r.why || r.description || '')}</span>
     <span class="mono small" style="color:var(--mut)">${r.source === 'milo' ? h(r.cat) : 'ADDED BY YOU'}${r.app ? ' · APP' : ''}${r.license ? ' · ' + h(r.license) : ''}${r.stars ? ' · ★ ' + fmtN(r.stars) : ''}${r.pulledAt ? ' · updated ' + ago(r.pulledAt) : ''}</span>
     ${REMOTE ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap">${r.busy ? '<span class="mono small" style="color:var(--b)">WORKING…</span>'
@@ -625,18 +625,18 @@ async function vRepos(sub) {
       : `<button class="btn sm" data-act="repo-install" data-v="${h(r.full)}" ${git ? '' : 'disabled'}>Install</button>`}${r.source === 'user' && !r.app ? `<button class="btn-danger" data-act="repo-forget" data-v="${h(r.full)}">Take off list</button>` : ''}</div>`}</section>`;
   const mineList = repos.filter((r) => using(r) || r.source === 'user');
   const cats = categories.filter((c) => repos.some((r) => r.cat === c));
-  return `${subs}<section class="pn col"><span class="lb okc">${repos.length} REPOS · ${repos.filter(using).length} IN USE</span><span class="muted small">Optional tools from GitHub that make ${h(sysName())} and your engines stronger. <b>Install</b> downloads a copy into ${h(sysName())}’s repos folder so engines can use it; <b>Update</b> gets the latest; <b>Remove</b> deletes the copy. Full programs show <b>Download app</b> instead. ${git ? '' : '<b>Install Git first</b> (Settings › Engines › Tools).'}</span>
+  return `${subs}<section class="pn col"><span class="lb okc">${repos.length} REPOS · ${repos.filter((r) => r.pro).length} PRO PICKS · ${repos.filter(using).length} IN USE</span><span class="muted small">Optional tools from GitHub that make ${h(sysName())} and your engines stronger. <b>Install</b> downloads a copy into ${h(sysName())}’s repos folder so engines can use it; <b>Update</b> gets the latest; <b>Remove</b> deletes the copy. Full programs show <b>Download app</b> instead. ${git ? '' : '<b>Install Git first</b> (Settings › Engines › Tools).'}</span>
   ${REMOTE ? '' : `<form data-form="repo-add" class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 320px"><label class="lb" for="ra">ADD ANY REPO (OWNER/NAME OR GITHUB LINK)</label><input id="ra" name="repo" class="inp mono" placeholder="https://github.com/owner/name"></div><button class="btn2">Add to my list</button></form><div class="err" id="formErr"></div>`}
   <div class="field"><label class="lb" for="rs">SEARCH</label><input id="rs" class="inp" data-input="repo-search" placeholder="video, captions, 3D, invoices, tokens…"></div>
-  <div class="tabs" role="group" aria-label="Categories"><button class="chip on" data-act="repo-cat" data-v="">All</button>${mineList.length ? '<button class="chip" data-act="repo-cat" data-v="__mine">In use / added</button>' : ''}${cats.map((c) => `<button class="chip" data-act="repo-cat" data-v="${h(c)}">${h(c)}</button>`).join('')}</div></section>
-  <div class="grid" id="repoGrid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${[...repos.filter((r) => r.source === 'user'), ...repos.filter((r) => r.source === 'milo')].map((r) => card(r).replace('class="pn col repo"', `class="pn col repo" data-mine="${using(r) || r.source === 'user' ? 1 : 0}"`)).join('')}</div>`;
+  <div class="tabs" role="group" aria-label="Categories"><button class="chip on" data-act="repo-cat" data-v="">All</button><button class="chip" data-act="repo-cat" data-v="__pro">\u2605 Pro picks</button>${mineList.length ? '<button class="chip" data-act="repo-cat" data-v="__mine">In use / added</button>' : ''}${cats.map((c) => `<button class="chip" data-act="repo-cat" data-v="${h(c)}">${h(c)}</button>`).join('')}</div></section>
+  <div class="grid" id="repoGrid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${[...repos.filter((r) => r.source === 'user'), ...repos.filter((r) => r.source === 'milo' && r.pro), ...repos.filter((r) => r.source === 'milo' && !r.pro)].map((r) => card(r).replace('class="pn col repo"', `class="pn col repo" data-pro="${r.pro ? 1 : 0}" data-mine="${using(r) || r.source === 'user' ? 1 : 0}"`)).join('')}</div>`;
 }
 
 function filterRepos() {
   const q = ((document.getElementById('rs') || {}).value || '').toLowerCase().trim();
   const cat = S.repoCat || '';
   document.querySelectorAll('#repoGrid .repo').forEach((el) => {
-    const okCat = !cat || (cat === '__mine' ? el.dataset.mine === '1' : el.dataset.cat === cat);
+    const okCat = !cat || (cat === '__mine' ? el.dataset.mine === '1' : cat === '__pro' ? el.dataset.pro === '1' : el.dataset.cat === cat);
     const okQ = !q || q.split(/\s+/).every((w) => el.dataset.text.includes(w));
     el.style.display = okCat && okQ ? '' : 'none';
   });

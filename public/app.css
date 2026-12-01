@@ -140,3 +140,4 @@ main{width:100%}
 .ctlbar b{color:#FFB4A6}
 @keyframes ctlpulse{50%{box-shadow:0 0 22px rgba(255,90,70,.35)}}
 .ctlcheck{border-color:rgba(255,110,90,.4)!important}
+.protag{color:#FFD27A;border-color:rgba(255,210,122,.5)!important;background:rgba(255,210,122,.08)}
