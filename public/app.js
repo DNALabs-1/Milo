@@ -14,7 +14,7 @@ const tokKey = () => 'token.' + ((activePair() || {}).channel || '');
 const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' } }, tour: -1, es: null, liveRun: null, mic: null };
 
 const THEMES = { cyan: ['Holo Cyan', '#5CFFE0', '#4CC9F0'], blue: ['Arc Blue', '#6CCBFF', '#8C9EFF'], green: ['Matrix Green', '#5CFF8A', '#B6FF5C'], ember: ['Ember', '#FFB547', '#FF7A59'], violet: ['Violet Pulse', '#C3A6FF', '#6EE7FF'] };
-const ENG_BASE = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
+const ENG_BASE = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', agy: 'Antigravity CLI' };
 function engLabel(id) {
   id = String(id || '');
   const l = S.cache.eng && S.cache.eng.list && S.cache.eng.list.find((x) => x.id === id);
@@ -186,6 +186,7 @@ async function render(soft) {
   if (soft) window.scrollTo(0, scroll);
   if (document.getElementById('repoGrid') && S.repoCat) { document.querySelectorAll('[data-act=repo-cat]').forEach((x) => x.classList.toggle('on', x.dataset.v === S.repoCat)); filterRepos(); }
   if (document.getElementById('wf')) mountFlow();
+  if (document.getElementById('ttForm')) ttMeter();
   const lg = document.querySelector('.log'); if (lg) lg.scrollTop = lg.scrollHeight;
   const ms = document.querySelector('.msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
 }
@@ -367,34 +368,73 @@ async function vThinkTank(id) {
   const pick = []; const seen = new Set();
   for (const e of installed) { const fam = e.id.split(':')[0] + (e.id.startsWith('key:') ? e.name.split(' ')[0] : ''); if (!seen.has(fam) && pick.length < 3) { seen.add(fam); pick.push(e.id); } }
   const past = tanks.length ? `<section class="pn col"><span class="lb">PAST THINK TANKS</span>${tanks.map((t) => `<a class="card" href="#/thinktank/${t.id}" style="text-decoration:none;color:var(--ink)"><div class="spread"><span style="font-weight:500">${h(t.title)}</span>${ttStatus(t.status)}</div><span class="mono small" style="color:var(--mut)">${t.engines.map((e) => h(ENG[e])).join(' · ')} · ${ago(t.createdAt)}</span></a>`).join('')}</section>` : '';
+  const Q = [['goal', 'What does success look like?', 'e.g. 5 paying customers a week by March'], ['who', 'Who is it for?', 'e.g. busy parents in Tampa with SUVs'], ['budget', 'What budget and time do you have?', 'e.g. $8k and weekends for 3 months'], ['focus', 'What should they focus on, or what worries you?', 'e.g. is $150 too much? will Instagram be enough?']];
+  const ans = draft.answers || {};
   return `<h1 class="h1">Think Tank</h1>
-  <section class="pn col" style="gap:8px"><span class="say" style="font-size:19px">Get a second, third and fourth opinion.</span><span class="muted small">Milo sends your idea or plan to every AI you pick. <b>1.</b> Each one reviews it on its own: pressure test, ideas to make it stronger, pros and cons, a game plan. <b>2.</b> They read each other’s reviews and point out what they agree on and what the others missed. <b>3.</b> You get one document: the final consensus, plus what each AI said on its own.</span></section>
-  ${installed.length ? `<form data-form="tt-deploy" class="pn col">
-    <div class="field"><label class="lb" for="ttI">YOUR IDEA OR PLAN</label><textarea id="ttI" name="idea" class="inp" style="min-height:180px" placeholder="e.g. I want to start a mobile car-detailing business in Tampa. Here’s my plan…" required>${h(draft.idea)}</textarea></div>
+  <section class="pn col" style="gap:8px"><span class="say" style="font-size:19px">Get a second, third and fourth opinion.</span><span class="muted small">Tell Milo your idea, answer a few quick questions, and pick your panel. Each AI reviews it on its own, then they check each other’s work. You get one easy report: what each AI said differently, and what they all agreed on.</span></section>
+  ${installed.length ? `<form data-form="tt-deploy" class="col" id="ttForm">
+    <section class="pn col"><div class="field"><label class="lb" for="ttI">1 · YOUR IDEA OR PLAN</label><textarea id="ttI" name="idea" class="inp" style="min-height:150px" data-tt-meter placeholder="Describe it like you’d tell a friend. e.g. I want to start a mobile car-detailing business in Tampa…" required>${h(draft.idea)}</textarea></div></section>
+    <section class="pn col"><span class="lb">2 · A FEW QUICK QUESTIONS <span style="color:var(--mut)">(OPTIONAL — BETTER ANSWERS, BETTER ADVICE)</span></span>
+      <div class="ttq">${Q.map(([k, q, ph]) => `<div class="field"><label class="small" for="tq-${k}" style="font-weight:600">${q}</label><input id="tq-${k}" name="q_${k}" class="inp" data-tt-meter placeholder="${h(ph)}" value="${h(ans[k] || '')}"></div>`).join('')}</div>
+      <div class="ttmeter"><div class="bar"><div id="ttBar" style="width:0%"></div></div><span class="small" id="ttMeterTxt"></span></div></section>
+    <section class="pn col"><span class="lb">3 · WHO’S ON THE PANEL? (TWO OR MORE IS BEST)</span><div class="ttpick">${installed.map((e) => `<label class="check${pick.includes(e.id) ? ' on' : ''}"><input type="checkbox" name="eng" value="${h(e.id)}" ${pick.includes(e.id) ? 'checked' : ''}>${h(e.name)}</label>`).join('')}</div>
     <div class="row" style="gap:12px"><div class="field" style="flex:2 1 260px"><label class="lb" for="ttT">NAME (OPTIONAL)</label><input id="ttT" name="title" class="inp" value="${h(draft.title)}" placeholder="Short name for this Think Tank"></div>
-    <div class="field" style="flex:1 1 200px"><label class="lb" for="ttP">PROJECT (OPTIONAL)</label><select id="ttP" name="projectId" class="inp"><option value="">None</option>${prj.projects.map((p) => `<option value="${p.id}" ${draft.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div>
-    <div class="field"><span class="lb">WHO’S ON THE PANEL? (TWO OR MORE IS BEST)</span><div class="ttpick">${installed.map((e) => `<label class="check${pick.includes(e.id) ? ' on' : ''}"><input type="checkbox" name="eng" value="${h(e.id)}" ${pick.includes(e.id) ? 'checked' : ''}>${h(e.name)}</label>`).join('')}</div></div>
-    <span class="muted small">If you pick a project, the AIs also read its brief, and the final document is saved in the project’s 08_reports folder.</span>
+    <div class="field" style="flex:1 1 200px"><label class="lb" for="ttP">PROJECT (OPTIONAL)</label><select id="ttP" name="projectId" class="inp"><option value="">None</option>${prj.projects.map((p) => `<option value="${p.id}" ${draft.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div></section>
     <div class="err" id="formErr"></div>
-    <div><button class="btn">Deploy Think Tank</button></div>
+    <div class="ttgo"><button class="btn" name="go" value="send">Send now</button><button class="btn2" name="go" value="think">Think more first</button><span class="muted small">“Think more first” opens a chat where Milo helps you work it out. Send it from there when you’re ready.</span></div>
   </form>` : `<div class="empty"><span class="muted">Connect at least one AI first.</span><a href="#/settings/engines" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Connect an AI</a></div>`}
   ${past}`;
 }
+function ttMeter() {
+  const f = document.getElementById('ttForm'); if (!f) return;
+  const idea = (f.idea.value || '').trim(); const words = idea ? idea.split(/\s+/).length : 0;
+  const answered = ['goal', 'who', 'budget', 'focus'].filter((k) => (f['q_' + k].value || '').trim().length > 2).length;
+  const score = Math.min(100, Math.round(Math.min(words, 60) / 60 * 55 + answered * 11.25));
+  const bar = document.getElementById('ttBar'), txt = document.getElementById('ttMeterTxt');
+  bar.style.width = score + '%';
+  txt.textContent = score >= 75 ? 'Milo has plenty to go on.' : score >= 45 ? 'Good start. One or two more answers will sharpen the advice.' : 'Add a bit more so the AIs don’t have to guess.';
+  f.dataset.score = score;
+}
 const ttStatus = (s) => ({ round1: '<span class="tag" style="color:var(--b)">REVIEWING</span>', round2: '<span class="tag" style="color:var(--b)">AUDITING EACH OTHER</span>', round3: '<span class="tag" style="color:var(--b)">WRITING CONSENSUS</span>', done: '<span class="tag" style="color:var(--a)">DONE</span>', partial: '<span class="tag" style="color:var(--amber)">PARTLY DONE</span>', failed: '<span class="tag" style="color:var(--red)">FAILED</span>' }[s] || '');
+
+// Split the consensus into its sections ("## Heading" → text), and the "differently" section into one part per AI.
+function ttSections(md0) {
+  const out = {}; let cur = null;
+  for (const line of String(md0 || '').split('\n')) { const m = line.match(/^##\s+(.*)/); if (m && !line.startsWith('###')) { cur = m[1].trim().toLowerCase(); out[cur] = ''; } else if (cur) out[cur] += line + '\n'; }
+  const find = (...keys) => { const k = Object.keys(out).find((x) => keys.some((y) => x.includes(y))); return k ? out[k].trim() : ''; };
+  const diff = find('differently', 'different');
+  const per = {}; let who = null;
+  for (const line of diff.split('\n')) { const m = line.match(/^###\s+(.*)/); if (m) { who = m[1].trim(); per[who] = ''; } else if (who) per[who] += line + '\n'; }
+  return { bottom: find('bottom line'), per, agreed: find('agreed', 'agree'), plan: find('game plan', 'plan'), risks: find('risk') };
+}
+const verdictTone = (v) => /don.?t|do not|avoid|no-go/i.test(v) ? 'bad' : /risky|risk|caution/i.test(v) ? 'warn' : /strong|go for it|yes/i.test(v) ? 'good' : 'ok';
+const verdictWord = (v) => (v.match(/^\**\s*(strong|promising|risky|don.?t do it)/i) || [])[1] || '';
 
 async function vTank(id) {
   const { tank: t } = await api('/api/thinktank/' + id);
   const live = /^round/.test(t.status);
-  const cell = (n, e) => { const st = t.steps[`${n}:${e}`]; if (!st) return '<span class="muted small">—</span>'; const lbl = { running: 'Working…', done: 'Done', failed: 'Didn’t finish' }[st.status]; const col = st.status === 'done' ? 'var(--a)' : st.status === 'failed' ? 'var(--red)' : 'var(--b)'; return st.runId ? `<a href="#/run/${st.runId}" class="tag" style="color:${col};text-decoration:none">${lbl.toUpperCase()}</a>` : `<span class="tag" style="color:${col}">${lbl.toUpperCase()}</span>`; };
+  const stepTxt = (n, e) => { const st = t.steps[`${n}:${e}`]; if (!st) return ['idle', n === 3 ? '' : 'Waiting']; return [st.status === 'done' ? 'ok' : st.status === 'failed' ? 'bad' : 'run', { running: 'Working…', done: 'Done', failed: 'Didn’t finish' }[st.status]]; };
+  const sec = ttSections(t.consensus);
   const lead = t.engines.find((e) => t.steps[`3:${e}`]);
+  const card = (pnl) => {
+    const parts = Object.entries(sec.per).find(([k]) => k.toLowerCase().includes(pnl.name.toLowerCase()) || pnl.name.toLowerCase().includes(k.toLowerCase()));
+    const tone = verdictTone(pnl.verdict); const word = verdictWord(pnl.verdict);
+    return `<div class="ttai t-${tone}"><div class="spread"><b>${h(pnl.name)}</b>${word ? `<span class="ttv">${h(word.toUpperCase())}</span>` : ''}</div>${pnl.verdict ? `<p class="ttvline">${h(pnl.verdict.replace(/^\**\s*(strong|promising|risky|don.?t do it)\**\s*[—–:-]?\s*/i, ''))}</p>` : ''}${parts ? `<div class="mdoc small">${md(parts[1])}</div>` : ''}</div>`;
+  };
+  const progress = `<div class="ttrounds">${[[1, 'Own review'], [2, 'Check each other'], [3, 'Final report']].map(([n, l]) => { const who = n === 3 ? (lead ? [lead] : []) : t.engines; const done = who.length && who.every((e) => t.steps[`${n}:${e}`] && t.steps[`${n}:${e}`].status !== 'running'); const on = who.some((e) => t.steps[`${n}:${e}`]); return `<div class="ttround${done ? ' done' : on ? ' on' : ''}"><span class="n">${done ? '✓' : n}</span><div><b>${l}</b><div class="ttdots">${t.engines.map((e) => { const [c, x] = stepTxt(n, e); return n === 3 && e !== lead ? '' : `<span class="ttdot d-${c}" title="${h(ENG[e])}: ${h(x)}">${h(ENG[e])}</span>`; }).join('')}</div></div></div>`; }).join('')}</div>`;
   return `<div><a href="#/thinktank" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← Think Tank</a></div>
-  <section class="pn col" style="gap:10px"><div class="spread"><h1 class="h1" style="font-size:26px;margin:0">${h(t.title)}</h1>${ttStatus(t.status)}</div>
+  <section class="pn col" style="gap:14px"><div class="spread"><h1 class="h1" style="font-size:26px;margin:0">${h(t.title)}</h1>${ttStatus(t.status)}</div>
+  ${progress}
   ${t.error ? `<div class="err">${h(t.error)}</div>` : ''}
-  <div class="tablewrap"><table><thead><tr><th>AI</th><th>1 · OWN REVIEW</th><th>2 · AUDIT OF OTHERS</th><th>3 · CONSENSUS</th></tr></thead><tbody>${t.engines.map((e) => `<tr><td>${h(ENG[e])}</td><td>${cell(1, e)}</td><td>${cell(2, e)}</td><td>${e === lead ? cell(3, e) : '<span class="muted small">—</span>'}</td></tr>`).join('')}</tbody></table></div>
   ${live ? `<span class="muted small">This takes a few minutes. You can leave this page — Milo lets you know when it’s done.</span>` : ''}
   ${t.savedTo ? `<span class="muted small">Saved in your project: <span class="mono">${h(t.savedTo)}</span></span>` : ''}
-  <div style="display:flex;gap:8px;flex-wrap:wrap">${t.final ? `<button class="btn sm" data-act="tt-download" data-name="Think Tank - ${h(t.title)}">Download</button><button class="btn2 sm" data-act="tt-copy">Copy text</button>` : ''}${!REMOTE ? `<button class="btn2 sm" data-act="open-folder" data-path="${h(t.dir)}">Open folder</button>` : ''}<button class="btn-danger" data-act="tt-del" data-id="${t.id}">Remove</button></div></section>
-  ${t.final ? `<section class="pn mdoc">${md(t.final)}</section><pre id="ttRaw" hidden>${h(t.final)}</pre>` : ''}`;
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${t.final ? `<button class="btn sm" data-act="tt-download" data-name="Think Tank - ${h(t.title)}">Download report</button><button class="btn2 sm" data-act="tt-copy">Copy text</button>` : ''}${!REMOTE ? `<button class="btn2 sm" data-act="open-folder" data-path="${h(t.dir)}">Open folder</button>` : ''}<button class="btn-danger" data-act="tt-del" data-id="${t.id}">Remove</button></div></section>
+  ${sec.bottom ? `<section class="pn ttbottom"><span class="lb okc">BOTTOM LINE</span><p>${h(sec.bottom.replace(/\n+/g, ' '))}</p></section>` : ''}
+  ${t.panel.some((x) => x.verdict) ? `<section class="col" style="gap:10px"><span class="lb">WHAT EACH AI SAID DIFFERENTLY</span><div class="ttgrid">${t.panel.filter((x) => x.review).map(card).join('')}</div></section>` : ''}
+  ${sec.agreed ? `<section class="pn ttagree"><span class="lb okc">WHAT THEY ALL AGREED ON</span><div class="mdoc">${md(sec.agreed)}</div></section>` : ''}
+  ${sec.plan || sec.risks ? `<div class="row" style="gap:14px;align-items:stretch">${sec.plan ? `<section class="pn" style="flex:3 1 380px"><span class="lb">GAME PLAN</span><div class="mdoc">${md(sec.plan)}</div></section>` : ''}${sec.risks ? `<section class="pn" style="flex:2 1 280px"><span class="lb" style="color:var(--amber)">BIGGEST RISKS</span><div class="mdoc">${md(sec.risks)}</div></section>` : ''}</div>` : ''}
+  ${t.panel.some((x) => x.review) ? `<details class="pn"><summary class="small" style="cursor:pointer">Read each AI’s full review and audit</summary>${t.panel.filter((x) => x.review).map((x) => `<div class="mdoc" style="margin-top:16px"><h2>${h(x.name)}</h2>${md(x.review)}${x.audit ? `<h3>How it checked the others</h3>${md(x.audit)}` : ''}</div>`).join('<hr>')}</details>` : ''}
+  ${t.final ? `<pre id="ttRaw" hidden>${h(t.final)}</pre>` : ''}`;
 }
 
 // ---------- projects ----------
@@ -560,7 +600,7 @@ async function vSettings(tab) {
     ${e.list.length ? `<div class="tabs">${e.list.map((x) => `<span class="chip on" style="cursor:default">${h(x.name)}</span>`).join('')}</div>` : '<span class="muted small">Nothing connected yet. Use any of the options below.</span>'}
     <span class="muted small">Pick any of these for a chat or a task. ${h(sysName())} always uses the engine you choose.</span></section>
     <section class="pn col"><span class="lb okc">AI AGENTS ON THIS COMPUTER</span><span class="muted small">They work inside your project folders on the plans you already pay for: read and edit files, run commands and, if you allow it, control the computer.</span>
-    <div class="grid">${['claude', 'codex', 'gemini'].map(agentCard).join('')}</div></section>
+    <div class="grid">${['claude', 'codex', 'agy', 'gemini'].map(agentCard).join('')}</div></section>
     <section class="pn col"><span class="lb okc">ANY OTHER COMMAND-LINE AI</span><span class="muted small">${h(sysName())} looks for Aider, OpenCode, GitHub Copilot CLI, Cursor Agent, Qwen Code, Goose, Amp and Crush. You can also add any tool that takes a prompt.</span>
     ${e.extras.length ? `<div class="col" style="gap:8px">${e.extras.map((x) => `<div class="spread card" style="flex-direction:row"><span><b>Found: ${h(x.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(x.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn sm" data-act="custom-add" data-n="${h(x.name)}" data-v="${h(x.template)}">Add as engine</button>` : ''}</div>`).join('')}</div>` : ''}
     ${e.custom.length ? e.custom.map((c) => `<div class="spread" style="padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(c.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(c.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn-danger" data-act="custom-del" data-id="${h(c.id)}">Remove</button>` : ''}</div>`).join('') : ''}
@@ -620,9 +660,9 @@ async function vSettings(tab) {
     <span class="lb" style="margin-top:8px">ADD ANOTHER COMPUTER</span><span class="muted small">Install Milo on it, open <b>Settings \u203a Phone</b>, turn on phone access and scan its QR code with this phone.</span></section>`;
   } else if (tab === 'connections' && admin && !REMOTE) {
     const c = await api('/api/connections');
-    const AIN = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
-    body = `<section class="pn col" style="gap:8px"><span class="lb okc">CONNECTIONS</span><span class="muted small">Plug outside services into your AIs — make images and video with Higgsfield, 3D models with Tripo, scenes in Blender, or anything else that offers an <b>MCP server</b> (most AI tools do now). ${h(sysName())} adds each one to ${c.ais.length ? c.ais.map((a) => AIN[a]).join(', ') : 'Claude Code, Codex and Gemini CLI'}, so every task can use it. Connections work with those three AIs.</span>
-      ${c.ais.length ? '' : `<div class="err">Install Claude Code, Codex or Gemini CLI first: <a href="#/settings/engines">Settings › Engines</a>.</div>`}</section>
+    const AIN = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', agy: 'Antigravity CLI' };
+    body = `<section class="pn col" style="gap:8px"><span class="lb okc">CONNECTIONS</span><span class="muted small">Plug outside services into your AIs — make images and video with Higgsfield, 3D models with Tripo, scenes in Blender, or anything else that offers an <b>MCP server</b> (most AI tools do now). ${h(sysName())} adds each one to ${c.ais.length ? c.ais.map((a) => AIN[a]).join(', ') : 'Claude Code, Codex, Gemini CLI and Antigravity CLI'}, so every task can use it. Connections work with those AIs (not with API keys or local models, which only write text).</span>
+      ${c.ais.length ? '' : `<div class="err">Install Claude Code, Codex, Antigravity or Gemini CLI first: <a href="#/settings/engines">Settings › Engines</a>.</div>`}</section>
     ${c.connections.length ? `<section class="pn col"><div class="spread"><span class="lb">CONNECTED</span><button class="btn2 sm" data-act="conn-sync">Re-connect to my AIs</button></div>${c.connections.map((x) => `<div class="card"><div class="spread"><span style="font-weight:600">${h(x.name)}</span><span style="display:flex;gap:8px;flex-wrap:wrap">${x.signIn ? `<button class="btn sm" data-act="conn-signin" data-id="${x.id}">Sign in</button>` : ''}<button class="btn-danger" data-act="conn-del" data-id="${x.id}" data-name="${h(x.name)}">Remove</button></span></div>${x.what ? `<span class="muted small">${h(x.what)}</span>` : ''}<span class="mono small" style="color:var(--mut);word-break:break-all">${h(x.url || x.command)}</span><span class="small">${Object.entries(x.results).map(([a, v]) => v === 'ok' ? `<span class="tag" style="color:var(--a)">${h(AIN[a] || a)} ✓</span>` : `<span class="tag" style="color:var(--amber)" title="${h(v)}">${h(AIN[a] || a)} — didn’t connect</span>`).join(' ')}</span></div>`).join('')}</section>` : ''}
     <section class="pn col"><span class="lb">READY TO CONNECT</span><div class="grid">${c.presets.map((x) => `<div class="card"><span style="font-weight:600">${h(x.name)}</span><span class="muted small">${h(x.what)}</span>${x.needs && !c.tools[x.needs] ? `<span class="small" style="color:var(--amber)">Needs ${x.needs === 'uv' ? '“uv” (free, from astral.sh/uv)' : 'Node.js'} on this computer.</span>` : ''}<div style="display:flex;gap:8px;margin-top:auto">${x.added ? '<span class="tag" style="color:var(--a)">CONNECTED</span>' : `<button class="btn sm" data-act="conn-add" data-v="${x.key}" ${c.ais.length ? '' : 'disabled'}>Connect</button>`}<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="${h(x.site)}" target="_blank" rel="noopener noreferrer">About</a></div></div>`).join('')}</div></section>
     <section class="pn col" style="max-width:820px"><span class="lb">ADD ANY MCP SERVER</span><span class="muted small">Find a service’s MCP details on its website (look for “MCP” or “connect to Claude”). Paste its web address, or the command it says to run.</span>
@@ -844,8 +884,18 @@ document.addEventListener('submit', async (ev) => {
       const r = await api('/api/connections', { method: 'POST', body: v });
       toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); return;
     } else if (kind === 'tt-deploy') {
-      const r = await api('/api/thinktank', { method: 'POST', body: { idea: v.idea, title: v.title, projectId: v.projectId, engines: fd.getAll('eng') } });
-      S.tt = null; toast('Think Tank deployed. Each AI is reviewing it now.'); go('thinktank/' + r.id); return;
+      const mode = ev.submitter ? ev.submitter.value : 'send';
+      const answers = { goal: v.q_goal, who: v.q_who, budget: v.q_budget, focus: v.q_focus };
+      if (mode === 'think') {
+        const eng0 = (await engineChoices()); const engine = prefEngine(eng0);
+        const qa = Object.entries({ 'Success looks like': v.q_goal, 'For': v.q_who, 'Budget/time': v.q_budget, 'Worried about': v.q_focus }).filter(([, x]) => x && x.trim()).map(([k, x]) => `${k}: ${x}`).join('\n');
+        const text = `I want to think this idea through before I send it to my Think Tank (a panel of AIs that will pressure-test it). Ask me the most important questions one or two at a time, point out gaps, and help me shape it into a clear plan. Keep it short and plain.\n\nMy idea:\n${v.idea}${qa ? '\n\n' + qa : ''}`;
+        const r = await api('/api/chats', { method: 'POST', body: { engine, projectId: v.projectId || null, text } });
+        S.tt = null; toast('Chat started. Press Think Tank at the top of the chat when you’re ready to send it.'); location.hash = '/chats/' + r.id; return;
+      }
+      if (Number(f.dataset.score || 0) < 45 && !confirmBox('Milo only has a little to go on, so the advice will be more general. Send anyway?')) { if (btn) btn.disabled = false; return; }
+      const r = await api('/api/thinktank', { method: 'POST', body: { idea: v.idea, title: v.title, projectId: v.projectId, engines: fd.getAll('eng'), answers } });
+      S.tt = null; toast('Think Tank sent. Each AI is reviewing it now.'); go('thinktank/' + r.id); return;
     } else if (kind === 'register') {
       S.signup.email = v.email;
       if (v.password !== v.password2) throw new Error('The two passwords don\u2019t match.');
@@ -1014,6 +1064,7 @@ document.addEventListener('click', async (ev) => {
   } catch (e) { toast(e.message); }
 });
 
+document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.closest('[data-tt-meter]')) ttMeter(); });
 document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
