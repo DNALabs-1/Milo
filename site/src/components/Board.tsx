@@ -1,4 +1,5 @@
-import type { Ref } from "react";
+import { type Ref, useState } from "react";
+import { DemoPage } from "./DemoPages";
 import { BOARD } from "../content";
 import styles from "./Board.module.css";
 import { ThemeBar } from "./ThemeBar";
@@ -35,6 +36,8 @@ function NavIcon({ name }: { name: string }) {
 
 /** The dashboard the swarm builds: a static picture of the real Milo app (role="img") */
 export function Board({ ref, collect }: Props) {
+  const [page, setPage] = useState("Home");
+  const navOn = page === "Workflow" ? "Projects" : page;
   return (
     <div className={styles.board} ref={ref} role="group" aria-label={BOARD.label}>
       <div className={styles.chrome}>
@@ -43,7 +46,8 @@ export function Board({ ref, collect }: Props) {
           <i />
           <i />
         </span>
-        <span className={styles.win}>Milo · Home</span>
+        <span className={styles.win}>Milo · {page}</span>
+        <span className={styles.tryIt}>Click around</span>
         <ThemeBar />
       </div>
       <aside className={styles.sb}>
@@ -56,10 +60,10 @@ export function Board({ ref, collect }: Props) {
         </div>
         <nav className={styles.nav}>
           {BOARD.nav.map((label, i) => (
-            <span key={label} className={i === 0 ? `${styles.item} ${styles.on}` : styles.item}>
+            <button type="button" key={label} className={label === navOn ? `${styles.item} ${styles.on}` : styles.item} onClick={() => setPage(label)} data-i={i}>
               <NavIcon name={label} />
               {label}
-            </span>
+            </button>
           ))}
         </nav>
         <span className={styles.newBtn}>New project</span>
@@ -75,6 +79,8 @@ export function Board({ ref, collect }: Props) {
             </svg>
           </i>
         </div>
+        {page !== "Home" && <DemoPage page={page} go={setPage} />}
+        <div className={styles.home} style={page === "Home" ? undefined : { display: "none" }}>
         <div className={styles.brief}>
           <span className={styles.orbWrap}>
             <span className={styles.ring} />
@@ -85,8 +91,8 @@ export function Board({ ref, collect }: Props) {
             <h3>{BOARD.brief}</h3>
             <p>{BOARD.briefSub}</p>
             <span className={styles.btns}>
-              <span className={styles.btn}>New project</span>
-              <span className={styles.btn2}>Start a chat</span>
+              <button type="button" className={styles.btn} onClick={() => setPage("Projects")}>New project</button>
+              <button type="button" className={styles.btn2} onClick={() => setPage("Chats")}>Start a chat</button>
             </span>
           </div>
         </div>
@@ -118,6 +124,7 @@ export function Board({ ref, collect }: Props) {
               </li>
             ))}
           </ol>
+        </div>
         </div>
       </div>
     </div>

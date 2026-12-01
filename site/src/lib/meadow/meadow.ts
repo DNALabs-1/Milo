@@ -326,6 +326,7 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
     fadeOut.style.opacity = String(sstep(BEATS.fadeOut[0], BEATS.fadeOut[1], p));
     const glass = sstep(BEATS.board[0], BEATS.board[1], p);
     board.style.opacity = String(glass);
+    board.style.pointerEvents = glass > 0.6 ? "auto" : "none";
     board.style.transform = `scale(${0.97 + glass * 0.03})`;
     const tIn = sstep(BEATS.titleIn[0], BEATS.titleIn[1], p);
     boardTitle.style.opacity = String(tIn);

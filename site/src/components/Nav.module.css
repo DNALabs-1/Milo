@@ -2,9 +2,11 @@
   position: absolute;
   inset: 0 0 auto 0;
   z-index: 6;
+  pointer-events: none; /* the (hidden) phone menu sits in this box: only real controls take clicks */
   padding-top: calc(22px + env(safe-area-inset-top, 0px));
 }
 .inner {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -114,6 +116,7 @@
     transition: opacity 0.25s, transform 0.3s var(--ease-out-soft), visibility 0.3s;
   }
   .sheet[data-open] {
+    pointer-events: auto;
     visibility: visible;
     opacity: 1;
     transform: none;
