@@ -142,3 +142,40 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:36px 16px;borde
 .mw.report p{margin:4px 0 0;color:#C9EEE8;font-size:14px}
 @media (min-width:781px){.mw.chart{grid-column:span 2}.mw.report{grid-column:span 1}}
 @media (max-width:780px){.projects.four{grid-template-columns:1fr}.lane{grid-template-columns:minmax(0,1fr) auto}.bots{grid-column:span 2;justify-content:flex-start}.mgrid{grid-template-columns:1fr 1fr}.mw.wide{grid-column:span 2}.privacy{flex-direction:column}}
+
+/* ---- diagram v2: lighter ---- */
+:root{--pc:#C3A6FF;--po:#7CC4FF;--pg:#FFC46B;--px:#FF8FB3;--pl:#5CFFE0}
+.p-c{--k:var(--pc)}.p-o{--k:var(--po)}.p-g{--k:var(--pg)}.p-x{--k:var(--px)}.p-l{--k:var(--pl)}
+.d2{max-width:1000px;margin:0 auto 40px;display:flex;flex-direction:column;align-items:center}
+.d2-top{display:flex;align-items:center;gap:0}
+.d2-you,.d2-milo{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#E9FFFB;background:rgba(10,22,28,.6)}
+.d2-milo{border-color:rgba(92,255,224,.5);box-shadow:0 0 24px rgba(92,255,224,.15)}
+.d2-milo .mini-orb{width:18px;height:18px}
+.d2-link{position:relative;width:70px;height:1px;background:rgba(92,255,224,.25);overflow:hidden}
+.d2-link b,.d2-stem b{position:absolute;background:var(--a);border-radius:2px;box-shadow:0 0 8px var(--a)}
+.d2-link b{top:-1px;left:-10px;width:10px;height:3px;animation:d2x 1.8s linear infinite}
+.d2-stem{position:relative;width:1px;height:30px;background:rgba(92,255,224,.25);overflow:hidden}
+.d2-stem b{left:-1px;top:-10px;width:3px;height:10px;animation:d2y 1.6s linear infinite}
+@keyframes d2x{to{left:100%}}@keyframes d2y{to{top:100%}}
+.d2-models{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;padding:12px 18px;border-radius:16px;border:1px solid var(--line);background:rgba(10,22,28,.45)}
+.d2-prov{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.d2-prov i{width:7px;height:7px;border-radius:50%;background:var(--k);box-shadow:0 0 6px var(--k)}
+.d2-prov b{color:#F2FFFC;font-weight:600;margin-right:2px}
+.d2-prov span{color:var(--k);opacity:.9;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--k) 9%,transparent)}
+.d2-prov em{font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#03201C;background:var(--a);border-radius:999px;padding:2px 6px}
+.d2-count{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--mut);margin:12px 0 14px}
+.d2-projects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.d2-proj{text-align:left;padding:14px 16px 10px;border-radius:14px;border:1px solid rgba(92,255,224,.1);background:rgba(10,22,28,.45)}
+.d2-ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.d2-ph b{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;font-size:16px;color:#F2FFFC}
+.d2-ph span{display:inline-flex;align-items:center;gap:6px;font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--a)}
+.d2-ph span i{width:6px;height:6px;border-radius:50%;background:var(--a);animation:pulse 2s ease-in-out infinite}
+.d2-lane{display:grid;grid-template-columns:8px minmax(0,1fr) auto 64px;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.04)}
+.d2-lane>i{width:6px;height:6px;border-radius:50%;background:var(--k)}
+.d2-lane .r{font-size:13px;color:#DDF6F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d2-lane .m{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--k);white-space:nowrap}
+.d2-lane .m em{font-style:normal;color:var(--mut);margin-left:6px}
+.d2-lane .bar{position:relative;height:2px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+.d2-lane .bar b{position:absolute;top:0;left:-40%;width:40%;height:100%;background:linear-gradient(90deg,transparent,var(--k),transparent);animation:d2bar 2.2s ease-in-out infinite}
+@keyframes d2bar{to{left:100%}}
+@media (max-width:780px){.d2-projects{grid-template-columns:1fr}.d2-models{gap:8px 12px}.d2-lane{grid-template-columns:8px minmax(0,1fr) auto 40px}}
