@@ -241,8 +241,11 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/handbook$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], { ...projects.HANDBOOK_TASK, engine: b.engine }); if (r.error) return bad(res, r.error); const rr = projects.runTask(user.id, mm[1], r.task.id); if (rr.error) return bad(res, rr.error); return ok(res); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/run$/)) && m === 'POST') { r = projects.runTask(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/workflow\/run$/)) && m === 'POST') { r = projects.runWorkflow(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/workflow\/template$/)) && m === 'POST') { r = projects.applyTemplate(user.id, mm[1], b.template, b.engine); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)$/))) {
     if (m === 'DELETE') { projects.removeTask(user.id, mm[1], mm[2]); return ok(res); }
+    if (m === 'PATCH' && !b.status) { r = projects.updateTask(user.id, mm[1], mm[2], b); if (r.error) return bad(res, r.error); return ok(res, r); }
     if (m === 'PATCH' && ['done', 'todo'].includes(b.status)) { projects.markTask(user.id, mm[1], mm[2], b.status); return ok(res); }
   }
 

@@ -115,7 +115,7 @@ export const CAPABILITIES = [
   },
   {
     title: "Make it yours",
-    text: "Add your own dashboards, charts, to-do lists and daily reports. No coding needed.",
+    text: "Build your own workflows by connecting steps like a flow chart — as big or small as you want. Add dashboards and daily reports too. No coding needed.",
     cta: "Get Milo",
     href: "#download",
   },

@@ -25,7 +25,7 @@ if (SITE) copyDir('site/dist', '.');
 else for (const f of fs.readdirSync(path.join(ROOT, 'web'))) cp('web/' + f, f);
 if (fs.existsSync(path.join(ROOT, 'board/dist/index.html'))) copyDir('board/dist', 'board');
 else console.warn('board/dist is missing: run `npm run build` in board/ to include the live agent board.');
-for (const f of ['app.js', 'app.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
+for (const f of ['app.js', 'flow.js', 'app.css', 'relay-client.js', 'icon.svg']) cp('public/' + f, 'app/' + f);
 for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) if (fs.existsSync(path.join(ROOT, 'web', f))) cp('web/' + f, 'app/' + f);
 fs.writeFileSync(path.join(OUT, 'app/config.js'), `window.MILO_REMOTE = true;\nwindow.MILO_RELAY = ${JSON.stringify({ url: RELAY.url, key: RELAY.key })};\n`);
 fs.writeFileSync(path.join(OUT, 'app/manifest.webmanifest'), JSON.stringify({

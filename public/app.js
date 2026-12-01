@@ -2,6 +2,7 @@
 // The same screens run in two places: on the computer (talking to localhost) and in the
 // phone web app (talking to the computer through the encrypted relay).
 import { Relay } from './relay-client.js';
+import { flowHtml, mountFlow, flowBusy } from './flow.js';
 const REMOTE = !!window.MILO_REMOTE;
 const $app = document.getElementById('app');
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem('milo.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('milo.' + k) : localStorage.setItem('milo.' + k, JSON.stringify(v)); } catch {} } };
@@ -115,7 +116,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); trackCtl(r); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
   S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
   S_es.addEventListener('project', () => { if (['project', 'projects', 'home'].includes(route()[0])) softRefresh(); });
-  S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(`Handoff: ${d.project} · ${d.taskId} ${d.title} is done.`); });
+  S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(d.ask ? `${d.project}: “${d.title}” is waiting for your OK.` : `${d.project}: “${d.title}” is done.`); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error) { toast(d.model + ' installed.'); softRefresh(); } });
 }
@@ -152,7 +153,7 @@ function offline(msg) {
 }
 
 let softTimer = null;
-function softRefresh() { clearTimeout(softTimer); softTimer = setTimeout(() => { const a = document.activeElement; if (a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.value) return; render(true); }, 250); }
+function softRefresh() { clearTimeout(softTimer); softTimer = setTimeout(() => { if (flowBusy()) return softRefresh(); const a = document.activeElement; if (a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.value) return; render(true); }, 250); }
 window.addEventListener('hashchange', () => { if (REMOTE && /pair=/.test(location.hash)) { if (RL) RL.close(); RL = null; S.user = null; boot(); } else render(); });
 
 // ---------- render ----------
@@ -166,7 +167,7 @@ async function render(soft) {
     if (view === 'home') html = await vHome();
     else if (view === 'chats') html = await vChats(r[1]);
     else if (view === 'projects') html = r[1] === 'new' ? await vNewProject() : await vProjects();
-    else if (view === 'project') html = await vProject(r[1], r[2] || 'tasks');
+    else if (view === 'project') html = await vProject(r[1], r[2] || 'flow');
     else if (view === 'workers') html = await vWorkers();
     else if (view === 'run') html = await vRun(r[1]);
     else if (view === 'reports') html = await vReports(r[1]);
@@ -181,6 +182,7 @@ async function render(soft) {
   $app.innerHTML = shell(view, html) + tourHtml();
   if (soft) window.scrollTo(0, scroll);
   if (document.getElementById('repoGrid') && S.repoCat) { document.querySelectorAll('[data-act=repo-cat]').forEach((x) => x.classList.toggle('on', x.dataset.v === S.repoCat)); filterRepos(); }
+  if (document.getElementById('wf')) mountFlow();
   const lg = document.querySelector('.log'); if (lg) lg.scrollTop = lg.scrollHeight;
   const ms = document.querySelector('.msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
 }
@@ -378,9 +380,11 @@ async function vProject(id, tab) {
   const [{ project: p, handoffs, runs }, eng] = await Promise.all([api('/api/projects/' + id), engineChoices()]);
   const installed = eng.list || [];
   const canCtl = eng.control && eng.control.enabled && eng.control.ready;
-  const tabs = [['tasks', 'Tasks'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['github', 'GitHub']];
+  const tabs = [['flow', 'Workflow'], ['tasks', 'Steps list'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['github', 'GitHub']];
   let body = '';
-  if (tab === 'tasks') {
+  if (tab === 'flow') {
+    body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, pref: prefEngine(eng), runs });
+  } else if (tab === 'tasks') {
     body = `<section class="pn col"><div class="spread"><span class="lb">TASK BOARD</span><span style="display:flex;align-items:center;gap:10px"><span class="small">Start the next task automatically when a handoff arrives</span>${sw(p.auto, `data-act="proj-auto" data-id="${p.id}" data-v="${p.auto ? 0 : 1}" aria-label="Auto-start next tasks"`)}</span></div>
     ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}${t.control ? ' <span class="tag" style="color:var(--red)">CONTROLS PC</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
       <td style="white-space:nowrap;text-align:right">${['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Watch</a>` : `<button class="btn sm" data-act="task-run" data-p="${p.id}" data-t="${t.id}">${t.status === 'todo' ? 'Run' : 'Run again'}</button>`} ${t.status === 'needs-check' ? `<button class="btn2 sm" data-act="task-done" data-p="${p.id}" data-t="${t.id}">Mark done</button>` : ''} ${t.runId && !['running', 'queued'].includes(t.status) ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Log</a>` : ''} <button class="btn-danger" data-act="task-del" data-p="${p.id}" data-t="${t.id}" aria-label="Delete ${h(t.id)}">×</button></td></tr>`).join('')}</tbody></table></div>`
