@@ -1,6 +1,6 @@
 /* inherits --a, --b, --tx, --mut, --edge from the showcase (.board) */
 .page {
-  height: 506px;
+  height: 506px; /* same as Home, so switching pages never jumps */
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -44,7 +44,7 @@
 .head h3 {
   margin: 0;
   font: 500 20px/1.1 var(--body);
-  color: #e6fffb;
+  color: var(--hi);
   letter-spacing: -0.01em;
 }
 .sub {
@@ -64,8 +64,8 @@
 }
 .btn,
 .btnFull {
-  background: color-mix(in srgb, var(--a) 78%, transparent);
-  color: #03201c;
+  background: var(--btnBg);
+  color: var(--btnFg);
   font-weight: 600;
 }
 .btnFull {
@@ -73,7 +73,7 @@
   border-radius: 10px;
 }
 .btn2 {
-  border: 1px solid color-mix(in srgb, var(--a) 30%, transparent);
+  border: 1px solid var(--edge);
 }
 .back {
   border: 1px solid var(--edge);
@@ -94,7 +94,7 @@
 .flow {
   border-radius: 14px;
   border: 1px solid var(--edge);
-  background: rgba(10, 22, 28, 0.6);
+  background: var(--panel);
 }
 .listPane {
   padding: 10px;
@@ -125,11 +125,11 @@
   color: var(--mut);
 }
 .chatItem:hover {
-  background: color-mix(in srgb, var(--a) 6%, transparent);
+  background: var(--hover);
 }
 .chatItem.on {
-  background: color-mix(in srgb, var(--a) 11%, transparent);
-  border-color: color-mix(in srgb, var(--a) 30%, transparent);
+  background: var(--sel);
+  border-color: var(--edge);
 }
 .convo {
   display: flex;
@@ -157,11 +157,11 @@
 }
 .you {
   align-self: flex-end;
-  background: color-mix(in srgb, var(--a) 16%, transparent);
+  background: var(--sel);
 }
 .ai {
   align-self: flex-start;
-  background: rgba(10, 22, 28, 0.95);
+  background: var(--panel);
   border: 1px solid var(--edge);
 }
 .ai:nth-child(2) {
@@ -188,8 +188,8 @@
   place-items: center;
   padding: 0 12px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--a) 78%, transparent);
-  color: #03201c;
+  background: var(--btnBg);
+  color: var(--btnFg);
   font-weight: 600;
 }
 .cards {
@@ -205,7 +205,7 @@
   padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--edge);
-  background: rgba(4, 8, 11, 0.6);
+  background: var(--panel2);
   color: var(--tx);
   font: inherit;
   cursor: pointer;
@@ -218,7 +218,7 @@ button.card:hover {
 .card b {
   font-weight: 500;
   font-size: 14px;
-  color: #e6fffb;
+  color: var(--hi);
 }
 .card small {
   font: 10px/1.2 var(--mono);
@@ -227,7 +227,7 @@ button.card:hover {
 }
 .card em {
   font-style: normal;
-  color: #ffc46b;
+  color: var(--chk);
 }
 .bar {
   display: block;
@@ -241,7 +241,7 @@ button.card:hover {
   display: block;
   height: 100%;
   border-radius: 5px;
-  background: linear-gradient(90deg, var(--b), var(--a));
+  background: linear-gradient(90deg, var(--run), var(--ok));
   transition: width 0.8s var(--ease-out-soft);
 }
 .hint {
@@ -268,17 +268,17 @@ button.card:hover {
   cursor: pointer;
 }
 .tab.on {
-  border-color: color-mix(in srgb, var(--a) 60%, transparent);
-  background: color-mix(in srgb, var(--a) 12%, transparent);
-  color: #e6fffb;
+  border-color: var(--edge);
+  background: var(--sel);
+  color: var(--hi);
 }
 .flow {
   position: relative;
   flex: 1;
   min-height: 0;
   background:
-    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 18px 18px,
-    #08090b;
+    radial-gradient(color-mix(in srgb, var(--tx) 10%, transparent) 1px, transparent 1px) 0 0 / 18px 18px,
+    var(--flowBg);
 }
 .wires {
   position: absolute;
@@ -288,7 +288,7 @@ button.card:hover {
 }
 .wires path {
   fill: none;
-  stroke: rgba(237, 237, 236, 0.22);
+  stroke: var(--wire);
   stroke-width: 1.4;
   vector-effect: non-scaling-stroke;
 }
@@ -297,8 +297,8 @@ button.card:hover {
   width: 30%;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #141517;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--node);
+  border: 1px solid var(--nodeLine);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -307,17 +307,17 @@ button.card:hover {
 .node b {
   font-size: 12.5px;
   font-weight: 600;
-  color: #f1f1ef;
+  color: var(--hi);
 }
 .node small {
   font-size: 10.5px;
-  color: #8d8f96;
+  color: var(--mut);
 }
 .node.swarm {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--a) 35%, transparent), 0 10px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 40%, transparent), 0 10px 24px rgba(0, 0, 0, 0.2);
 }
 .node.you {
-  border-color: rgba(255, 196, 107, 0.5);
+  border-color: color-mix(in srgb, var(--chk) 55%, transparent);
 }
 .dots {
   display: flex;
@@ -328,37 +328,37 @@ button.card:hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--edge);
   transition: background 0.3s;
 }
 .dots i.run {
-  background: var(--b);
-  box-shadow: 0 0 8px var(--b);
+  background: var(--run);
+  box-shadow: 0 0 8px var(--run);
 }
 .dots i.pass {
-  background: var(--a);
+  background: var(--ok);
 }
 .pill {
   align-self: flex-start;
   padding: 3px 7px;
   border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--a) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
   font: 500 9px/1.2 var(--mono);
   letter-spacing: 0.06em;
-  color: var(--a);
+  color: var(--ok);
   white-space: nowrap;
 }
 .pill.run {
-  color: var(--b);
-  border-color: color-mix(in srgb, var(--b) 45%, transparent);
+  color: var(--run);
+  border-color: color-mix(in srgb, var(--run) 45%, transparent);
 }
 .pill.chk {
-  color: #ffc46b;
-  border-color: rgba(255, 196, 107, 0.45);
+  color: var(--chk);
+  border-color: color-mix(in srgb, var(--chk) 45%, transparent);
 }
 .pill.q {
-  color: #8fa6a4;
-  border-color: rgba(143, 166, 164, 0.35);
+  color: var(--q);
+  border-color: color-mix(in srgb, var(--q) 40%, transparent);
 }
 .report {
   padding: 14px 16px;
@@ -375,12 +375,12 @@ button.card:hover {
 }
 .big {
   font-size: 15px !important;
-  color: #e6fffb !important;
+  color: var(--hi) !important;
 }
 .mono {
   font-family: var(--mono);
   font-size: 11px !important;
-  color: var(--a) !important;
+  color: var(--ok) !important;
 }
 .three {
   display: grid;
@@ -394,12 +394,12 @@ button.card:hover {
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--edge);
-  background: rgba(4, 8, 11, 0.6);
+  background: var(--panel2);
 }
 .mini b {
   font-size: 13px;
   font-weight: 600;
-  color: #e6fffb;
+  color: var(--hi);
 }
 .mini small {
   font-size: 11px;
@@ -409,7 +409,7 @@ button.card:hover {
 .num {
   font-size: 22px !important;
   font-weight: 500 !important;
-  color: var(--a) !important;
+  color: var(--hi) !important;
 }
 .num small {
   font: 9px var(--mono);
@@ -434,7 +434,7 @@ button.card:hover {
   font-size: 12.5px;
 }
 .tr + .tr {
-  border-top: 1px solid color-mix(in srgb, var(--a) 7%, transparent);
+  border-top: 1px solid var(--edge);
 }
 .tr span:first-child {
   white-space: nowrap;
@@ -450,10 +450,10 @@ button.card:hover {
   padding: 12px;
   font: 11.5px/1.7 var(--mono);
   color: var(--tx2);
-  background: #020507;
+  background: var(--log);
 }
 .caret {
-  color: var(--a);
+  color: var(--ok);
   animation: blinkc 1s steps(1) infinite;
 }
 @keyframes blinkc {

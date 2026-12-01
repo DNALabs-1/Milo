@@ -184,8 +184,8 @@ function Workers() {
     return () => clearInterval(id);
   }, [lines.length]);
   const runs = [
-    ["Online store · T3 helper p4: Listing 4", "Claude Haiku", "run"],
-    ["Online store · T3 helper p5: Listing 5", "Claude Haiku", "run"],
+    ["Online store · T3 helper p4: Listing 4", "Claude Code", "run"],
+    ["Online store · T3 helper p5: Listing 5", "Claude Code", "run"],
     ["Online store · T4 Answer customers", "Free local AI", "run"],
     ["Booking site · T2 Build the booking page", "Codex", "run"],
     ["YouTube channel · T1 Find trending topics", "Grok", "done"],
@@ -260,9 +260,9 @@ function Usage() {
       </div>
       <div className={s.three}>
         {[
-          ["Tasks run", "312"],
-          ["Hours saved", "~41"],
-          ["Spent", "$18.40"],
+          ["Runs", "312"],
+          ["Time worked", "26 h"],
+          ["Tokens", "4.1M"],
         ].map(([k, v]) => (
           <div key={k} className={s.mini}>
             <small>{k}</small>
@@ -271,7 +271,7 @@ function Usage() {
         ))}
       </div>
       <div className={s.report}>
-        <Lb>WHO DID THE WORK</Lb>
+        <Lb>RUNS BY AI</Lb>
         {rows.map(([n, v]) => (
           <div key={n} className={s.usage}>
             <span>{n}</span>

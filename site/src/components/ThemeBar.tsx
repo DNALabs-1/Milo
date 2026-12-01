@@ -10,6 +10,11 @@ const HOLD_MS = 12000; // after you pick one, it stays this long before cycling 
 export function ThemeBar() {
   const [cur, setCur] = useState(themeIndex());
   const [auto, setAuto] = useState(true);
+  const [look, setLook] = useState({ style: "milo", mode: "night" });
+  const pickLook = (next: { style: string; mode: string }) => {
+    setLook(next);
+    dispatchEvent(new CustomEvent("milo-look", { detail: next }));
+  };
   const holdUntil = useRef(0);
 
   useEffect(() => {
@@ -48,6 +53,25 @@ export function ThemeBar() {
         ))}
       </div>
       <span className={styles.name}>{THEMES[cur].name}</span>
+      <span className={styles.sep} />
+      <div className={styles.seg} role="group" aria-label="Look">
+        <button type="button" aria-pressed={look.style === "milo"} className={look.style === "milo" ? styles.segOn : undefined} onClick={() => pickLook({ ...look, style: "milo" })}>
+          Milo
+        </button>
+        <button type="button" aria-pressed={look.style === "classic"} className={look.style === "classic" ? styles.segOn : undefined} onClick={() => pickLook({ style: "classic", mode: look.style === "classic" ? look.mode : "day" })}>
+          Classic
+        </button>
+      </div>
+      {look.style === "classic" && (
+        <div className={styles.seg} role="group" aria-label="Day or night">
+          <button type="button" aria-label="Day" aria-pressed={look.mode === "day"} className={look.mode === "day" ? styles.segOn : undefined} onClick={() => pickLook({ style: "classic", mode: "day" })}>
+            ☀
+          </button>
+          <button type="button" aria-label="Night" aria-pressed={look.mode === "night"} className={look.mode === "night" ? styles.segOn : undefined} onClick={() => pickLook({ style: "classic", mode: "night" })}>
+            ☾
+          </button>
+        </div>
+      )}
       <button type="button" className={auto ? `${styles.auto} ${styles.autoOn}` : styles.auto} aria-pressed={auto} onClick={() => setAuto((a) => !a)}>
         <i />
         Auto

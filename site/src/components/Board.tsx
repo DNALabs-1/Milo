@@ -1,4 +1,4 @@
-import { type Ref, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { DemoPage } from "./DemoPages";
 import { BOARD } from "../content";
 import styles from "./Board.module.css";
@@ -37,9 +37,28 @@ function NavIcon({ name }: { name: string }) {
 /** The dashboard the swarm builds: a static picture of the real Milo app (role="img") */
 export function Board({ ref, collect }: Props) {
   const [page, setPage] = useState("Home");
+  const [look, setLook] = useState<{ style: string; mode: string }>({ style: "milo", mode: "night" });
+  useEffect(() => {
+    const on = (e: Event) => setLook((e as CustomEvent<{ style: string; mode: string }>).detail);
+    addEventListener("milo-look", on);
+    return () => removeEventListener("milo-look", on);
+  }, []);
   const navOn = page === "Workflow" ? "Projects" : page;
+  const [helper, setHelper] = useState(false);
+  const tip: Record<string, [string, string]> = {
+    Home: ["What needs me today?", "Just one thing: approve the launch post for your store. Everything else is running. The listings swarm is about halfway done."],
+    Chats: ["Turn this chat into a project", "Done. I made “Candle store launch” with 5 steps, and put a swarm of 6 on the product listings."],
+    Projects: ["Which project is closest to done?", "Online store: 3 of 5 steps done. It’s waiting on your OK for the launch post."],
+    Workflow: ["Add a step that checks every listing", "Added “Check every listing” after the listings swarm, run by Codex. Want me to start it?"],
+    "Think Tank": ["Should I do this idea?", "The panel says yes, start small: one van for 30 days. I can turn the game plan into a project."],
+    Workers: ["What’s running right now?", "4 helpers on your listings, 1 on customer emails and Codex on the booking page."],
+    Reports: ["Summarize today’s report", "14 orders, 2 candles running low, 6 listings updated and 9 replies ready to send."],
+    Usage: ["Which AI did the most work?", "Claude Code did 62% of the runs this month. Free local AI handled the bulk email replies."],
+    Playbook: ["Which AI should write listings?", "Claude Code: it hands off 96% of the time. Codex is best for the booking page code."],
+    Settings: ["How do I continue on my Mac?", "Turn on Sync for the project, then on your Mac press Continue here in Sync & devices."],
+  };
   return (
-    <div className={styles.board} ref={ref} role="group" aria-label={BOARD.label}>
+    <div className={styles.board} ref={ref} role="group" aria-label={BOARD.label} data-look={look.style} data-mode={look.mode}>
       <div className={styles.chrome}>
         <span className={styles.lights}>
           <i />
@@ -55,7 +74,7 @@ export function Board({ ref, collect }: Props) {
           <span className={styles.orbSm} />
           <span>
             <b>MILO</b>
-            <small>ADMIN</small>
+            <small>{look.style === "classic" ? "" : "ADMIN"}</small>
           </span>
         </div>
         <nav className={styles.nav}>
@@ -81,52 +100,110 @@ export function Board({ ref, collect }: Props) {
         </div>
         {page !== "Home" && <DemoPage page={page} go={setPage} />}
         <div className={styles.home} style={page === "Home" ? undefined : { display: "none" }}>
-        <div className={styles.brief}>
-          <span className={styles.orbWrap}>
-            <span className={styles.ring} />
-            <span className={styles.orb} />
-          </span>
-          <div>
-            <em className={styles.lb}>BRIEFING</em>
-            <h3>{BOARD.brief}</h3>
-            <p>{BOARD.briefSub}</p>
+          <div className={styles.brief}>
+            <span className={styles.orbWrap}>
+              <span className={styles.ring} />
+              <span className={styles.orb} />
+            </span>
+            <div className={styles.briefTx}>
+              <em className={styles.lb}>BRIEFING</em>
+              <h3>{BOARD.brief}</h3>
+              <span className={styles.chipsRow}>
+                {BOARD.chips.map(([n, l]) => (
+                  <span key={l} className={styles.stat}>
+                    <b>{n}</b> {l}
+                  </span>
+                ))}
+              </span>
+            </div>
             <span className={styles.btns}>
-              <button type="button" className={styles.btn} onClick={() => setPage("Projects")}>New project</button>
-              <button type="button" className={styles.btn2} onClick={() => setPage("Chats")}>Start a chat</button>
+              <button type="button" className={styles.btn} onClick={() => setPage("Projects")}>
+                New project
+              </button>
+              <button type="button" className={styles.btn2} onClick={() => setPage("Chats")}>
+                Start a chat
+              </button>
             </span>
           </div>
-        </div>
-        <div className={styles.projects}>
-          {BOARD.projects.map((p) => (
-            <div key={p.name} className={styles.proj}>
-              <b>{p.name}</b>
-              <em>{p.done} TASKS DONE</em>
+          <div className={styles.cols}>
+            <div className={styles.list}>
+              <div className={styles.listHead}>
+                <em className={styles.lb}>RUNNING NOW</em>
+                <button type="button" className={styles.link} onClick={() => setPage("Workers")}>
+                  All workers →
+                </button>
+              </div>
+              <ol className={styles.rows}>
+                {BOARD.rows.map((r, i) => (
+                  <li key={r.name} className={styles.row} ref={(el) => collect("row", i, el)}>
+                    <span className={styles.dot} ref={(el) => collect("dot", i, el)} />
+                    <span className={styles.co}>
+                      <strong>{r.name}</strong>
+                      <span>{r.meta}</span>
+                    </span>
+                    <span className={`${styles.chip} ${styles[r.tone]}`}>{r.status}</span>
+                    {/* counts up from 0 as the rows appear */}
+                    <span className={styles.score} ref={(el) => collect("score", i, el)}>
+                      0<small>%</small>
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </div>
-          ))}
-        </div>
-        <div className={styles.list}>
-          <em className={styles.lb}>RUNNING NOW</em>
-          <ol className={styles.rows}>
-            {BOARD.rows.map((r, i) => (
-              <li key={r.name} className={styles.row} ref={(el) => collect("row", i, el)}>
-                <span className={styles.dot} ref={(el) => collect("dot", i, el)} />
-                <span className={styles.co}>
-                  <strong>{r.name}</strong>
-                  <span>{r.meta}</span>
+            <div className={styles.side}>
+              <div className={`${styles.panel} ${styles.needs}`}>
+                <em className={styles.lb}>NEEDS YOU</em>
+                <b>{BOARD.needs.title}</b>
+                <small>{BOARD.needs.meta}</small>
+                <span className={styles.btns}>
+                  <button type="button" className={styles.btn} onClick={() => setPage("Workflow")}>
+                    Review
+                  </button>
                 </span>
-                <span className={styles.chips}>
-                  <span className={`${styles.chip} ${styles[r.tone]}`}>{r.status}</span>
-                </span>
-                {/* counts up from 0 as the rows appear */}
-                <span className={styles.score} ref={(el) => collect("score", i, el)}>
-                  0<small>%</small>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+              </div>
+              <div className={styles.panel}>
+                <div className={styles.listHead}>
+                  <em className={styles.lb}>PROJECTS</em>
+                  <button type="button" className={styles.link} onClick={() => setPage("Projects")}>
+                    All →
+                  </button>
+                </div>
+                {BOARD.projects.map((p) => (
+                  <button type="button" key={p.name} className={styles.proj} onClick={() => setPage("Workflow")}>
+                    <span>
+                      <b>{p.name}</b>
+                      <small>
+                        {p.done}/{p.total}
+                      </small>
+                    </span>
+                    <i>
+                      <i style={{ width: `${(p.done / p.total) * 100}%` }} />
+                    </i>
+                  </button>
+                ))}
+              </div>
+              <div className={`${styles.panel} ${styles.routine}`}>
+                <em className={styles.lb}>NEXT ROUTINE</em>
+                <b>{BOARD.routine.title}</b>
+                <small>
+                  {BOARD.routine.meta} · {BOARD.routine.next}
+                </small>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
+      <button type="button" className={styles.miloBtn} onClick={() => setHelper((x) => !x)} aria-label="Ask Milo about this page" aria-expanded={helper}>
+        <span className={styles.orb} />
+      </button>
+      {helper && (
+        <div className={styles.helper} role="dialog" aria-label="Milo">
+          <em className={styles.lb}>MILO · ON {page.toUpperCase()}</em>
+          <span className={styles.hYou}>{(tip[page] || tip.Home)[0]}</span>
+          <span className={styles.hMilo}>{(tip[page] || tip.Home)[1]}</span>
+          <span className={styles.hIn}>Ask Milo about this page…</span>
+        </div>
+      )}
     </div>
   );
 }

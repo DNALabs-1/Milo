@@ -27,21 +27,27 @@ export const BOARD = {
   label: "The Milo app: a briefing, your projects, and the tasks your AI agents are working on",
   nav: ["Home", "Chats", "Projects", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Settings"],
   ask: "Talk to Milo: ask anything, or start a chat",
-  brief: "Afternoon. 3 projects running, 4 tasks in progress.",
-  briefSub: "1 step is waiting for your OK.",
+  brief: "Afternoon. Here’s where things stand.",
+  chips: [
+    ["3", "projects"],
+    ["4", "agents working"],
+    ["1", "needs you"],
+  ],
+  needs: { title: "Approve the launch post", meta: "Online store · written by Claude Code, checked by Codex" },
+  routine: { title: "Daily store report", meta: "Every weekday · 7:30 AM", next: "next in 16 h" },
   projects: [
-    { name: "Online store", done: "3/5" },
-    { name: "YouTube channel", done: "2/4" },
-    { name: "Booking site", done: "1/3" },
+    { name: "Online store", done: 3, total: 5 },
+    { name: "YouTube channel", done: 2, total: 4 },
+    { name: "Booking site", done: 1, total: 3 },
   ],
   // one row per lead firefly, top to bottom. Status pills use the app's own task states.
   rows: [
-    { name: "Write product listings", meta: "Online store · Claude Code", status: "RUNNING", tone: "run", score: 60 },
+    { name: "Write product listings", meta: "Online store · swarm of 6", status: "RUNNING", tone: "run", score: 60 },
     { name: "Cut 5 Shorts", meta: "YouTube · Claude Code + Higgsfield", status: "NEEDS CHECK", tone: "chk", score: 50 },
     { name: "Build the booking page", meta: "Booking site · Codex", status: "RUNNING", tone: "run", score: 33 },
-    { name: "Approve the launch post", meta: "Online store · Your OK", status: "WAITING ON YOU", tone: "chk", score: 60 },
+    { name: "Approve the launch post", meta: "Online store · Your OK", status: "WAITING ON YOU", tone: "chk", score: 80 },
     { name: "Pressure-test the game idea", meta: "New game · Think Tank", status: "DONE", tone: "done", score: 100 },
-    { name: "Answer customer emails", meta: "Online store · Free local AI", status: "QUEUED", tone: "q", score: 60 },
+    { name: "Answer customer emails", meta: "Online store · Free local AI", status: "QUEUED", tone: "q", score: 0 },
   ],
 } as const;
 

@@ -95,6 +95,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Steer as much as you want", d: "Approve, ask for changes, or give new direction from your computer or your phone. Or let it run." },
       { t: "Always asks first", d: "Milo stops and asks before it deletes or overwrites files, spends past your limits, goes live, or messages anyone as you." },
       { t: "Usage you can see", d: "See which AIs did what and what it cost, project by project." },
+      { t: "Milo in the corner", d: "On every page there’s a Milo orb. Ask it about what you’re looking at, or tell it how to change a workflow: add steps, rename them, hand them to another AI. You approve the changes first." },
     ],
   },
   {
@@ -119,6 +120,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Sealed end to end", d: "Your phone and computer talk through a relay that only passes sealed messages. The relay can't read them, and neither can we." },
       { t: "Everything that matters", d: "Chat with Milo, start projects, watch agents work live, read reports and approve steps." },
       { t: "Sensitive stuff stays home", d: "Some settings, like adding connections and keys, can only be changed on the computer itself." },
+      { t: "Talk mode", d: "Press Talk on your phone and it becomes a giant Milo orb you speak into. Your computer shows what you say as you say it, and Milo answers out loud, like a real Jarvis." },
     ],
   },
   {
