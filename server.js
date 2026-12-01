@@ -25,6 +25,8 @@ import * as connections from './lib/connections.js';
 import * as sync from './lib/sync.js';
 import * as routines from './lib/routines.js';
 import * as swarm from './lib/swarm.js';
+import * as helper from './lib/helper.js';
+import * as talk from './lib/talk.js';
 installer.extendPath();
 
 const VERSION = '1.0.0';
@@ -244,6 +246,28 @@ async function api(req, res, url, user, token, preBody) {
     if (mm[2] === '/link' && m === 'POST') { r = git.link(pr.dir, b.repo, !!b.create); if (r.error) return bad(res, r.error); store.log(user.id, 'github', `${pr.name}: linked to ${b.repo}`); return ok(res, r); }
     if (mm[2] === '/push' && m === 'POST') { r = git.push(pr.dir, b.message); if (r.error) return bad(res, r.error); store.log(user.id, 'github', `${pr.name}: pushed to GitHub`); return ok(res, r); }
   }
+  // ---- a project's own reports (its 08_reports folder, plus each step's handoff) ----
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/reports$/)) && m === 'GET') {
+    const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
+    const rd = path.join(pr.dir, '08_reports'); const out = [];
+    const walk = (d, pre) => { let it = []; try { it = fs.readdirSync(d, { withFileTypes: true }); } catch {} for (const e of it) { if (e.name.startsWith('.')) continue; const f = path.join(d, e.name); if (e.isDirectory() && !pre) walk(f, e.name + '/'); else if (e.isFile() && /\.(md|txt|html?|csv|json)$/i.test(e.name)) { const st = fs.statSync(f); out.push({ name: pre + e.name, at: st.mtime.toISOString(), size: st.size }); } } };
+    walk(rd, '');
+    const steps = pr.tasks.filter((t) => t.handoff).map((t) => ({ id: t.id, title: t.title, at: t.doneAt || '', text: t.handoff, swarm: t.swarmRun && t.swarmRun.pieces.length ? { pieces: t.swarmRun.pieces.length, passed: t.swarmRun.pieces.filter((x) => x.status === 'passed').length, fixed: t.swarmRun.pieces.filter((x) => x.fixed).length } : null }));
+    return ok(res, { files: out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200), steps });
+  }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/reports\/file$/)) && m === 'GET') {
+    const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
+    const rd = path.join(pr.dir, '08_reports'); const f = path.resolve(rd, String(url.searchParams.get('name') || ''));
+    if (!sys.inside(f, rd) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 404, { error: 'Report not found.' });
+    return ok(res, { name: path.relative(rd, f), text: fs.readFileSync(f, 'utf8').slice(0, 200000) });
+  }
+  // ---- talk mode: phone as the microphone, computer as the screen and voice ----
+  if (p === '/api/talk' && m === 'POST') { r = talk.handle(user.id, b, req.deviceName); if (r.error) return bad(res, r.error); return ok(res, r); }
+  // ---- Milo, the helper in the corner ----
+  if (p === '/api/helper' && m === 'GET') return ok(res, { messages: helper.history(user.id) });
+  if (p === '/api/helper' && m === 'POST') { r = helper.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/helper' && m === 'DELETE') return ok(res, helper.clear(user.id));
+  if (p === '/api/helper/apply' && m === 'POST') { r = helper.apply(user.id, String(b.id || ''), Array.isArray(b.skip) ? b.skip.map(Number) : []); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- routines (scheduled workflow runs) ----
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/routines$/))) {
     if (m === 'GET') { const l = routines.list(user.id, mm[1]); if (!l) return send(res, 404, { error: 'Project not found.' }); return ok(res, { routines: l, every: routines.EVERY, days: routines.DAYS }); }
@@ -427,7 +451,7 @@ relay.start(async (msg) => {
   const out = { status: 200, headers: {}, data: '', headersSent: false,
     setHeader(k, v) { this.headers[k] = v; }, writeHead(st, h) { this.status = st; Object.assign(this.headers, h || {}); this.headersSent = true; },
     write() {}, end(d) { this.data = d ? String(d) : ''; } };
-  try { await api({ method, headers: {}, remote: true, on() {} }, out, url, user, token, method === 'GET' ? {} : (msg.body || {})); }
+  try { await api({ method, headers: {}, remote: true, deviceName: String(msg.name || 'your phone').slice(0, 40), on() {} }, out, url, user, token, method === 'GET' ? {} : (msg.body || {})); }
   catch (e) { console.error(e); return reply(500, { error: 'Something went wrong inside Milo.' }); }
   let body = out.data; try { body = JSON.parse(out.data); } catch {}
   const ck = out.headers['Set-Cookie'];

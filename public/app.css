@@ -298,3 +298,38 @@ main{width:100%}
 @keyframes wfpulse{50%{opacity:.4}}
 .wf-swbox{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--a) 25%,transparent)}
 .wf-piece{display:flex;align-items:center;gap:8px;font-size:13px}.wf-piece span{flex:1;min-width:0}.wf-piece em{font-style:normal;font-size:11px;color:var(--amber)}
+
+/* Milo, the helper in the corner */
+#miloHelper{position:fixed;right:20px;bottom:20px;z-index:45;display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}
+#miloHelper>*{pointer-events:auto}
+.mh-orb{order:2;width:64px;height:64px;border-radius:50%;border:1px solid color-mix(in srgb,var(--a) 40%,transparent);background:rgba(4,8,11,.85);display:grid;place-items:center;box-shadow:0 0 30px color-mix(in srgb,var(--a) 30%,transparent),0 10px 30px rgba(0,0,0,.45);transition:transform .2s}
+.mh-orb:hover{transform:scale(1.06)}
+.mh-orb.busy .oc{animation:pulse 1s ease-in-out infinite}
+.mh-panel{order:1;width:min(400px,calc(100vw - 32px));max-height:min(620px,calc(100vh - 120px));display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--a) 30%,transparent);background:rgba(6,14,18,.97);box-shadow:0 20px 60px rgba(0,0,0,.55);backdrop-filter:blur(12px)}
+.mh-msgs{flex:1;min-height:120px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.mh-you,.mh-milo{padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-width:92%}
+.mh-you{align-self:flex-end;background:color-mix(in srgb,var(--a) 16%,transparent)}
+.mh-milo{align-self:flex-start;background:rgba(10,22,28,.95);border:1px solid color-mix(in srgb,var(--a) 12%,transparent)}
+.mh-milo.err{border-color:rgba(255,196,107,.4)}
+.mh-sugg{display:flex;flex-wrap:wrap;gap:6px}.mh-sugg .chip{min-height:32px;font-size:12px;text-align:left}
+.mh-prop{display:flex;flex-direction:column;gap:6px;margin-top:10px;white-space:normal}
+.mh-ch{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4}.mh-ch input{margin-top:2px;accent-color:var(--a)}
+.mh-form{display:flex;flex-direction:column;gap:8px}
+.mh-mode{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2)}.mh-mode input{accent-color:var(--a)}
+.mh-in{display:flex;gap:8px;align-items:flex-end}.mh-in textarea{min-height:46px!important;max-height:140px}.mh-in .btn{min-height:46px;width:46px;padding:0;border-radius:14px;font-size:18px}
+.mh-dots{display:inline-flex;gap:4px}.mh-dots i{width:6px;height:6px;border-radius:50%;background:var(--a);animation:pulse 1s ease-in-out infinite}.mh-dots i:nth-child(2){animation-delay:.15s}.mh-dots i:nth-child(3){animation-delay:.3s}
+@media (max-width:700px){#miloHelper{right:12px;bottom:calc(86px + env(safe-area-inset-bottom))}.mh-orb{width:54px;height:54px}}
+
+/* talk mode */
+.talkview{min-height:calc(100vh - 140px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:20px}
+.talk-top{display:flex;flex-direction:column;align-items:center;gap:6px}
+.talk-orb{border:0;background:transparent;padding:0;border-radius:50%;cursor:pointer;transition:transform .3s}
+.talk-orb .oc{transition:transform .14s ease-out}
+.t-listening .talk-orb{transform:scale(1.04)}.t-listening .talk-orb .o2{animation-duration:2.5s}.t-listening .talk-orb .oc{box-shadow:0 0 80px var(--a)}
+.t-thinking .talk-orb .o1{animation-duration:3s}.t-thinking .talk-orb .o2{animation-duration:1.2s}.t-thinking .talk-orb .o3{animation-duration:1.6s}
+.t-speaking .talk-orb .oc{animation:pulse .9s ease-in-out infinite;box-shadow:0 0 90px var(--b)}
+.talk-lines{max-width:760px;display:flex;flex-direction:column;gap:12px;min-height:90px}
+.talk-you{margin:0;font-size:18px;color:var(--ink2);font-style:italic}
+.talk-reply{margin:0;font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(20px,2.4vw,30px);line-height:1.35;color:#F2FFFC}
+.talk-opts{display:flex;flex-direction:column;align-items:center;gap:10px}
+html.classic .talk-reply{color:var(--ink);font-family:inherit}

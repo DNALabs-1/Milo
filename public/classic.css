@@ -86,3 +86,7 @@ html.classic .wf-edge .ln { stroke: color-mix(in srgb, var(--ink) 30%, transpare
 html.classic .wf-swarm i, html.classic .wf-piece i { background: var(--line); }
 html.classic .sp-passed { background: var(--good) !important; }
 html.classic .sp-running { background: var(--run) !important; box-shadow: none; }
+html.classic .mh-orb { background: var(--surf); border-color: var(--line); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); }
+html.classic .mh-panel { background: var(--surf); border-color: var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
+html.classic .mh-you { background: var(--surf2); }
+html.classic .mh-milo { background: transparent; border-color: transparent; padding-left: 0; }
