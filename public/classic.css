@@ -108,3 +108,6 @@ html.classic .mgsteps li.now { background: rgba(127,127,127,0.08); }
 html.classic .mgsteps li.done .mgdot { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 html.classic .mgsteps li.now .mgdot, html.classic .mgdot { border-color: var(--line); color: var(--ink); }
 html.classic .mgprompt { border-color: var(--line); }
+html.classic .mgdrop { border-color: var(--line); }
+html.classic .mgdrop svg { color: var(--ink); }
+html.classic .mgdrop:hover, html.classic .mgdrop.over { background: rgba(127,127,127,0.07); border-color: var(--ink); }

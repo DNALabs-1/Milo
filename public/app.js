@@ -526,6 +526,23 @@ async function vTank(id) {
 
 // ---------- projects ----------
 // ---------- bring projects in (migration) ----------
+async function mgUpload(id, file) {
+  if (!file) return;
+  if (!/\.zip$/i.test(file.name)) { toast('That isn’t a zip. Drop the zip the chat made.'); return; }
+  const box = document.querySelector(`[data-mg-drop="${id}"]`); if (box) box.classList.add('busy');
+  toast(`Filing ${file.name}…`);
+  try {
+    const r = await fetch('/api/migrate/' + id + '/pack', { method: 'POST', headers: { 'x-milo': '1', 'Content-Type': 'application/zip' }, body: file });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Upload failed.');
+    MG.more = id; toast(`Filed ${j.placed} files${j.missing && j.missing.length ? `. ${j.missing.length} to get by hand` : ''}.`);
+  } catch (e) { toast(e.message); }
+  render(true);
+}
+document.addEventListener('change', (e) => { const f = e.target.closest && e.target.closest('[data-mg-file]'); if (f) mgUpload(f.dataset.mgFile, f.files[0]); });
+document.addEventListener('dragover', (e) => { const z = e.target.closest && e.target.closest('[data-mg-drop]'); if (z) { e.preventDefault(); z.classList.add('over'); } });
+document.addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('[data-mg-drop]'); if (z) z.classList.remove('over'); });
+document.addEventListener('drop', (e) => { const z = e.target.closest && e.target.closest('[data-mg-drop]'); if (!z) return; e.preventDefault(); z.classList.remove('over'); mgUpload(z.dataset.mgDrop, e.dataTransfer.files[0]); });
 const MG = { found: null, paste: {}, gh: {} };
 async function vMigrate() {
   const d = await api('/api/migrate');
@@ -541,13 +558,28 @@ async function vMigrate() {
     if (k === 'project') x = m.source.kind === 'local'
       ? `<p>${h(sysName())} copies <span class="mono small">${h(m.source.path)}</span> into your Milo folder and sets up the project layout around it. The original folder stays exactly as it is. Installed packages and <span class="mono">.env</span> files with secrets are left out.</p><div><button class="btn" data-act="mg" data-step="project" data-id="${m.id}">Copy it in and make the project</button></div>`
       : `<p>${h(sysName())} makes a new project folder for <b>${h(m.name)}</b>. Next you’ll ask your ${h(m.source.app)} chat for a handoff.</p><div><button class="btn" data-act="mg" data-step="project" data-id="${m.id}">Make the project</button></div>`;
-    else if (k === 'handoff') {
-      const auto = m.source.kind === 'local' && m.source.tool;
+    else if (k === 'handoff' && m.source.kind === 'local') {
+      const auto = !!m.source.tool;
       x = `${auto ? `<p><b>Easiest:</b> ${h(sysName())} asks ${h(m.source.app)} for the handoff in the original folder${m.source.tool === 'claude' ? ', continuing your last conversation there, so it remembers what you did' : ''}. It runs read-only: it can’t change anything there.</p>
-        <div>${m.asking ? '<span class="okc small">Asking… this can take a few minutes. You can leave this page.</span>' : `<button class="btn" data-act="mg" data-step="ask" data-id="${m.id}">Ask ${h(m.source.app)} for the handoff</button>`}</div><p class="muted small">Or do it by hand: paste this into that chat yourself, then paste its answer below.</p>`
-        : `<ol class="steps small"><li>Open the chat where you built <b>${h(m.name)}</b> in ${h(m.source.app)}.</li><li>Copy the message below and send it there.</li><li>Copy its whole answer and paste it in the box under it.</li>${m.source.kind === 'web' ? `<li>Save the files it lists into <span class="mono">${h((m.steps.project || {}).dir || '')}${S.meta.platform === 'win32' ? '\\' : '/'}04_refs${S.meta.platform === 'win32' ? '\\' : '/'}from-chat</span>. <button class="link" data-act="open-folder" data-path="${h(((m.steps.project || {}).dir || '') + (S.meta.platform === 'win32' ? '\\' : '/') + '04_refs' + (S.meta.platform === 'win32' ? '\\' : '/') + 'from-chat')}">Open it</button></li>` : ''}</ol>`}
+        <div>${m.asking ? '<span class="okc small">Asking… this can take a few minutes. You can leave this page.</span>' : `<button class="btn" data-act="mg" data-step="ask" data-id="${m.id}">Ask ${h(m.source.app)} for the handoff</button>`}</div><p class="muted small">Or do it by hand: paste this into that chat yourself, then paste its answer below.</p>` : '<p>Paste this into the AI that worked on it, then paste its answer below.</p>'}
         <div class="mgprompt"><pre class="mono small">${h(m.prompt || '')}</pre><button class="btn2 sm" data-act="mg-copy" data-id="${m.id}">Copy the message</button></div>
-        <form class="col" data-form="mg-handoff" data-id="${m.id}" style="gap:8px"><label class="lb" for="mgh-${m.id}">THE OLD CHAT’S ANSWER</label><textarea id="mgh-${m.id}" name="text" rows="6" class="inp" placeholder="Paste the whole handoff here">${h(MG.paste[m.id] || '')}</textarea><div><button class="btn2">Save the handoff</button></div></form>`;
+        <form class="col" data-form="mg-handoff" data-id="${m.id}" style="gap:8px"><label class="lb" for="mgh-${m.id}">ITS ANSWER</label><textarea id="mgh-${m.id}" name="text" rows="6" class="inp" placeholder="Paste the whole handoff here">${h(MG.paste[m.id] || '')}</textarea><div><button class="btn2">Save the handoff</button></div></form>`;
+    }
+    else if (k === 'handoff' || (k === 'plan' && m.source.kind === 'web' && MG.more === m.id)) {
+      const packs = m.packs || [];
+      const missing = packs.flatMap((pk) => pk.missing || []);
+      x = `<ol class="steps small"><li>Open the chat where you built <b>${h(m.name)}</b> in ${h(m.source.app)}.</li>
+        <li>Copy the message below and send it there. It asks the chat to pack everything (the handoff, every file and an index of what each file is) into one zip called <span class="mono">${h(m.pack)}</span>.</li>
+        <li>Download the zip, then drop it in the box below${REMOTE ? ' on your computer' : ''}. ${h(sysName())} reads the index and files everything into the right folders.</li></ol>
+        <div class="mgprompt"><pre class="mono small">${h(m.prompt || '')}</pre><button class="btn2 sm" data-act="mg-copy" data-id="${m.id}">Copy the message</button></div>
+        ${REMOTE ? '<p class="muted small">Dropping the zip works on your computer.</p>' : `<label class="mgdrop" data-mg-drop="${m.id}"><input type="file" accept=".zip,application/zip" data-mg-file="${m.id}" hidden>${svg('M12 16V4M7 9l5-5 5 5M5 20h14')}<span><b>Drop the zip here</b> or click to pick it</span><span class="muted small">${h(m.pack)}</span></label>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="mg" data-step="find" data-id="${m.id}">Look in my Downloads for it</button></div>`}
+        <details${MG.pasteOpen === m.id ? ' open' : ''}><summary class="small">The chat couldn’t make a zip? Paste its answer instead</summary>
+        <form class="col" data-form="mg-handoff" data-id="${m.id}" style="gap:8px;margin-top:10px"><textarea name="text" rows="6" class="inp" aria-label="The chat’s answer" placeholder="Paste everything it sent, including the === FILE: … === parts">${h(MG.paste[m.id] || '')}</textarea><div><button class="btn2">File it</button></div></form></details>
+        ${packs.length ? `<div class="card col" style="gap:6px"><span class="lb okc">CAME IN</span>${packs.map((pk, i) => `<span class="small">Pack ${i + 1}: ${pk.files} files filed${pk.indexed ? ' using its index' : ''}${pk.skipped ? ` · ${pk.skipped} left out` : ''}</span>`).join('')}
+          ${missing.length ? `<span class="small" style="color:var(--amber)">Still to get by hand (save them into <span class="mono">04_refs/from-chat</span>):</span><ul class="small" style="margin:0;padding-left:18px">${missing.slice(0, 12).map((x) => `<li>${h(x.name)}${x.about ? ` · <span class="muted">${h(x.about)}</span>` : ''}</li>`).join('')}</ul>` : ''}
+          <span class="muted small">Project split across several chats? Send the same message in each one and drop each zip here.</span>
+          ${m.steps.handoff && m.steps.handoff.done ? `<div><button class="btn sm" data-act="mg-more-done">Done adding packs</button></div>` : ''}</div>` : ''}`;
     }
     else if (k === 'plan') x = `<p>${h(sysName())} reads the handoff (saved in <span class="mono">00_brief/HANDOFF.md</span>) and writes the project brief and the next tasks, so work can carry on from where it stands.</p><div>${m.planning ? '<span class="okc small">Writing the brief and tasks…</span>' : `<button class="btn" data-act="mg" data-step="plan" data-id="${m.id}">Make the brief and tasks</button>`}</div>`;
     else if (k === 'drive') x = d.drive ? `<p>Back the project up to your Google Drive Milo Sync folder, so you can carry on from another computer if this one is off.</p><div class="row" style="gap:8px"><button class="btn" data-act="mg" data-step="drive" data-id="${m.id}">Back it up to Drive</button><button class="btn2" data-act="mg" data-step="drive" data-skip="1" data-id="${m.id}">Skip</button></div>`
@@ -1360,7 +1392,7 @@ document.addEventListener('submit', async (ev) => {
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   try {
     if (kind === 'mg-add-web' || kind === 'mg-add-local') { await api('/api/migrate', { method: 'POST', body: { ...v, kind: kind === 'mg-add-local' ? 'local' : 'web' } }); f.reset(); toast('Added.'); render(true); return; }
-    if (kind === 'mg-handoff') { MG.paste[f.dataset.id] = v.text; await api('/api/migrate/' + f.dataset.id + '/handoff', { method: 'POST', body: v }); delete MG.paste[f.dataset.id]; toast('Handoff saved.'); render(true); return; }
+    if (kind === 'mg-handoff') { MG.paste[f.dataset.id] = v.text; const rr = await api('/api/migrate/' + f.dataset.id + '/handoff', { method: 'POST', body: v }); delete MG.paste[f.dataset.id]; if (rr && rr.placed != null) { MG.more = f.dataset.id; toast(`Filed ${rr.placed} files.`); } else toast('Handoff saved.'); render(true); return; }
     if (kind === 'mg-gh') { await api('/api/migrate/' + f.dataset.id + '/github', { method: 'POST', body: v }); toast('Repo made and pushed.'); render(true); return; }
     if (kind === 'cloud-add') { const r = await api('/api/cloud', { method: 'POST', body: v }); S.cache.eng = null; toast(`Connected ${r.entry.name}.`); render(true); return; }
     if (kind === 'cloud-pull') { await api('/api/cloud/' + f.dataset.id + '/pull', { method: 'POST', body: v }); const el = document.getElementById('cpull-' + f.dataset.id); if (el) el.textContent = 'Starting the download…'; if (btn) btn.disabled = false; return; }
@@ -1538,7 +1570,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
     else if (a === 'starter-go') starterGo();
-    else if (a === 'mg') { if (d.step === 'project' && !confirm('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
+    else if (a === 'mg') { if (d.step === 'project' && !confirm('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
+    else if (a === 'mg-more-done') { MG.more = ''; render(true); }
     else if (a === 'mg-copy') { const pre = b.parentElement.querySelector('pre'); try { await navigator.clipboard.writeText(pre.textContent); toast('Copied. Paste it into the old chat.'); } catch { toast('Select the text and copy it.'); } }
     else if (a === 'mg-del') { if (!confirm('Take this project off the list? Nothing is deleted: any project already made stays in Milo.')) return; await api('/api/migrate/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'mg-add-found') { const f = (MG.found || []).filter((x) => !x.queued)[+d.i]; try { await api('/api/migrate', { method: 'POST', body: { kind: 'local', path: f.path, name: f.name, tools: f.tools } }); f.queued = true; toast(`Added ${f.name}.`); render(true); } catch (e) { toast(e.message); } }

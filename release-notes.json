@@ -5,5 +5,10 @@
     "Cloud GPUs: connect a rented GPU server and use it like any other AI.",
     "Web access for local AI, with your permission.",
     "Bring projects in: move projects from your other AI chats into Milo one at a time."
+  ],
+  "1.1.1": [
+    "Bring projects in from web chats: Milo asks ChatGPT, Claude or Gemini to pack the whole project into one zip with an index, then files every file into the right folder.",
+    "Projects spread across several chats: drop one zip per chat into the same project.",
+    "Shows what still needs downloading by hand, and leaves out anything that looks like a password or key."
   ]
 }

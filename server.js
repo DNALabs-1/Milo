@@ -134,7 +134,8 @@ async function api(req, res, url, user, token, preBody) {
   const needUser = () => { if (!user) { send(res, 401, { error: 'Sign in first.' }); return false; } return true; };
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
-  const b = preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req);
+  const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -286,11 +287,18 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/migrate' && m === 'GET') return ok(res, { list: migrate.list(user.id), steps: migrate.STEPS, apps: migrate.APPS, home: home.get(user.id), drive: !!sync.status(user.id).root });
   if (p === '/api/migrate/discover' && m === 'GET') return ok(res, { found: migrate.discover(user.id) });
   if (p === '/api/migrate' && m === 'POST') { r = migrate.add(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/pack$/)) && m === 'POST') {
+    if (!rawPack) return bad(res, 'Drop the zip on your computer, not your phone.');
+    const buf = await new Promise((resolve, reject) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > 3e9) { reject(new Error('That zip is bigger than 3 GB.')); req.destroy(); } else ch.push(c); }); req.on('end', () => resolve(Buffer.concat(ch))); req.on('error', reject); }).catch((e) => ({ error: e.message }));
+    if (buf.error) return bad(res, buf.error);
+    r = migrate.importZip(user.id, mm[1], buf); if (r.error) return bad(res, r.error); return ok(res, r);
+  }
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/(\w+)$/)) && m === 'POST') {
     const [, mid, act] = mm;
     if (act === 'project') r = migrate.makeProject(user.id, mid, b);
     else if (act === 'ask') r = migrate.askOldChat(user.id, mid);
     else if (act === 'handoff') r = migrate.pasteHandoff(user.id, mid, b.text);
+    else if (act === 'find') r = migrate.findPack(user.id, mid);
     else if (act === 'plan') r = migrate.plan(user.id, mid);
     else if (act === 'drive') r = await migrate.drive(user.id, mid, !!b.skip);
     else if (act === 'github') r = migrate.github(user.id, mid, b);
@@ -481,7 +489,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/migrate\/[^/]+\/(project|ask|github)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {

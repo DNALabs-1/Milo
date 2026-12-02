@@ -50,7 +50,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Private GitHub in one click", d: "Push a project to your own private GitHub to back it up, share it, or pick it up on another computer." },
       { t: "Fenced in", d: "Agents can only touch files inside that project's folder. The rest of your computer is off-limits." },
       { t: "Start from a repo", d: "Pull in any GitHub repo you want, or start from our curated list of starter projects." },
-      { t: "Bring your projects with you", d: "Projects started in ChatGPT, Claude, Codex or anywhere else move in one at a time. Milo asks the chat that built each one for a full handoff, turns it into a plan, backs it up and gives it its own private repo. The originals stay exactly as they were." },
+      { t: "Bring your projects with you", d: "Projects started in ChatGPT, Claude, Codex or anywhere else move in one at a time. Milo asks the chat that built each one for a full handoff. Projects that only live in a web chat get packed into one zip with an index of every file, and Milo files each file where it belongs. Then it turns the handoff into a plan, backs it up and gives it its own private repo. The originals stay exactly as they were." },
       { t: "One tidy Milo folder", d: "Projects, an inbox for files, research and notes all live in one Milo folder on your computer, laid out the same way every time." },
     ],
   },
