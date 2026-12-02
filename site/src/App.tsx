@@ -9,6 +9,7 @@ import { startSmoothScroll } from "./lib/smoothScroll";
 import { startUi } from "./lib/ui";
 import { Pillars } from "./components/Pillars";
 import { Marquee } from "./components/Marquee";
+import { Features } from "./components/Features";
 
 export function App() {
   const footer = useRef<HTMLElement>(null);
@@ -20,6 +21,7 @@ export function App() {
       <Stage />
       <Problem />
       <Pillars />
+      <Features />
       <Marquee />
       <Pricing />
       <Faq />

@@ -142,35 +142,74 @@ function Workflow({ go }: { go: Go }) {
 
 function ThinkTank() {
   const panel = [
-    ["Claude", "Worth exploring", "done", "Strong demand in Tampa. Start with one van and mobile booking."],
-    ["ChatGPT", "Interesting", "run", "Margins are good, but rain days hurt. Add a covered option."],
-    ["Gemini", "Worth exploring", "done", "Partner with 2 apartment complexes for steady weekly work."],
+    { n: "Claude", sc: 8.5, v: "Strong", tone: "done", r1: "Roofers lose hours on quotes. A 60-second quote from photos is a clear win.", r2: "Grok is right about blurry photos. The app should guide 3 angles before quoting." },
+    { n: "ChatGPT", sc: 7.8, v: "Promising", tone: "done", r1: "$49 a month is easy to justify if it wins 1 extra job.", r2: "Agrees with Gemini: start with repair quotes, not full roofs." },
+    { n: "Gemini", sc: 8.4, v: "Strong", tone: "done", r1: "Insurance work is the big market. Export a PDF adjusters accept.", r2: "Pricing data is the moat. Learn from every accepted quote." },
+    { n: "Grok", sc: 7.6, v: "Risky", tone: "chk", r1: "Phone photos of roofs are often blurry or at bad angles.", r2: "With guided photos and a human check, the risk is fine. Upgraded to Promising." },
   ] as const;
+  const [ph, setPh] = useState(0);
+  useEffect(() => {
+    if (ph >= 3) return;
+    const id = setTimeout(() => setPh((x) => x + 1), ph === 0 ? 1400 : 2000);
+    return () => clearTimeout(id);
+  }, [ph]);
+  const rounds = ["Each AI reviews it", "They challenge each other", "They agree on a plan"];
+  const [made, setMade] = useState(false);
   return (
     <div className={s.col}>
       <div className={s.head}>
         <h3>Think Tank</h3>
-        <span className={s.btn2}>New idea</span>
+        <button type="button" className={s.btn2} onClick={() => { setPh(0); setMade(false); }}>
+          Run it again
+        </button>
       </div>
-      <div className={s.report}>
-        <Lb>BOTTOM LINE</Lb>
-        <p className={s.big}>Mobile car detailing in Tampa: worth a small test. Run one van for 30 days before buying a second.</p>
-        <Lb>WHAT EACH AI SAID DIFFERENTLY</Lb>
-        <div className={s.three}>
-          {panel.map(([n, v, tone, d]) => (
-            <div key={n} className={s.mini}>
-              <b>{n}</b>
-              <Pill t={v.toUpperCase()} tone={tone} />
-              <small>{d}</small>
+      <div className={s.ttIdea}>
+        <Lb>THE IDEA</Lb>
+        <p>An app that turns 3 phone photos of a roof into a repair quote in 60 seconds, for roofing contractors. $49 a month.</p>
+      </div>
+      <div className={s.ttRounds}>
+        {rounds.map((r, i) => (
+          <span key={r} className={ph > i ? `${s.ttR} ${s.ttDone}` : ph === i ? `${s.ttR} ${s.ttNow}` : s.ttR}>
+            <b>{ph > i ? "✓" : i + 1}</b>
+            {r}
+          </span>
+        ))}
+      </div>
+      <div className={s.ttBody}>
+        <div className={s.ttPanel}>
+          {panel.map((x) => (
+            <div key={x.n} className={s.ttAi}>
+              <div className={s.ttTop}>
+                <b>{x.n}</b>
+                {ph >= 1 ? <Pill t={ph >= 2 && x.n === "Grok" ? "PROMISING" : x.v.toUpperCase()} tone={ph >= 2 && x.n === "Grok" ? "done" : x.tone} /> : <Pill t="READING" tone="run" />}
+                <em className={s.ttSc}>{ph >= 1 ? x.sc.toFixed(1) : "–"}</em>
+              </div>
+              <small>{ph === 0 ? "Reading the idea…" : ph === 1 ? x.r1 : x.r2}</small>
             </div>
           ))}
         </div>
-        <Lb>WHAT THEY ALL AGREED ON</Lb>
-        <ul className={s.agreed}>
-          <li>Start small: one van, one neighbourhood</li>
-          <li>Online booking from day one</li>
-          <li>Track cost per job for the first month</li>
-        </ul>
+        <div className={ph >= 3 ? `${s.ttOut} ${s.ttShow}` : s.ttOut}>
+          <Lb>BOTTOM LINE</Lb>
+          <div className={s.ttScore}>
+            <b>8.1</b>
+            <span>
+              <strong>Build a small test</strong>
+              <small>4 of 4 AIs agree · high confidence</small>
+            </span>
+          </div>
+          <Lb>GAME PLAN</Lb>
+          <ol className={s.ttPlan}>
+            <li>Guided photo capture: 3 angles, blur check</li>
+            <li>Quote engine for repairs only, from local prices</li>
+            <li>PDF quote insurers accept</li>
+            <li>3-week test with 5 roofers, then price it</li>
+          </ol>
+          <Lb>BIGGEST RISK</Lb>
+          <p className={s.ttRisk}>Bad photos. Fix: guide the shot, and let the roofer edit every quote.</p>
+          <button type="button" className={s.btnFull} onClick={() => setMade(true)}>
+            {made ? "✓ Project made: 6 steps, 1 swarm" : "Turn this into a project"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -245,24 +284,35 @@ function Reports() {
   );
 }
 
+type Pay = "plan" | "free" | "local" | "paid" | "cloud";
+const PAYT: Record<Pay, string> = { plan: "YOUR PLAN", free: "FREE TIER", local: "FREE · LOCAL", paid: "PAY PER USE", cloud: "CLOUD GPU" };
+const PayTag = ({ p }: { p: Pay }) => <span className={`${s.payTag} ${s["pay_" + p]}`}>{PAYT[p]}</span>;
+
 function Usage() {
-  const rows = [
-    ["Claude Code", 62],
-    ["Codex", 21],
-    ["Gemini", 9],
-    ["Free local AI", 8],
-  ] as const;
+  const rows: [string, Pay, number, string, string][] = [
+    ["Claude Code", "plan", 168, "Included in your Claude plan", "#5cffe0"],
+    ["Codex", "plan", 74, "Included in your ChatGPT plan", "#4cc9f0"],
+    ["Local · Qwen 3.5", "local", 61, "Free, no limits", "#b6ff5c"],
+    ["Gemini CLI", "free", 52, "Free with Google", "#c3a6ff"],
+    ["Groq · Llama", "free", 31, "Free tier", "#ffc46b"],
+    ["Grok", "paid", 14, "$3.10", "#ff8a7a"],
+    ["DeepSeek", "paid", 7, "$0.42", "#7ce0ff"],
+    ["Kimi K2", "paid", 5, "$2.88", "#ff7ac6"],
+  ];
+  const total = rows.reduce((n, r) => n + r[2], 0);
+  const [stopped, setStopped] = useState(true);
   return (
-    <div className={s.col}>
+    <div className={`${s.col} ${s.scroll}`} data-lenis-prevent>
       <div className={s.head}>
         <h3>Usage</h3>
-        <small className={s.sub}>This month</small>
+        <small className={s.sub}>Last 30 days</small>
       </div>
-      <div className={s.three}>
+      <div className={s.four}>
         {[
-          ["Runs", "312"],
-          ["Time worked", "26 h"],
-          ["Tokens", "4.1M"],
+          ["Runs", String(total)],
+          ["Time worked", "31 h"],
+          ["Spent on API keys", "$6.40"],
+          ["Cloud GPU", "$9.80"],
         ].map(([k, v]) => (
           <div key={k} className={s.mini}>
             <small>{k}</small>
@@ -271,45 +321,109 @@ function Usage() {
         ))}
       </div>
       <div className={s.report}>
-        <Lb>RUNS BY AI</Lb>
-        {rows.map(([n, v]) => (
-          <div key={n} className={s.usage}>
-            <span>{n}</span>
-            <span className={s.bar}>
-              <i style={{ width: `${v}%` }} />
-            </span>
-            <small>{v}%</small>
-          </div>
-        ))}
+        <Lb>WHO DID THE WORK</Lb>
+        <span className={s.stack}>
+          {rows.map(([n, , r, , c]) => (
+            <i key={n} style={{ width: `${(r / total) * 100}%`, background: c }} title={n} />
+          ))}
+        </span>
+        <small className={s.note2}>Each colour is one AI’s share of the runs. It’s not a limit or a battery.</small>
+        <div className={s.uTable}>
+          {rows.map(([n, p, r, cost, c]) => (
+            <div key={n} className={s.uRow}>
+              <span>
+                <i style={{ background: c }} />
+                {n}
+              </span>
+              <PayTag p={p} />
+              <small>{r} runs</small>
+              <small className={p === "local" || p === "free" ? s.okc : undefined}>{cost}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className={s.report}>
+        <div className={s.uHead}>
+          <Lb>CLOUD GPU</Lb>
+          <PayTag p="cloud" />
+        </div>
+        <div className={s.gpu}>
+          <span>
+            <b>RunPod · RTX 4090</b>
+            {stopped ? <em className={s.okc}> ✓ STOPPED</em> : <em className={s.amber}> ● IN USE</em>}
+            <small>$0.69 an hour · 14.2 h this month · used for Kimi K2 swarms</small>
+          </span>
+          <span className={s.gpuR}>
+            <b className={s.num}>$9.80</b>
+            <small>TOTAL SPENT</small>
+          </span>
+          <button type="button" className={s.btn2} onClick={() => setStopped((x) => !x)}>
+            {stopped ? "Start it again" : "I stopped it"}
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
 function Playbook() {
-  const e = [
-    ["Claude Code", 96, "148 runs · avg 3 min"],
-    ["Codex", 91, "66 runs · avg 5 min"],
-    ["Gemini", 88, "29 runs · avg 2 min"],
-    ["Free local AI", 84, "69 runs · avg 1 min"],
-  ] as const;
+  const jobs: [string, string, number, string, string][] = [
+    ["Building & code", "Codex", 94, "6 min", "—"],
+    ["Writing", "Claude Code", 96, "2 min", "Local · Qwen 3.5 · 93%"],
+    ["Research", "Gemini CLI", 91, "3 min", "It is free"],
+    ["Design & media", "Claude Code + Higgsfield", 88, "9 min", "—"],
+    ["Numbers & reports", "Local · gpt-oss", 92, "1 min", "It is free"],
+    ["Planning", "Claude Code", 97, "2 min", "Groq · Llama · 90%"],
+  ];
+  const tips = [
+    ["Online store · Answer customers", "Claude Code → Local · Qwen 3.5", "About as good at writing (93% vs 96%) and it’s free."],
+    ["Booking site · Build the payment page", "Gemini CLI → Codex", "Codex gets code right first time 94% of the time, Gemini 71%."],
+  ];
+  const [done, setDone] = useState<number[]>([]);
   return (
-    <div className={s.col}>
+    <div className={`${s.col} ${s.scroll}`} data-lenis-prevent>
       <div className={s.head}>
         <h3>Playbook</h3>
-        <small className={s.sub}>What’s working</small>
+        <small className={s.sub}>Learned from 412 steps</small>
       </div>
-      <div className={s.cards}>
-        {e.map(([n, r, m]) => (
-          <div key={n} className={s.card}>
-            <b>{n}</b>
-            <b className={s.num}>
-              {r}% <small>HANDED OFF</small>
-            </b>
-            <span className={s.bar}>
-              <i style={{ width: `${r}%` }} />
+      <div className={s.pbWhat}>
+        <b>Milo’s report card on your AIs.</b> It watches every step, sorts it by kind of job, and learns which of your AIs finishes each kind first time, fastest and cheapest. Then it suggests who should do the next one.
+      </div>
+      <div className={s.report}>
+        <Lb>SUGGESTIONS</Lb>
+        {tips.map(([where, sw, why], i) => (
+          <div key={where} className={s.tip}>
+            <span>
+              <b>{where}</b>
+              <small>
+                Switch {sw}. {why}
+              </small>
             </span>
-            <small>{m}</small>
+            <button type="button" className={done.includes(i) ? s.btn2 : s.btn} onClick={() => setDone((d) => (d.includes(i) ? d : [...d, i]))}>
+              {done.includes(i) ? "✓ Applied" : "Apply"}
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className={s.report}>
+        <Lb>BEST AI FOR EACH KIND OF JOB</Lb>
+        <div className={`${s.pbRow} ${s.pbH}`}>
+          <span>JOB</span>
+          <span>BEST AT IT</span>
+          <span>FIRST TIME</span>
+          <span>AVG</span>
+          <span>FREE PICK</span>
+        </div>
+        {jobs.map(([j, best, r, t, f]) => (
+          <div key={j} className={s.pbRow}>
+            <span>{j}</span>
+            <b>{best}</b>
+            <span className={s.pbBar}>
+              <i style={{ width: `${r}%` }} />
+              <small>{r}%</small>
+            </span>
+            <small>{t}</small>
+            <small className={f === "—" ? undefined : s.okc}>{f}</small>
           </div>
         ))}
       </div>
@@ -317,11 +431,69 @@ function Playbook() {
   );
 }
 
-function Settings() {
-  const [tab, setTab] = useState(1);
-  const tabs = ["Engines", "Sync & devices", "Connections", "Appearance"];
+function Suggestions() {
+  const [kind, setKind] = useState(0);
+  const [sent, setSent] = useState<string[]>(["Let me drag files from my desktop straight onto the orb."]);
+  const [text, setText] = useState("");
   return (
-    <div className={s.col}>
+    <div className={`${s.col} ${s.scroll}`} data-lenis-prevent>
+      <div className={s.head}>
+        <h3>Suggestions</h3>
+        <small className={s.sub}>Straight to the people who make Milo</small>
+      </div>
+      <div className={s.report}>
+        <Lb>SEND A SUGGESTION</Lb>
+        <div className={s.tabs}>
+          {["Idea", "Something’s wrong", "Something I love", "Other"].map((k, i) => (
+            <button key={k} type="button" className={i === kind ? `${s.tab} ${s.on}` : s.tab} onClick={() => setKind(i)}>
+              {k}
+            </button>
+          ))}
+        </div>
+        <textarea className={s.ta} value={text} onChange={(e) => setText(e.target.value)} placeholder="What would make Milo better for you?" rows={4} aria-label="Your suggestion" />
+        <div className={s.uHead}>
+          <small className={s.sub}>You can send it without your name. Nothing else from your computer is sent.</small>
+          <button
+            type="button"
+            className={s.btn}
+            onClick={() => {
+              if (text.trim().length < 3) return;
+              setSent((l) => [text.trim(), ...l]);
+              setText("");
+            }}
+          >
+            Send
+          </button>
+        </div>
+      </div>
+      <div className={s.report}>
+        <Lb>YOU SENT</Lb>
+        {sent.map((t, i) => (
+          <div key={t + i} className={s.tr}>
+            <span>{t}</span>
+            <small>{i === 0 && sent.length > 1 ? "just now" : "2 days ago"}</small>
+            <Pill t={i === sent.length - 1 ? "PLANNED" : "SENT"} tone={i === sent.length - 1 ? "done" : "q"} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const LANGS = ["English", "Español", "Français", "Deutsch", "Português", "Italiano", "Nederlands", "Polski", "Türkçe", "Русский", "Українська", "العربية", "हिन्दी", "বাংলা", "中文", "日本語", "한국어", "Tiếng Việt", "Bahasa Indonesia", "Tagalog", "ไทย", "עברית", "Kiswahili"];
+
+function Settings() {
+  const [tab, setTab] = useState(3);
+  const [lang, setLang] = useState(0);
+  const [fixed, setFixed] = useState(false);
+  const tabs = ["Engines", "Connectors", "Permissions", "Sync & devices", fixed ? "Problems" : "Problems (1)", "Language", "Appearance"];
+  const ais: [string, Pay, boolean][] = [
+    ["Claude Code", "plan", true], ["Codex", "plan", true], ["Gemini CLI", "free", true], ["Antigravity", "free", true], ["Local · Qwen 3.5", "local", true], ["Groq", "free", true],
+    ["Grok", "paid", true], ["Kimi K2", "paid", true], ["DeepSeek", "paid", true], ["Cerebras", "free", false], ["Mistral", "free", false], ["OpenRouter", "free", false],
+    ["Meta Muse", "paid", false], ["Perplexity", "paid", false], ["RunPod GPU", "cloud", true],
+  ];
+  return (
+    <div className={`${s.col} ${s.scroll}`} data-lenis-prevent>
       <div className={s.head}>
         <h3>Settings</h3>
       </div>
@@ -333,53 +505,140 @@ function Settings() {
         ))}
       </div>
       {tab === 0 && (
-        <div className={s.report}>
-          {[
-            ["Claude Code", "Signed in"],
-            ["Codex", "Signed in"],
-            ["Gemini CLI", "Signed in"],
-            ["Antigravity", "Signed in"],
-            ["Free local AI (Qwen3)", "Running on your graphics card"],
-          ].map(([n, v]) => (
-            <div key={n} className={s.tr}>
-              <span>{n}</span>
-              <small>{v}</small>
-              <Pill t="✓ READY" />
+        <div className={s.aiGrid}>
+          {ais.map(([n, p, on]) => (
+            <div key={n} className={on ? `${s.aiCard} ${s.aiOn}` : s.aiCard}>
+              <b>
+                {n} {on && <span className={s.okc}>✓</span>}
+              </b>
+              <PayTag p={p} />
+              {!on && <span className={s.addSm}>+ Add</span>}
             </div>
           ))}
         </div>
       )}
       {tab === 1 && (
-        <div className={s.report}>
-          <Lb>THIS COMPUTER</Lb>
-          <p>Studio PC</p>
-          <Lb>GOOGLE DRIVE FOLDER</Lb>
-          <p className={s.mono}>✓ SYNCING TO My Drive/Milo Sync</p>
-          <Lb>CONTINUE A PROJECT HERE</Lb>
-          <div className={s.tr}>
-            <span>Online store · 3/5 steps done</span>
-            <small>Checkpoint 2 min ago from MacBook</small>
-            <span className={s.btn}>Continue here</span>
-          </div>
+        <div className={s.aiGrid}>
+          {(
+            [
+              ["GitHub", "✓ stephen", "Repos and backups"],
+              ["Google Drive", "✓ SYNCING", "Backups and other computers"],
+              ["Vercel", "✓ CONNECTED", "Deploy your sites"],
+              ["Supabase", "✓ CONNECTED", "Databases and sign-ins"],
+              ["Stripe", "✓ READ-ONLY", "Sales in Live numbers"],
+              ["Higgsfield", "✓ CONNECTED", "Images and video"],
+              ["Figma", "CONNECT", "Build from designs"],
+              ["Notion", "CONNECT", "Your docs"],
+              ["Linear", "CONNECT", "Your issues"],
+            ] as const
+          ).map(([n, st, w]) => (
+            <div key={n} className={st.startsWith("✓") ? `${s.aiCard} ${s.aiOn}` : s.aiCard}>
+              <b>{n}</b>
+              <small className={s.sub}>{w}</small>
+              <span className={st.startsWith("✓") ? `${s.payTag} ${s.pay_local}` : s.addSm}>{st}</span>
+            </div>
+          ))}
         </div>
       )}
       {tab === 2 && (
         <div className={s.report}>
-          {[
-            ["Higgsfield", "Video & images"],
-            ["Tripo 3D", "3D models"],
-            ["Notion", "Your docs"],
-            ["Any MCP tool", "Paste its address"],
-          ].map(([n, v]) => (
+          {(
+            [
+              ["Search and read the web", "ASKS EACH TIME", "ok"],
+              ["Your folders", "3 CAN CHANGE · 1 READ ONLY", "ok"],
+              ["See your screen", "ONLY WHEN YOU SHARE", "ok"],
+              ["Hear you", "ONLY WHEN YOU TALK", "ok"],
+              ["Mouse and keyboard", "OFF", "off"],
+              ["Your phone", "ON · 2 DEVICES", "ok"],
+              ["Delete or overwrite files", "ALWAYS ASKS FIRST", "warn"],
+              ["Spend past your caps", "ALWAYS ASKS FIRST", "warn"],
+              ["Go live or publish", "ALWAYS ASKS FIRST", "warn"],
+              ["Message anyone as you", "ALWAYS ASKS FIRST", "warn"],
+            ] as const
+          ).map(([n, st, t]) => (
             <div key={n} className={s.tr}>
               <span>{n}</span>
-              <small>{v}</small>
-              <Pill t="CONNECTED" />
+              <small />
+              <span className={`${s.payTag} ${t === "ok" ? s.pay_local : t === "warn" ? s.pay_paid : s.pay_off}`}>{st}</span>
             </div>
           ))}
         </div>
       )}
       {tab === 3 && (
+        <div className={s.report}>
+          <Lb>YOUR DEVICES</Lb>
+          {(
+            [
+              ["M3 5h18v11H3zM8 20h8M12 16v4", "Studio PC", "Windows · this computer", "Your AIs run here", "THIS COMPUTER"],
+              ["M5 5h14v10H5zM2 18h20", "MacBook Pro", "Mac · online", "Driving “Booking site”", "● ONLINE"],
+              ["M4 10h16v6H4zM7 13h2", "Mac mini", "Always-on hub", "Running tonight’s routines", "● ONLINE"],
+              ["M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2", "iPhone 16", "Phone · remote", "Talk mode, approvals", "● CONNECTED"],
+              ["M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2", "iPad", "Tablet · remote", "Last used yesterday", "PAIRED"],
+            ] as const
+          ).map(([d, n, k, what, st]) => (
+            <div key={n} className={s.dev}>
+              <span className={s.devIco}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={d} />
+                </svg>
+              </span>
+              <span>
+                <b>{n}</b> <small>{k}</small>
+                <br />
+                <small>{what}</small>
+              </span>
+              <Pill t={st} tone={st === "PAIRED" ? "q" : "done"} />
+            </div>
+          ))}
+          <p className={s.mono}>✓ SYNCING TO My Drive/Milo Sync · one computer drives each project</p>
+        </div>
+      )}
+      {tab === 4 && (
+        <div className={s.report}>
+          <div className={fixed ? s.prob : `${s.prob} ${s.probOpen}`}>
+            <div className={s.uHead}>
+              <b>Build the booking page failed</b>
+              <Pill t={fixed ? "✓ FIXED" : "OPEN"} tone={fixed ? "done" : "bad"} />
+            </div>
+            <small className={s.sub}>CODEX · 12 MIN AGO</small>
+            <p>
+              <em className={s.lbIn}>WHY</em> Codex hit your ChatGPT plan’s usage limit.
+            </p>
+            <p>
+              <em className={s.lbIn}>FIX</em> It resets in about 2 hours. Or switch this step to Claude Code and run it now.
+            </p>
+            {!fixed && (
+              <span className={s.row2}>
+                <button type="button" className={s.btn} onClick={() => setFixed(true)}>
+                  Fix it with Milo
+                </button>
+                <span className={s.btn2}>Try again</span>
+                <span className={s.btn2}>Open the log</span>
+              </span>
+            )}
+          </div>
+          <div className={s.prob}>
+            <div className={s.uHead}>
+              <b>Milo’s voice didn’t download</b>
+              <Pill t="✓ FIXED" />
+            </div>
+            <small className={s.sub}>YESTERDAY · The internet dropped. Pressing Install again fixed it.</small>
+          </div>
+        </div>
+      )}
+      {tab === 5 && (
+        <div className={s.report}>
+          <Lb>MILO TALKS, LISTENS AND SHOWS ITS SCREENS IN</Lb>
+          <div className={s.langs}>
+            {LANGS.map((l, i) => (
+              <button key={l} type="button" className={i === lang ? `${s.tab} ${s.on}` : s.tab} onClick={() => setLang(i)}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {tab === 6 && (
         <div className={s.report}>
           <Lb>STYLE</Lb>
           <p>Milo (the operator look) or Classic (clean, like ChatGPT and Claude), with Day and Night mode.</p>
@@ -402,6 +661,7 @@ export function DemoPage({ page, go }: { page: string; go: Go }) {
       {page === "Reports" && <Reports />}
       {page === "Usage" && <Usage />}
       {page === "Playbook" && <Playbook />}
+      {page === "Suggestions" && <Suggestions />}
       {page === "Settings" && <Settings />}
     </div>
   );

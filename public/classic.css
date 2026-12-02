@@ -120,3 +120,9 @@ html.classic .lvl { border-color: var(--line); }
 html.classic .lvl .mono { color: var(--mut); }
 html.classic .lvl.on { border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 1px var(--ink) inset; }
 html.classic .ov-allow { background: var(--ink); color: var(--bg); }
+html.classic .sitem:hover, html.classic .sitem.on { background: var(--surf2); }
+html.classic .sitem a svg { color: var(--ink2); }
+html.classic .smenu { background: var(--surf); border-color: var(--line, rgba(127,127,127,.2)); }
+html.classic .smenu button:hover { background: var(--surf2); }
+html.classic .sbtog { border-color: transparent; }
+html.classic .sbtog:hover { background: var(--surf2); color: var(--ink); }

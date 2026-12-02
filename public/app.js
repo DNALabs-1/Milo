@@ -85,6 +85,7 @@ const ICON = {
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', chats: 'M4 5h16v11H9l-5 4z', projects: 'M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
   workers: 'M4 6h16M4 12h16M4 18h10', reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', usage: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   playbook: 'M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5v3h7v-3c1-1 2.5-2.5 2.5-5a6 6 0 0 0-6-6zM9.5 21h5', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4',
+  suggestions: 'M4 5h16v11h-7l-5 4v-4H4zM9 9h6M9 12h4',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01'
 };
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -153,7 +154,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -182,17 +183,18 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('control', () => { if (route()[1] === 'control') softRefresh(); });
   S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); trackCtl(r); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
   S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
-  S_es.addEventListener('project', () => { if (['project', 'projects', 'home'].includes(route()[0])) softRefresh(); });
+  S_es.addEventListener('project', () => { sideRefresh(); if (['project', 'projects', 'home'].includes(route()[0])) softRefresh(); });
   S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(d.ask ? `${d.project}: “${d.title}” is waiting for your OK.` : `${d.project}: “${d.title}” is done.`); });
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
-  S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
+  S_es.addEventListener('chat', () => { sideRefresh(); if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
   S_es.addEventListener('buddy', (e) => { const d = JSON.parse(e.data); BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null; const el = document.getElementById('buddyMsg'); if (el && d.job) el.textContent = d.job.msg; if (!d.job || d.job.done) { if (d.job && d.job.done && !d.job.error) toast('Milo is on your desktop.'); if (route()[1] === 'voice') render(true); } });
   S_es.addEventListener('voice', (e) => { VO.job = JSON.parse(e.data); const el = document.getElementById('voiceMsg'); if (el) el.textContent = VO.job.msg; if (VO.job.done) { if (!VO.job.error) { VO.job = null; toast('Milo’s voice is ready.'); } if (route()[1] === 'voice') render(true); } });
   S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
   S_es.addEventListener('permission', (e) => permAsk(JSON.parse(e.data)));
-  S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); toast(d.text, 12000); });
+  S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); toast(d.text, 12000); if (d.go === 'suggestions' && route()[0] === 'suggestions') softRefresh(); });
+  S_es.addEventListener('problem', (e) => { const d = JSON.parse(e.data); problemCard(d); sideRefresh(); if (route()[1] === 'problems') softRefresh(); });
   S_es.addEventListener('cloud-pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('cpull-' + d.id); if (el) el.textContent = d.error ? d.error : d.done ? `${d.model} is on the server. Pick it in any AI menu.` : `Downloading ${d.model}${d.pct != null ? ' · ' + d.pct + '%' : '…'}`; if (d.done && !d.error) { S.cache.eng = null; setTimeout(() => render(true), 600); } });
   S_es.addEventListener('update', (e) => { UP.s = { ...(UP.s || {}), ...JSON.parse(e.data) }; updPaint(); if (UP.s.busy && UP.s.step === 'Restarting…') setTimeout(updWaitBack, 1500); });
   S_es.addEventListener('starter', (e) => { ST.job = JSON.parse(e.data); starterPaint(); if (ST.job.done && !ST.job.error) { toast(ST.job.msg || 'Ready.'); S.cache.eng = null; S.cache.engAt = 0; setTimeout(() => softRefresh(), 400); } });
@@ -254,6 +256,7 @@ async function render(soft) {
     else if (view === 'reports') html = await vReports(r[1]);
     else if (view === 'usage') html = await vUsage();
     else if (view === 'playbook') html = await vPlaybook();
+    else if (view === 'suggestions') html = await vSuggestions();
     else if (view === 'settings') html = await vSettings(r[1] || 'account');
     else if (view === 'help') html = vHelp();
     else if (view === 'tab') html = await vTab(r[1]);
@@ -261,6 +264,7 @@ async function render(soft) {
     else if (view === 'migrate') html = await vMigrate();
     else html = await vHome();
   } catch (e) { html = `<div class="pn err">${h(e.message)}</div>`; }
+  await sideLoad(['chats', 'project', 'projects'].includes(view));
   const scroll = window.scrollY;
   $app.innerHTML = shell(view, html) + tourHtml();
   if (!UP.loaded && !REMOTE && S.user.role === 'admin') updLoad();
@@ -274,16 +278,65 @@ async function render(soft) {
   helperMount();
 }
 
+// ---------- sidebar: collapse, pinned and recent chats, the ⋯ menu ----------
+const SB = { collapsed: !!LS.get('sbCollapsed'), chats: [], projects: [], at: 0, problems: 0, menu: null };
+async function sideLoad(force) {
+  if (!force && Date.now() - SB.at < 8000) return;
+  try { const [c, p, pb] = await Promise.all([api('/api/chats'), api('/api/projects'), api('/api/problems').catch(() => ({ problems: [] }))]); SB.chats = c.chats || []; SB.projects = p.projects || []; SB.problems = (pb.problems || []).filter((x) => x.status === 'open').length; SB.at = Date.now(); } catch {}
+}
+function sideListHtml() {
+  const r = route(); const curChat = r[0] === 'chats' ? r[1] : ''; const curProj = r[0] === 'project' ? r[1] : '';
+  const row = (k, x) => { const on = (k === 'chat' && x.id === curChat) || (k === 'project' && x.id === curProj);
+    return `<div class="sitem${on ? ' on' : ''}"><a href="#/${k === 'chat' ? 'chats' : 'project'}/${x.id}" title="${h(x.title || x.name)}">${k === 'project' ? svg(ICON.projects) : ''}<span>${h(x.title || x.name)}</span></a><button type="button" class="sdots" data-act="side-menu" data-k="${k}" data-id="${x.id}" aria-label="More options for ${h(x.title || x.name)}" title="More">⋯</button></div>`; };
+  const pins = [...SB.projects.filter((p) => p.pinned).map((p) => row('project', p)), ...SB.chats.filter((c) => c.pinned).map((c) => row('chat', c))];
+  const recent = SB.chats.filter((c) => !c.pinned).slice(0, 14).map((c) => row('chat', c));
+  return `${pins.length ? `<span class="navsec lb">PINNED</span>${pins.join('')}` : ''}<span class="navsec lb">RECENT CHATS</span>${recent.length ? recent.join('') : '<span class="muted small sempty">Your chats show up here.</span>'}${SB.chats.length > 14 + pins.length ? '<a class="small sall" href="#/chats">All chats →</a>' : ''}`;
+}
+function sidePaint() { const el = document.getElementById('sbChats'); if (el) el.innerHTML = sideListHtml(); }
+async function sideRefresh() { await sideLoad(true); sidePaint(); const b = document.querySelector('.navbadge'); if (b) b.textContent = SB.problems; }
+function sideMenu(btn) {
+  sideMenuClose();
+  const k = btn.dataset.k, id = btn.dataset.id;
+  const x = k === 'chat' ? SB.chats.find((c) => c.id === id) : SB.projects.find((p) => p.id === id); if (!x) return;
+  const it = (act, icon, label, danger) => `<button type="button" role="menuitem" data-act="${act}" data-k="${k}" data-id="${id}" class="${danger ? 'smdanger' : ''}">${svg(icon)}<span>${label}</span></button>`;
+  const m = document.createElement('div'); m.className = 'smenu pn'; m.id = 'sMenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = [it('sm-usage', ICON.usage, 'Usage report'), it('sm-pin', 'M12 17v5M8 3h8l-1 6 3 4H6l3-4z', x.pinned ? 'Unpin' : 'Pin'),
+    k === 'chat' ? it('sm-project', ICON.projects, x.projectId ? 'Move to another project' : 'Add to project') : it('sm-open', ICON.projects, 'Open project'),
+    it('sm-rename', 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', 'Rename'),
+    k === 'chat' ? it('sm-save', 'M5 3h11l3 3v15H5zM8 3v6h8', x.saved ? 'Unsave' : 'Save chat') : it('sm-tt', ICON.thinktank, 'Send to Think Tank'),
+    k === 'chat' ? it('sm-del', 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', 'Delete', true) : it('sm-archive', 'M3 5h18v4H3zM5 9v11h14V9M10 13h4', 'Archive', true)].join('');
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(); const w = 220;
+  m.style.left = Math.min(innerWidth - w - 8, r.right + 6) + 'px'; m.style.top = Math.min(innerHeight - m.offsetHeight - 8, r.top) + 'px';
+  SB.menu = m; const first = m.querySelector('button'); if (first) first.focus();
+}
+function sideMenuClose() { const m = document.getElementById('sMenu'); if (m) m.remove(); SB.menu = null; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && SB.menu) sideMenuClose(); });
+document.addEventListener('click', (e) => { if (SB.menu && !e.target.closest('#sMenu') && !e.target.closest('[data-act=side-menu]')) sideMenuClose(); }, true);
+const usd = (n) => '$' + (Number(n) || 0).toFixed(2);
+async function usageModal(k, id) {
+  const x = k === 'chat' ? SB.chats.find((c) => c.id === id) : SB.projects.find((p) => p.id === id);
+  const u = await api(`/api/usage?${k}=${encodeURIComponent(id)}&days=365`);
+  const rows = u.engines;
+  modal(`<div class="spread"><span><span class="lb">USAGE REPORT · ${k === 'chat' ? 'CHAT' : 'PROJECT'}</span><br><span class="hd" style="font-size:20px">${h(x ? (x.title || x.name) : '')}</span></span><button class="btn2 sm" data-act="modal-close">Close</button></div>
+  <div class="ustat">${[['Runs', u.total.runs], ['Time', dur(u.total.minutes * 60000)], ['Tokens', fmtN(u.total.tokens)], ['Spent', u.total.costUsd ? usd(u.total.costUsd) : '$0']].map(([a, b]) => `<div><span class="lb">${a}</span><b>${b}</b></div>`).join('')}</div>
+  ${rows.length ? `<span class="lb">BY ENGINE</span>${rows.map((e) => `<div class="urow"><span><b>${h(e.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(e.plan)}</span></span><span class="mono small">${e.runs} run${e.runs === 1 ? '' : 's'} · ${dur(e.minutes * 60000)} · ${fmtN(e.input + e.output)} tokens${e.costUsd ? ' · ' + usd(e.costUsd) : ''}</span><span class="ushare" title="${e.share}% of the work"><i style="width:${e.share}%"></i></span></div>`).join('')}` : '<span class="muted small">No AI work recorded here yet.</span>'}
+  <span class="muted small">Money is shown when the AI reports it (API keys and pay-per-use clouds). Claude and ChatGPT plans don’t share what’s left of your limit with other apps.</span>`);
+}
+
 function shell(view, inner) {
-  const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['thinktank', 'Think Tank'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['settings', 'Settings']];
+  const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['thinktank', 'Think Tank'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions'], ['settings', 'Settings']];
   const cur = view === 'project' ? 'projects' : view === 'run' ? 'workers' : view;
-  return `<div class="shell">
-<nav class="side pn" aria-label="Main">
-  <div class="brand">${orb(40, true)}<div><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.user.role === 'admin' ? 'ADMIN' : 'AI DASHBOARD'}</div></div></div>
-  <div class="navlist">${items.map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${svg(ICON[k])}<span>${l}</span></a>`).join('')}
-  <span class="navsec lb">MY TABS</span>${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<a href="#" data-act="tab-new" class="mytab add"><span class="tabico" aria-hidden="true">+</span><span>New tab</span></a></div>
-  <a href="#/projects/new" class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">New project</a>
-  <a href="#/help" class="btn2 sm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">How to use</a>
+  const col = SB.collapsed && !REMOTE;
+  const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
+  return `<div class="shell${col ? ' sbcol' : ''}">
+<nav class="side pn" aria-label="Main" id="sideNav">
+  <div class="brand">${orb(col ? 30 : 40, true)}<div class="brandtx"><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.meta && S.meta.owner && S.user.role === 'admin' ? 'OWNER · ADMIN' : S.user.role === 'admin' ? 'ADMIN' : 'AI DASHBOARD'}</div></div><button type="button" class="sbtog" data-act="side-toggle" aria-label="${col ? 'Expand the sidebar' : 'Hide the sidebar'}" title="${col ? 'Expand sidebar' : 'Hide sidebar'}">${svg('M4 4h16v16H4zM9 4v16' + (col ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'))}</button></div>
+  <div class="sbnew"><button type="button" data-act="chat-new" class="btn sm" title="New chat">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><a href="#/projects/new" class="btn2 sm" title="New project">${svg(ICON.projects)}<span>New project</span></a></div>
+  <div class="navlist">${items.map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`).join('')}
+  <span class="navsec lb">MY TABS</span>${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<a href="#" data-act="tab-new" class="mytab add" title="New tab"><span class="tabico" aria-hidden="true">+</span><span>New tab</span></a></div>
+  <div class="sbchats" id="sbChats">${sideListHtml()}</div>
+  <a href="#/help" class="btn2 sm sbhelp" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px" title="How to use">${svg(ICON.help)}<span>How to use</span></a>
 </nav>
 <main>
   <div id="updSlot">${updBanner()}</div>
@@ -1143,25 +1196,178 @@ async function vReports(pid) {
   ${done.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${done.map((r) => `<section class="pn col" style="gap:8px"><div class="spread">${statusTag(r.status)}<span class="mono small" style="color:var(--mut)">${ago(r.endedAt)} · ${dur(r.durationMs)}</span></div><span class="hd" style="font-size:17px">${h(r.title)}</span><span class="muted small">${h((r.summary || r.error || 'No summary.').slice(0, 420))}</span><a href="#/run/${r.id}" class="small">Open full log</a></section>`).join('')}</div>` : `<div class="empty"><span class="muted">Reports appear here when tasks finish. Each one shows what the engine did, how long it took, and its final reply.</span></div>`}`;
 }
 
+const PAY = { plan: ['YOUR PLAN', 'var(--b)'], free: ['FREE TIER', 'var(--a)'], local: ['FREE · ON THIS COMPUTER', 'var(--a)'], paid: ['PAY PER USE', 'var(--amber)'], cloud: ['CLOUD GPU', 'var(--amber)'] };
+const payTag = (p) => { const t = PAY[p] || PAY.paid; return `<span class="tag" style="color:${t[1]}">${t[0]}</span>`; };
+const MORE_AIS = [['Gemini CLI', 'free', 'Free with any Google account'], ['Antigravity CLI', 'free', 'Free with any Google account'], ['Google AI Studio key', 'free', 'Gemini models, free tier'], ['Groq', 'free', 'Very fast, free tier'], ['Cerebras', 'free', 'Very fast, free tier'], ['Mistral', 'free', 'Free tier'], ['OpenRouter', 'free', 'Hundreds of models, some free'], ['Local models', 'local', 'Free, private, no limits'], ['Claude Code', 'plan', 'Your Claude plan'], ['Codex', 'plan', 'Your ChatGPT plan'], ['Grok (xAI)', 'paid', 'Pay per use'], ['DeepSeek', 'paid', 'Very cheap per use'], ['Kimi (Moonshot)', 'paid', 'Pay per use'], ['Meta Muse', 'paid', 'Pay per use'], ['Perplexity', 'paid', 'Search answers'], ['Together AI', 'paid', 'Open models, pay per use']];
 async function vUsage() {
   const u = await api('/api/usage');
   const maxP = Math.max(1, ...u.byProject.map((x) => x.minutes));
+  const cloudSpent = u.cloud.reduce((n, c) => n + (c.spent || 0) + (c.costUsd || 0), 0);
+  const COLORS = ['var(--a)', 'var(--b)', '#FFC46B', '#C3A6FF', '#FF8A7A', '#7CE0FF', '#B6FF5C', '#FF7AC6'];
+  const have = new Set([...u.engines, ...u.idle].map((e) => e.name.split(' · ')[0].toLowerCase()));
   return `<h1 class="h1">Usage</h1>
-  <section class="pn col" style="gap:6px"><span class="lb">LAST ${u.days} DAYS · WHAT ${h(sysName().toUpperCase())} RAN</span><span class="muted small">Your Claude and ChatGPT plans don’t share their remaining limits with other apps yet, so ${h(sysName())} tracks what it ran: runs, time and tokens from each engine’s own reports.</span></section>
-  ${u.engines.length ? `<div class="grid">${u.engines.map((e) => `<section class="pn col" style="gap:8px"><span class="hd" style="font-size:18px">${h(ENG[e.engine] || e.engine)}</span><span class="mono" style="font-size:28px;color:var(--a)">${e.runs} <span style="font-size:13px;color:var(--mut)">RUNS</span></span><span class="mono small">${e.done} done · ${e.failed} failed · ${dur(e.minutes * 60000)}</span><span class="mono small" style="color:var(--mut)">${fmtN(e.input)} tokens in · ${fmtN(e.output)} out${e.costUsd ? ' · $' + e.costUsd.toFixed(2) + ' (as reported)' : ''}</span></section>`).join('')}</div>` : `<div class="empty"><span class="muted">No usage yet. Run a task or a chat and it shows up here.</span></div>`}
+  <section class="pn col" style="gap:6px"><span class="lb">LAST ${u.days} DAYS · WHAT ${h(sysName().toUpperCase())} RAN</span><span class="muted small">Every run your AIs did for you: how many, how long, tokens, and money where the service reports it. Local models are free and have no limits. Claude and ChatGPT plans don’t share how much of your limit is left with other apps, so ${h(sysName())} shows what it ran.</span></section>
+  <div class="ustat">${[['Runs', u.total.runs], ['Time worked', dur(u.total.minutes * 60000)], ['Tokens', fmtN(u.total.tokens)], ['Spent (API keys)', usd(u.total.costUsd)], ['Cloud GPU spent', usd(cloudSpent)]].map(([a, b]) => `<div><span class="lb">${a}</span><b>${b}</b></div>`).join('')}</div>
+  ${u.engines.length ? `<section class="pn col" style="gap:10px"><span class="lb">WHO DID THE WORK</span><span class="muted small">Each colour is one AI’s share of the runs. It’s not a limit or a battery.</span>
+    <div class="ustack">${u.engines.map((e, i) => `<i style="width:${Math.max(e.share, 1)}%;background:${COLORS[i % COLORS.length]}" title="${h(e.name)}: ${e.share}%"></i>`).join('')}</div>
+    <div class="ulegend">${u.engines.map((e, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${h(e.name)} <b class="mono">${e.share}%</b></span>`).join('')}</div></section>
+  <div class="grid">${u.engines.map((e) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="hd" style="font-size:17px">${h(e.name)}</span>${payTag(e.pay)}</div><span class="muted small">${h(e.plan)}</span>
+    <span class="mono" style="font-size:28px;color:var(--a)">${e.runs} <span style="font-size:13px;color:var(--mut)">RUNS</span></span>
+    <span class="mono small">${e.done} done · ${e.failed} failed · ${dur(e.minutes * 60000)}</span>
+    <span class="mono small" style="color:var(--mut)">${fmtN(e.input)} tokens in · ${fmtN(e.output)} out</span>
+    <span class="mono small" style="${e.pay === 'local' || e.pay === 'free' ? 'color:var(--a)' : ''}">${e.pay === 'local' ? 'Cost: free, no limits' : e.pay === 'plan' ? 'Cost: included in your plan' : e.costUsd ? 'Spent: ' + usd(e.costUsd) + ' (as reported)' : e.pay === 'free' ? 'Cost: free tier' : 'Spent: not reported'}</span></section>`).join('')}</div>`
+  : `<div class="empty"><span class="muted">No usage yet. Run a task or a chat and it shows up here.</span></div>`}
+  ${u.idle.length ? `<section class="pn col" style="gap:8px"><span class="lb">CONNECTED, NOT USED YET</span><div class="tabs">${u.idle.map((e) => `<span class="chip" style="cursor:default;display:inline-flex;gap:8px;align-items:center">${h(e.name)} ${payTag(e.pay)}</span>`).join('')}</div></section>` : ''}
+  <section class="pn col" style="gap:10px"><div class="spread"><span class="lb">CLOUD GPU</span><a class="small" href="#/settings/cloud">Cloud GPU settings →</a></div>
+    ${u.cloud.length ? u.cloud.map((c) => `<div class="spread" style="padding:10px 0;border-top:1px solid color-mix(in srgb,var(--a) 8%,transparent)"><span style="min-width:0;flex:1 1 240px"><b>${h(c.name)}</b> ${c.stopped ? '<span class="tag okc">✓ STOPPED</span>' : '<span class="tag" style="color:var(--amber)">● IN USE</span>'}<br><span class="mono small" style="color:var(--mut)">${c.hourly ? usd(c.hourly) + '/hour · ' : ''}${c.hoursMonth} h this month · ${c.hours} h total${c.lastUsed ? ' · last used ' + ago(new Date(c.lastUsed).toISOString()) : ''}</span></span>
+      <span style="display:flex;gap:12px;align-items:center"><span class="mono" style="font-size:20px;color:var(--a)" title="Estimated from when ${h(sysName())} used it">${usd(c.spent + c.costUsd)}</span><span class="mono small" style="color:var(--mut)">TOTAL SPENT</span>${c.stopped ? '' : `<button class="btn2 sm" data-act="cloud-stopped" data-id="${c.id}" title="Tick this after you stop the server on the provider’s site">I stopped it</button>`}</span></div>`).join('') + `<span class="muted small">Rented servers are estimated from when ${h(sysName())} used them, at the hourly price you entered. Your provider’s bill is the final word. Tick “I stopped it” after stopping a server so the clock stops here too.</span>`
+    : `<span class="muted small">No cloud GPU connected. Rent a graphics card by the hour (RunPod, Vast.ai) or use a pay-per-use GPU cloud, and its cost shows up here.</span>`}</section>
+  <section class="pn col" style="gap:10px"><div class="spread"><span class="lb">MORE AIS YOU CAN ADD</span><a class="small" href="#/settings/engines">Add one →</a></div><div class="aicat">${MORE_AIS.filter(([n]) => !have.has(n.toLowerCase().split(' (')[0])).map(([n, pay, w]) => `<a href="#/settings/${pay === 'local' ? 'local' : 'engines'}" class="aicard"><b>${h(n)}</b><span class="muted small">${h(w)}</span>${payTag(pay)}</a>`).join('')}</div></section>
   ${u.byProject.length ? `<section class="pn col"><span class="lb">TIME BY PROJECT</span>${u.byProject.map((x) => `<div class="col" style="gap:6px"><div class="spread small"><span>${h(x.name)}</span><span class="mono">${dur(x.minutes * 60000)}</span></div><div class="bar"><div style="width:${x.minutes / maxP * 100}%"></div></div></div>`).join('')}</section>` : ''}`;
 }
 
 async function vPlaybook() {
-  const { engines } = await api('/api/playbook');
-  return `<h1 class="h1">Playbook</h1><section class="pn col" style="gap:6px"><span class="lb">WHAT’S WORKING</span><span class="muted small">${h(sysName())} learns from every task: whether the engine finished and handed off, and how long it took. Grades and recommendations build up as you run more tasks. Nothing changes until you approve it.</span></section>
-  ${engines.length ? `<div class="grid">${engines.map((e) => `<section class="pn col" style="gap:8px"><span class="hd" style="font-size:18px">${h(ENG[e.engine] || e.engine)}</span><span class="mono" style="font-size:28px;color:var(--a)">${e.rate}% <span style="font-size:13px;color:var(--mut)">HANDED OFF</span></span><div class="bar"><div style="width:${e.rate}%"></div></div><span class="mono small" style="color:var(--mut)">${e.runs} task runs · ${e.failed} failed · avg ${e.avgMin} min</span></section>`).join('')}</div>` : `<div class="empty"><span class="muted">Nothing to learn from yet. Run a few project tasks first.</span></div>`}`;
+  const pb = await api('/api/playbook');
+  const head = `<h1 class="h1">Playbook</h1>
+  <section class="pn col" style="gap:10px"><span class="lb okc">WHAT THE PLAYBOOK IS</span>
+    <span>${h(sysName())}’s report card on your AIs. Every time an AI does a project step, ${h(sysName())} notes what kind of job it was, whether the AI finished it first time, how long it took and what it cost. Over time it learns which of <i>your</i> AIs is best at each kind of job.</span>
+    <div class="pbhow"><div><b>1 · Watches</b><span class="muted small">Every step: code, writing, research, design, numbers, planning.</span></div><div><b>2 · Scores</b><span class="muted small">Finished first time, speed, cost, for each AI and each kind of job.</span></div><div><b>3 · Suggests</b><span class="muted small">Who to put on upcoming steps. Nothing changes until you press Apply.</span></div></div>
+    <span class="mono small" style="color:var(--mut)">LEARNED FROM ${pb.learned} STEP RUN${pb.learned === 1 ? '' : 'S'}</span></section>`;
+  if (!pb.learned) return head + `<div class="empty"><span class="hd" style="font-size:18px">Nothing to learn from yet</span><span class="muted small">Run a few project steps with different AIs. After two runs of a kind of job, the Playbook starts picking winners.</span><a href="#/projects" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Go to projects</a></div>`;
+  return head + `
+  ${pb.tips.length ? `<section class="pn col" style="gap:10px"><span class="lb" style="color:var(--amber)">SUGGESTIONS · ${pb.tips.length}</span>${pb.tips.map((t, i) => `<div class="spread" style="padding:10px 0;border-top:1px solid color-mix(in srgb,var(--a) 8%,transparent)"><span style="min-width:0;flex:1 1 300px"><b>${h(t.project)} · ${h(t.step)}</b><br><span class="small">Switch from ${h(t.from)} to <b>${h(t.toName)}</b>. <span class="muted">${h(t.why)}</span></span></span><span style="display:flex;gap:8px"><button class="btn sm" data-act="pb-apply" data-p="${t.projectId}" data-t="${t.taskId}" data-v="${h(t.to)}">Apply</button><a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${t.projectId}">Open</a></span></div>`).join('')}</section>` : `<section class="pn"><span class="muted small">No suggestions right now: your upcoming steps already use the AI that does that kind of job best.</span></section>`}
+  <section class="pn col" style="gap:4px"><span class="lb okc">BEST AI FOR EACH KIND OF JOB</span>
+    <div class="pbrow pbh"><span>JOB</span><span>BEST AT IT</span><span>FIRST TIME</span><span>AVG TIME</span><span>FREE PICK</span></div>
+    ${pb.jobs.map((j) => `<div class="pbrow"><span><b>${h(j.name)}</b><br><span class="mono small" style="color:var(--mut)">${j.runs} run${j.runs === 1 ? '' : 's'}</span></span><span>${j.best ? `<b>${h(j.best.name)}</b>` : '<span class="muted small">Needs 2+ runs</span>'}</span><span class="mono">${j.best ? j.best.rate + '%' : '—'}</span><span class="mono">${j.best ? dur(j.best.avgMin * 60000) : '—'}</span><span class="small">${j.budget ? `${h(j.budget.name)} <span class="mono">${j.budget.rate}%</span>` : '<span class="muted">—</span>'}</span></div>`).join('')}</section>
+  <section class="col" style="gap:10px"><span class="lb">REPORT CARD FOR EACH AI</span><div class="grid">${pb.cards.map((e) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="hd" style="font-size:17px">${h(e.name)}</span>${payTag(e.pay)}</div><span class="mono" style="font-size:28px;color:var(--a)">${e.rate}% <span style="font-size:13px;color:var(--mut)">FINISHED FIRST TIME</span></span><span class="mono small" style="color:var(--mut)">${e.runs} step runs · ${e.failed} failed · avg ${dur(e.avgMin * 60000)}${e.avgCost ? ' · avg ' + usd(e.avgCost) : ''}</span>${e.bestAt.length ? `<span class="small">Best at: <b>${e.bestAt.map(h).join(', ')}</b></span>` : '<span class="muted small">Not the top pick for any job yet.</span>'}</section>`).join('')}</div></section>`;
+}
+
+// ---------- settings: permissions overview, connectors, devices ----------
+async function permOverview(pr) {
+  const [f, e, ph] = await Promise.all([api('/api/folders').catch(() => ({ folders: [] })), engineChoices().catch(() => ({})), S.user.role === 'admin' && !REMOTE ? api('/api/phone').catch(() => null) : null]);
+  const rw = (f.folders || []).filter((x) => x.access === 'rw').length, ro = (f.folders || []).filter((x) => x.access === 'ro').length;
+  const ctl = e.control || {};
+  const row = (name, what, state, tone, where) => `<div class="prow"><span><b>${name}</b><br><span class="muted small">${what}</span></span><span class="tag" style="color:${tone}">${state}</span>${where ? `<a class="small" href="#/${where}">Change</a>` : '<span class="small muted">Always</span>'}</div>`;
+  const web = (pr.perms || {}).web || 'ask';
+  return `<section class="pn col" style="gap:4px"><span class="lb okc">WHAT ${h(sysName().toUpperCase())} IS ALLOWED TO DO</span><span class="muted small" style="margin-bottom:6px">One place to see every permission. The bottom ones are built-in safety rules: ${h(sysName())} always asks you first.</span>
+    ${row('Search and read the web', 'For local models, cloud GPUs and API-key AIs. Pages it reads are saved to Milo/Research.', web === 'on' ? 'ALWAYS ALLOWED' : web === 'off' ? 'OFF' : 'ASKS EACH TIME', web === 'off' ? 'var(--mut)' : 'var(--a)', 'settings/web')}
+    ${row('Your folders', 'AIs only work inside project folders you add.', `${rw} CAN CHANGE · ${ro} READ ONLY`, 'var(--a)', 'settings/files')}
+    ${row('See your screen', 'Only while you share it with the orb, and only sent to your AI when you ask.', 'ONLY WHEN YOU SHARE', 'var(--a)', 'settings/voice')}
+    ${row('Hear you', 'Only while you talk to it (Talk mode, the mic button, or holding the shortcut).', 'ONLY WHEN YOU TALK', 'var(--a)', 'settings/voice')}
+    ${row('Use the mouse and keyboard', 'Lets Claude Code, Codex and Gemini CLI control the computer when a step allows it.', ctl.enabled && ctl.ready ? 'ON' : 'OFF', ctl.enabled ? 'var(--amber)' : 'var(--mut)', S.user.role === 'admin' && !REMOTE ? 'settings/control' : '')}
+    ${ph ? row('Your phone', 'Paired phones can run everything here through an encrypted link.', ph.enabled ? `ON · ${ph.devices.length} PHONE${ph.devices.length === 1 ? '' : 'S'}` : 'OFF', ph.enabled ? 'var(--a)' : 'var(--mut)', 'settings/phone') : ''}
+    ${row('Work in your accounts', 'GitHub, Vercel, Supabase, Stripe and more, through the AIs you connect them to.', 'ONLY WHAT YOU CONNECT', 'var(--a)', 'settings/connectors')}
+    ${row('Run on its own', 'Start the next step when one finishes, and run routines on schedule.', 'YOUR CHOICE PER PROJECT', 'var(--a)', 'settings/guard')}
+    <span class="lb" style="margin-top:10px;color:var(--amber)">ALWAYS ASKS YOU FIRST</span>
+    ${row('Delete, move or overwrite your files', '', 'ASKS FIRST', 'var(--amber)', '')}
+    ${row('Spend money past your caps', 'Set caps per project and in Guardrails.', 'ASKS FIRST', 'var(--amber)', '')}
+    ${row('Put something live or publish it', '', 'ASKS FIRST', 'var(--amber)', '')}
+    ${row('Send messages or emails as you', '', 'ASKS FIRST', 'var(--amber)', '')}
+    ${row('Share anything outside this computer', 'Keys, passwords and your files never leave unless you turn on Drive sync or connect a service.', 'NEVER WITHOUT YOU', 'var(--amber)', '')}</section>`;
+}
+async function connectorsHtml() {
+  const [e, sy, cn] = await Promise.all([engineChoices(), api('/api/sync').catch(() => ({})), S.user.role === 'admin' && !REMOTE ? api('/api/connections').catch(() => null) : null]);
+  const g = e.git || {};
+  const card = (name, what, state, on, btns) => `<div class="card concard${on ? ' on' : ''}"><div class="spread"><span class="hd" style="font-size:17px">${name}</span><span class="tag" style="color:${on ? 'var(--a)' : 'var(--mut)'}">${state}</span></div><span class="muted small">${what}</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">${btns}</div></div>`;
+  const link = (to, l, primary) => `<a class="${primary ? 'btn' : 'btn2'} sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/${to}">${l}</a>`;
+  const preset = (key) => cn && cn.presets.find((x) => x.key === key);
+  const mcp = (key, name, what) => { const x = preset(key); const on = !!(x && x.added); return card(name, what, on ? '✓ CONNECTED' : 'NOT CONNECTED', on, cn ? (on ? link('settings/connections', 'Manage') : `<button class="btn sm" data-act="conn-add" data-v="${key}" ${cn.ais.length ? '' : 'disabled title="Install Claude Code, Codex or Gemini CLI first"'}>Connect</button>`) : '<span class="muted small">Connect it on the computer, as the admin.</span>'); };
+  return `<section class="pn col" style="gap:6px"><span class="lb okc">CONNECTORS</span><span class="muted small">Your accounts and apps that ${h(sysName())}’s AIs can work in. Each one signs in with that service’s own sign-in, so ${h(sysName())} never sees your passwords. AIs still ask before anything risky (going live, spending, deleting).</span></section>
+  <span class="lb">YOUR CODE AND FILES</span><div class="grid">
+    ${card('GitHub', 'Saves every project as a repo, so your code is backed up and has a history. Needed to push and to bring repos in.', g.ghUser ? '✓ ' + h(g.ghUser) : g.gh ? 'NOT SIGNED IN' : 'NOT INSTALLED', !!g.ghUser, (g.gh && !g.ghUser && !REMOTE ? '<button class="btn sm" data-act="tool-login" data-v="gh">Sign in to GitHub</button>' : '') + link('settings/repos', g.ghUser ? 'Your repos' : 'Set up', !g.gh))}
+    ${card('Google Drive', 'Backs up projects and lets you continue them on another computer. Uses Google Drive for desktop.', sy.root ? '✓ SYNCING' : 'NOT SET UP', !!sy.root, link('settings/sync', sy.root ? 'Manage' : 'Set up', !sy.root))}
+    ${card('Your Milo folder', 'Projects, Inbox, Research and Migrations on this computer.', (S.user.prefs || {}).home ? '✓ READY' : 'NOT SET UP', !!(S.user.prefs || {}).home, link('settings/web', 'Manage'))}
+  </div>
+  <span class="lb">BUILD AND RUN YOUR APPS</span><div class="grid">
+    ${mcp('vercel', 'Vercel', 'Deploy sites, read build logs and set environment settings.')}
+    ${mcp('supabase', 'Supabase', 'Databases, tables, sign-ins and storage.')}
+    ${mcp('stripe', 'Stripe', 'Payments, customers and products. Sales numbers also show in each project’s Live numbers tab.')}
+    ${mcp('browser', 'Web browser', 'The AI opens websites, clicks and fills in forms in its own browser.')}
+  </div>
+  <span class="lb">DESIGN, DOCS AND MEDIA</span><div class="grid">
+    ${mcp('figma', 'Figma', 'Build from your Figma designs.')}${mcp('notion', 'Notion', 'Read and write your Notion pages.')}${mcp('linear', 'Linear', 'Read and update your issues.')}
+    ${mcp('higgsfield', 'Higgsfield', 'AI images and video.')}${mcp('tripo', 'Tripo 3D', 'Words or pictures into 3D models.')}${mcp('blender', 'Blender', 'Build 3D scenes.')}
+  </div>
+  <section class="pn col" style="gap:6px"><span class="lb">ANYTHING ELSE</span><span class="muted small">Most apps now offer an “MCP server” (look for “connect to Claude”). Add any of them by its address.</span><div>${S.user.role === 'admin' && !REMOTE ? link('settings/connections', 'Add any MCP server', true) : ''}</div></section>`;
+}
+const DEV_ICON = { 'Windows PC': 'M3 5h18v11H3zM8 20h8M12 16v4', MacBook: 'M5 5h14v10H5zM2 18h20', 'Mac mini': 'M4 10h16v6H4zM7 13h2', iMac: 'M3 4h18v12H3zM9 20h6M12 16v4', 'Mac Studio': 'M5 8h14v10H5zM8 12h2', 'Mac Pro': 'M6 3h12v18H6z', Mac: 'M5 5h14v10H5zM2 18h20', 'Linux computer': 'M3 5h18v11H3zM8 20h8', phone: 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2', orb: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z' };
+async function devicesHtml() {
+  let d = null; try { d = await api('/api/devices'); } catch { return ''; }
+  const row = (icon, name, kind, state, tone, note) => `<div class="devrow"><span class="devico">${svg(DEV_ICON[icon] || DEV_ICON.Mac)}</span><span style="min-width:0;flex:1"><b>${h(name)}</b> <span class="mono small" style="color:var(--mut)">${h(kind)}</span><br><span class="muted small">${note}</span></span><span class="tag" style="color:${tone}">${state}</span></div>`;
+  const comps = d.computers.length ? d.computers : [{ ...d.me, me: true, online: true, projects: [] }];
+  const list = [
+    ...comps.map((c) => row(c.kind, c.name, c.kind || '', c.me ? 'THIS COMPUTER' : c.online ? '● ONLINE' : 'OFFLINE', c.me || c.online ? 'var(--a)' : 'var(--mut)', c.me ? 'You’re using it now. Your AIs run here.' : `${c.online ? 'Running Milo now' : 'Last seen ' + ago(c.lastSeen)}${c.projects && c.projects.length ? ' · driving ' + c.projects.map(h).join(', ') : ''}${c.running ? ` · ${c.running} running` : ''}`)),
+    ...d.phones.map((p) => row('phone', p.name, 'Phone', d.phoneOn ? (p.lastSeen && Date.now() - new Date(p.lastSeen) < 10 * 60e3 ? '● CONNECTED' : 'PAIRED') : 'PHONE ACCESS OFF', d.phoneOn ? 'var(--a)' : 'var(--mut)', `Paired ${ago(p.pairedAt)}${p.lastSeen ? ' · last used ' + ago(p.lastSeen) : ''}. A remote for this computer.`)),
+    d.orb ? row('orb', 'Desktop orb', 'On this computer', d.orb.running ? '● ON' : d.orb.installed ? 'OFF' : 'NOT SET UP', d.orb.running ? 'var(--a)' : 'var(--mut)', 'The little Milo that floats over every app.') : ''
+  ].join('');
+  const add = [
+    ['Windows PC', 'Windows PC', 'Download Milo on it, sign in to your AIs, and pick the same Google Drive folder below. Projects can move between computers.'],
+    ['MacBook', 'MacBook', 'Same as any computer. Good for working away from your desk: press Continue here on a project to take it over.'],
+    ['Mac mini', 'Mac mini (always-on hub)', 'Leave Milo running on it 24/7 with Keep awake on. Routines and long builds run all night, and your phone always has a computer to reach.'],
+    ['phone', 'iPhone', 'Turn on Phone below, scan the QR code with the camera, then Share › Add to Home Screen. Talk to Milo and run everything from anywhere.'],
+    ['phone', 'Android phone or tablet', 'Turn on Phone below, scan the QR code, then tap Install. Share links from any app to Milo.'],
+    ['MacBook', 'iPad', 'Scan the same QR code. Milo opens full screen, great for watching projects and approving steps.']
+  ];
+  return `<section class="pn col" style="gap:4px;max-width:860px"><span class="lb okc">YOUR DEVICES</span><span class="muted small" style="margin-bottom:6px">Every computer, phone and tablet that uses your ${h(sysName())}. Computers show up here once they share your Google Drive folder. Phones and tablets are remotes for a computer: your AIs and files stay on the computers.</span>${list}</section>
+  <section class="pn col" style="gap:10px;max-width:860px"><span class="lb">ADD A DEVICE</span><div class="devadd">${add.map(([i, n, w]) => `<div class="card"><span class="devico">${svg(DEV_ICON[i])}</span><b>${n}</b><span class="muted small">${w}</span></div>`).join('')}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${S.user.role === 'admin' && !REMOTE ? '<a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/settings/phone">Pair a phone or tablet</a>' : ''}<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="${h((S.meta && S.meta.web) || 'https://milo-sage-eight.vercel.app')}/download/milo.zip">Download Milo for another computer</a></div></section>`;
+}
+
+// ---------- suggestions ----------
+const KINDS = [['idea', 'Idea'], ['problem', 'Something’s wrong'], ['love', 'Something I love'], ['other', 'Other']];
+async function vSuggestions() {
+  const sg = await api('/api/suggestions');
+  const form = `<section class="pn col" style="gap:12px;max-width:820px"><span class="lb okc">SEND A SUGGESTION</span><span class="muted small">Ideas, problems, anything. It goes straight to the people who make ${h(sysName())}. Nothing else from your computer is sent.</span>
+    <form data-form="suggest" class="col" style="gap:12px"><div class="tabs" role="radiogroup" aria-label="Kind">${KINDS.map(([k, l], i) => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <label class="sr" for="sgT">Your suggestion</label><textarea id="sgT" name="text" class="inp" rows="5" maxlength="4000" placeholder="What would make ${h(sysName())} better for you?" required></textarea>
+    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="anonymous"> Send without my name</label>
+    <div class="err" id="formErr"></div><div><button class="btn">Send suggestion</button></div></form></section>`;
+  const sent = sg.sent.length ? `<section class="pn col" style="gap:6px;max-width:820px"><span class="lb">YOU SENT</span>${sg.sent.slice(0, 20).map((x) => `<div style="padding:8px 0;border-top:1px solid color-mix(in srgb,var(--a) 8%,transparent)"><span class="tag">${h((KINDS.find((k) => k[0] === x.kind) || KINDS[0])[1].toUpperCase())}</span> <span class="mono small" style="color:var(--mut)">${ago(x.at)}</span><br><span class="small">${h(x.text)}</span></div>`).join('')}</section>` : '';
+  if (!(sg.owner && S.user.role === 'admin')) return `<h1 class="h1">Suggestions</h1>${form}${sent}`;
+  const list = sg.list || []; const f = S.sgFilter || 'new';
+  const shown = list.filter((x) => f === 'all' || x.status === f);
+  const ST = [['new', 'New'], ['read', 'Read'], ['planned', 'Planned'], ['done', 'Done'], ['dismissed', 'Dismissed'], ['all', 'All']];
+  return `<h1 class="h1">Suggestions inbox</h1>
+  <section class="pn col" style="gap:6px"><span class="lb okc">YOU’RE THE ${h(sysName().toUpperCase())} OWNER</span><span class="muted small">Suggestions written in every other ${h(sysName())} come here. Only this computer can read them: it holds the owner key, and only its fingerprint is stored online. ${list.filter((x) => x.status === 'new').length} new.</span>${sg.error ? `<span class="err">${h(sg.error)}</span>` : ''}</section>
+  <div class="tabs">${ST.map(([k, l]) => `<button class="chip${f === k ? ' on' : ''}" data-act="sg-filter" data-v="${k}">${l} <span class="mono small">${k === 'all' ? list.length : list.filter((x) => x.status === k).length}</span></button>`).join('')}</div>
+  ${shown.length ? shown.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span><span class="tag">${h((KINDS.find((k) => k[0] === x.kind) || KINDS[0])[1].toUpperCase())}</span> <b>${h(x.from)}</b> <span class="mono small" style="color:var(--mut)">#${h(x.fromId)} · ${ago(x.at)}${x.version ? ' · v' + h(x.version) : ''}</span></span><span class="tag">${h(x.status.toUpperCase())}</span></div>
+    <span style="white-space:pre-wrap">${h(x.text)}</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${[['read', 'Mark read'], ['planned', 'Plan it'], ['done', 'Done'], ['dismissed', 'Dismiss']].filter(([k]) => k !== x.status).map(([k, l]) => `<button class="btn2 sm" data-act="sg-mark" data-id="${x.id}" data-v="${k}">${l}</button>`).join('')}<button class="btn2 sm" data-act="sg-chat" data-id="${x.id}">Talk it through with an AI</button></div></section>`).join('') : `<div class="empty"><span class="muted">Nothing here${f === 'new' ? ' yet. New suggestions show up here, and ' + h(sysName()) + ' tells you when they arrive' : ''}.</span></div>`}
+  <details class="pn"><summary class="small">Send a suggestion yourself</summary>${form}</details>`;
+}
+
+// ---------- problems ----------
+async function problemsHtml() {
+  const { problems: list } = await api('/api/problems');
+  const open = list.filter((x) => x.status === 'open'); const closed = list.filter((x) => x.status !== 'open');
+  const card = (x) => `<section class="pn col pbcard${x.status === 'open' ? ' open' : ''}" style="gap:8px"><div class="spread"><span><b>${h(x.title)}</b>${x.count > 1 ? ` <span class="tag" style="color:var(--amber)">${x.count}×</span>` : ''}<br><span class="mono small" style="color:var(--mut)">${h(x.area.toUpperCase())} · ${ago(x.at)}</span></span><span class="tag" style="color:${x.status === 'open' ? 'var(--red)' : 'var(--a)'}">${x.status === 'open' ? 'OPEN' : x.status === 'fixed' ? '✓ FIXED' : 'DISMISSED'}</span></div>
+    <div class="pbwhy"><span class="lb">WHY</span><span>${h(x.why)}</span></div><div class="pbwhy"><span class="lb okc">HOW TO FIX IT</span><span>${h(x.fix)}</span></div>
+    ${x.error ? `<details><summary class="small">The exact error</summary><pre class="log" style="max-height:220px;white-space:pre-wrap">${h(x.error)}${x.detail ? '\n\n' + h(x.detail) : ''}</pre></details>` : ''}
+    ${x.status === 'open' ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="pb-fix" data-id="${x.id}">Fix it with ${h(sysName())}</button>${x.retry && x.retry.kind === 'task' ? `<button class="btn2 sm" data-act="pb-retry" data-id="${x.id}" data-p="${x.retry.projectId}" data-t="${x.retry.taskId}">Try again</button>` : ''}${x.go ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/${h(x.go)}">Go there</a>` : ''}${x.runId ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${h(x.runId)}">Open the log</a>` : ''}<button class="btn2 sm" data-act="pb-set" data-id="${x.id}" data-v="fixed">It’s fixed</button><button class="btn2 sm" data-act="pb-set" data-id="${x.id}" data-v="dismissed">Dismiss</button></div>` : ''}</section>`;
+  return `<section class="pn col" style="gap:6px"><span class="lb okc">PROBLEMS</span><span class="muted small">Every time something fails (an AI step, an install, a download, the voice, sync, live numbers), it’s written down here: what failed, why in plain words, and how to fix it. ${h(sysName())} also tells you the moment it happens and can fix it with you.</span></section>
+  ${open.length ? open.map(card).join('') : `<div class="empty"><span class="okc">✓ Nothing is broken right now.</span></div>`}
+  ${closed.length ? `<div class="spread"><span class="lb">FIXED AND DISMISSED</span><button class="btn2 sm" data-act="pb-clear">Clear these</button></div>${closed.slice(0, 40).map(card).join('')}` : ''}`;
+}
+let PB_CACHE = [];
+function problemCard(d) {
+  const c = document.createElement('div'); c.className = 'permcard pn probcard'; c.setAttribute('role', 'alert');
+  c.innerHTML = `<span class="lb" style="color:var(--red)">SOMETHING FAILED</span><b>${h(d.title)}</b><span class="small">${h(d.why)}</span><span class="muted small">${h(d.fix)}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-pf="fix">Fix it with ${h(sysName())}</button><button class="btn2 sm" data-pf="see">See details</button><button class="btn2 sm" data-pf="x">Later</button></div>`;
+  c.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-pf]'); if (!b) return; c.remove(); if (b.dataset.pf === 'see') go('settings/problems'); if (b.dataset.pf === 'fix') fixWithMilo(d.id); });
+  let box = document.getElementById('permbox'); if (!box) { box = document.createElement('div'); box.id = 'permbox'; document.body.appendChild(box); }
+  box.appendChild(c); setTimeout(() => c.remove(), 60000);
+  const sp = ((S.user || {}).prefs || {}); if (sp.speakProblems !== false && route()[0] === 'talk') speakHere(`Something failed: ${d.title}. ${d.why}`);
+}
+async function fixWithMilo(id) {
+  let x = null; try { x = ((await api('/api/problems')).problems || []).find((p) => p.id === id); } catch {}
+  if (!x) return;
+  HP.open = true; HP.hidden = false; helperDraw();
+  helperSend(`This just failed in Milo and I need help fixing it, step by step in plain words.\nWhat failed: ${x.title} (${x.area})\nMilo's read on why: ${x.why}\nExact error: ${x.error.slice(0, 1200)}${x.detail ? '\nLast lines of the log:\n' + x.detail.slice(-1200) : ''}`, false);
 }
 
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['problems', 'Problems' + (SB.problems ? ` (${SB.problems})` : '')], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -1183,6 +1389,8 @@ async function vSettings(tab) {
     body = `<section class="pn col"><div class="spread"><span class="lb okc">READY TO WORK · ${e.list.length} ENGINE${e.list.length === 1 ? '' : 'S'}</span><button class="btn2 sm" data-act="eng-refresh">Check again</button></div>
     ${e.list.length ? `<div class="tabs">${e.list.map((x) => `<span class="chip on" style="cursor:default">${h(x.name)}</span>`).join('')}</div>` : '<span class="muted small">Nothing connected yet. Use any of the options below.</span>'}
     <span class="muted small">Pick any of these for a chat or a task. ${h(sysName())} always uses the engine you choose.</span></section>
+    <section class="pn col" style="gap:10px"><span class="lb okc">EVERY AI ${h(sysName().toUpperCase())} WORKS WITH</span><span class="muted small">Green tags are free or have a free tier. Connect as many as you like: ${h(sysName())} can put each one on the jobs it’s best at (see the Playbook).</span>
+    <div class="aicat">${MORE_AIS.map(([n, pay, w]) => { const on = e.list.some((x) => x.name.toLowerCase().startsWith(n.toLowerCase().split(' (')[0].replace(' key', '').replace('google ai studio', 'google ai'))) || (n === 'Local models' && e.list.some((x) => x.kind === 'local')); return `<div class="aicard${on ? ' on' : ''}"><b>${h(n)}${on ? ' <span class="okc">✓</span>' : ''}</b><span class="muted small">${h(w)}</span>${payTag(pay)}</div>`; }).join('')}</div></section>
     <section class="pn col"><span class="lb okc">AI AGENTS ON THIS COMPUTER</span><span class="muted small">They work inside your project folders on the plans you already pay for: read and edit files, run commands and, if you allow it, control the computer.</span>
     <div class="grid">${['claude', 'codex', 'agy', 'gemini'].map(agentCard).join('')}</div></section>
     <section class="pn col"><span class="lb okc">ANY OTHER COMMAND-LINE AI</span><span class="muted small">${h(sysName())} looks for Aider, OpenCode, GitHub Copilot CLI, Cursor Agent, Qwen Code, Goose, Amp and Crush. You can also add any tool that takes a prompt.</span>
@@ -1227,7 +1435,7 @@ async function vSettings(tab) {
     const onTop = `<section class="pn col" style="gap:10px"><span class="lb okc">MILO ON TOP</span><span class="muted small">A small Milo window that stays on top of every app (Chrome and Edge). Say “Hey Milo” and ask about anything. Share your screen with it and ask “what am I looking at?”, or say “watch this” on a video and then “explain” to get the steps. Milo only sees your screen while you share it, and only sends screenshots to your AI when you ask.</span>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">${'documentPictureInPicture' in window ? '<button class="btn sm" data-hp="popout">Open Milo on top</button>' : '<span class="small" style="color:var(--amber)">Open Milo in Chrome or Edge on a computer to use this.</span>'}
       <div class="field" style="flex:1 1 260px"><label class="lb" for="visE">AI THAT LOOKS AT YOUR SCREEN</label><select id="visE" class="inp" data-change="vision-engine">${lk.engines.length ? `<option value="">Best available</option>${lk.engines.map((e) => `<option value="${h(e.id)}" ${lk.pick === e.id ? 'selected' : ''}>${h(e.name)}</option>`).join('')}` : '<option value="">None of your AIs can see pictures yet</option>'}</select></div></div></section>`;
-    body = `${onTop}<section class="pn col" style="gap:16px"><span class="lb okc">PERMISSIONS</span>${permsForm({ perms: pr.perms, parts: pr.parts, home: pr.home, suggest: pr.suggest }, false)}
+    body = `${await permOverview(pr)}${onTop}<section class="pn col" style="gap:16px"><span class="lb okc">WEB ACCESS AND YOUR MILO FOLDER</span>${permsForm({ perms: pr.perms, parts: pr.parts, home: pr.home, suggest: pr.suggest }, false)}
       <span class="muted small">Projects can only be created in folders you add under Files & folders. AIs only work inside their project’s folder.</span></section>`;
   } else if (tab === 'cloud') {
     const c = await api('/api/cloud');
@@ -1261,7 +1469,11 @@ async function vSettings(tab) {
     <div class="field"><label class="lb" for="fac">ACCESS</label><select id="fac" name="access" class="inp" style="max-width:260px"><option value="rw">Read & write</option><option value="r">Read only</option></select></div><div class="err" id="formErr"></div><div><button class="btn">Add folder</button></div></form>`}</section>
     <section class="pn col" style="border-color:rgba(255,196,107,.3)"><span class="lb" style="color:var(--amber)">ALWAYS TRUE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>System folders and security folders (like .ssh) can’t be added.</li><li>Every engine runs inside its project folder, with the project lock on (Guardrails).</li><li>Files are read on this computer. Only what a task needs goes to the engine you chose.</li></ul></section>`;
   } else if (tab === 'sync') {
-    body = await settingsSyncHtml();
+    body = (await devicesHtml()) + (await settingsSyncHtml());
+  } else if (tab === 'problems') {
+    body = await problemsHtml();
+  } else if (tab === 'connectors') {
+    body = await connectorsHtml();
   } else if (tab === 'voice') {
     const [lv, lk, vo, bd] = await Promise.all([api('/api/levels'), api('/api/look').catch(() => ({ engines: [] })), api('/api/voice').catch(() => ({ engine: 'browser', voices: [], openaiVoices: [] })), api('/api/buddy').catch(() => ({}))]);
     const bj = BD.job || (bd.job && (!bd.job.done || bd.job.error) ? bd.job : null);
@@ -1549,6 +1761,7 @@ document.addEventListener('submit', async (ev) => {
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   try {
     if (kind === 'pulse-setup') { const r = await api('/api/projects/' + f.dataset.id + '/pulse', { method: 'POST', body: v }); if (r.key) { PL.key = r.key; PL.pid = f.dataset.id; } toast('Milo Pulse is on.'); render(true); return; }
+    if (kind === 'suggest') { await api('/api/suggestions', { method: 'POST', body: { kind: v.kind, text: v.text, anonymous: !!v.anonymous } }); f.reset(); toast('Sent. Thank you!'); render(true); return; }
     if (kind === 'pulse-stripe') { await api('/api/projects/' + f.dataset.id + '/pulse/stripe', { method: 'POST', body: v }); toast('Stripe connected.'); render(true); return; }
     if (kind === 'mg-add-web' || kind === 'mg-add-local') { await api('/api/migrate', { method: 'POST', body: { ...v, kind: kind === 'mg-add-local' ? 'local' : 'web' } }); f.reset(); toast('Added.'); render(true); return; }
     if (kind === 'mg-handoff') { MG.paste[f.dataset.id] = v.text; const rr = await api('/api/migrate/' + f.dataset.id + '/handoff', { method: 'POST', body: v }); delete MG.paste[f.dataset.id]; if (rr && rr.placed != null) { MG.more = f.dataset.id; toast(`Filed ${rr.placed} files.`); } else toast('Handoff saved.'); render(true); return; }
@@ -1655,6 +1868,34 @@ document.addEventListener('click', async (ev) => {
   const a = b.dataset.act, d = b.dataset;
   try {
     if (a === 'retry') { boot(); }
+    else if (a === 'cloud-stopped') { await api('/api/cloud/' + d.id + '/stop', { method: 'POST' }); toast('Ticked off. The clock for this server has stopped.'); render(true); }
+    else if (a === 'pb-apply') { b.disabled = true; await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'PATCH', body: { engine: d.v } }); toast('Done. That step will use the new AI next time it runs.'); render(true); }
+    else if (a === 'sg-filter') { S.sgFilter = d.v; render(true); }
+    else if (a === 'sg-mark') { await api('/api/suggestions/' + d.id, { method: 'POST', body: { status: d.v } }); render(true); }
+    else if (a === 'sg-chat') { const t = b.closest('section').querySelector('span[style*="pre-wrap"]'); const eng = await engineChoices(); const engine = newEngine(eng); if (!engine) { toast('Connect an AI first.'); return; } const r = await api('/api/chats', { method: 'POST', body: { engine, text: 'A Milo user sent this suggestion. Help me think it through: is it worth doing, how hard is it, and how would we build it?\n\n' + (t ? t.textContent : '') } }); go('chats/' + r.id); }
+    else if (a === 'pb-fix') fixWithMilo(d.id);
+    else if (a === 'pb-retry') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); await api('/api/problems/' + d.id, { method: 'POST', body: { status: 'fixed' } }); toast('Started again. If it fails, it comes back here.'); render(true); }
+    else if (a === 'pb-set') { await api('/api/problems/' + d.id, { method: 'POST', body: { status: d.v } }); await sideRefresh(); render(true); }
+    else if (a === 'pb-clear') { await api('/api/problems/clear', { method: 'POST' }); render(true); }
+    else if (a === 'side-toggle') { SB.collapsed = !SB.collapsed; LS.set('sbCollapsed', SB.collapsed || null); document.querySelector('.shell').classList.toggle('sbcol', SB.collapsed); render(true); }
+    else if (a === 'side-menu') { ev.preventDefault(); if (SB.menu) sideMenuClose(); else sideMenu(b); }
+    else if (a.startsWith('sm-')) {
+      sideMenuClose(); const k = d.k, id = d.id; const path = k === 'chat' ? '/api/chats/' + id : '/api/projects/' + id;
+      const x = k === 'chat' ? SB.chats.find((c) => c.id === id) : SB.projects.find((p) => p.id === id);
+      if (a === 'sm-usage') await usageModal(k, id);
+      else if (a === 'sm-pin') { await api(path, { method: 'PATCH', body: { pinned: !(x && x.pinned) } }); toast(x && x.pinned ? 'Unpinned.' : 'Pinned to the top of the sidebar.'); }
+      else if (a === 'sm-rename') { const n = prompt('New name', x ? (x.title || x.name) : ''); if (!n || !n.trim()) return; await api(path, { method: 'PATCH', body: k === 'chat' ? { title: n.trim() } : { name: n.trim() } }); }
+      else if (a === 'sm-save') { await api(path, { method: 'PATCH', body: { saved: !(x && x.saved) } }); }
+      else if (a === 'sm-open') { go('project/' + id); }
+      else if (a === 'sm-tt') { S.tt = { idea: '', projectId: id, title: '' }; go('thinktank/new'); }
+      else if (a === 'sm-del') { if (!confirmBox('Delete this chat? This can’t be undone.')) return; await api(path, { method: 'DELETE' }); if (route()[1] === id) go('chats'); }
+      else if (a === 'sm-archive') { if (!confirmBox('Archive this project? It leaves your lists. Its folder and files stay on your computer.')) return; await api(path, { method: 'DELETE' }); if (route()[1] === id) go('projects'); }
+      else if (a === 'sm-project') {
+        modal(`<span class="lb">ADD TO A PROJECT</span><span class="muted small">The chat uses that project’s brief and files as background, and shows up with the project.</span><div class="col" style="gap:6px">${SB.projects.length ? SB.projects.map((p) => `<button class="btn2" data-act="sm-proj-pick" data-id="${id}" data-v="${p.id}" style="justify-content:flex-start">${h(p.name)}${x && x.projectId === p.id ? ' ✓' : ''}</button>`).join('') : '<span class="muted small">No projects yet.</span>'}${x && x.projectId ? `<button class="btn-danger" data-act="sm-proj-pick" data-id="${id}" data-v="">Take it out of the project</button>` : ''}</div><div><button class="btn2 sm" data-act="modal-close">Cancel</button></div>`); return;
+      }
+      await sideRefresh(); if (['chats', 'project', 'projects'].includes(route()[0])) render(true);
+    }
+    else if (a === 'sm-proj-pick') { closeModal(); await api('/api/chats/' + d.id, { method: 'PATCH', body: { projectId: d.v } }); toast(d.v ? 'Added to the project.' : 'Taken out of the project.'); await sideRefresh(); if (route()[0] === 'chats') render(true); }
     else if (a === 'conn-add') { b.disabled = true; b.textContent = 'Connecting…'; const r = await api('/api/connections', { method: 'POST', body: { preset: d.v } }); toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); }
     else if (a === 'conn-del') { if (!confirmBox(`Disconnect ${d.name} from your AIs?`)) return; await api('/api/connections/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'conn-signin') { const r = await api(`/api/connections/${d.id}/signin`, { method: 'POST' }); toast(r.note); }

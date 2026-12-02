@@ -39,6 +39,9 @@ import * as tts from './lib/tts.js';
 import * as buddy from './lib/buddy.js';
 import * as pulse from './lib/pulse.js';
 import * as i18n from './lib/i18n.js';
+import * as insights from './lib/insights.js';
+import * as problems from './lib/problems.js';
+import * as feedback from './lib/feedback.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -104,35 +107,6 @@ function setupChecklist(user) {
   ];
 }
 
-function usage(userId) {
-  const runs = store.get().runs.filter((r) => r.userId === userId);
-  const by = {};
-  const since = Date.now() - 30 * 86400000;
-  for (const r of runs) {
-    if (!r.startedAt || new Date(r.startedAt).getTime() < since) continue;
-    const k = r.engine; by[k] = by[k] || { engine: k, runs: 0, done: 0, failed: 0, minutes: 0, input: 0, output: 0, costUsd: 0 };
-    const b = by[k]; b.runs++; if (r.status === 'done') b.done++; if (r.status === 'failed') b.failed++;
-    b.minutes += (r.durationMs || 0) / 60000; b.input += r.usage.input || 0; b.output += r.usage.output || 0; b.costUsd += r.usage.costUsd || 0;
-  }
-  const byProject = {};
-  for (const r of runs) { if (!r.projectId || !r.startedAt || new Date(r.startedAt).getTime() < since) continue; const p = store.get().projects.find((x) => x.id === r.projectId); const n = p ? p.name : 'Deleted project'; byProject[n] = (byProject[n] || 0) + (r.durationMs || 0) / 60000; }
-  return { engines: Object.values(by), byProject: Object.entries(byProject).map(([name, minutes]) => ({ name, minutes })), days: 30 };
-}
-
-function playbook(userId) {
-  const runs = store.get().runs.filter((r) => r.userId === userId && r.taskId && r.endedAt);
-  const db = store.get();
-  const stats = {};
-  for (const r of runs) {
-    const k = r.engine; stats[k] = stats[k] || { engine: k, runs: 0, handedOff: 0, failed: 0, avgMin: 0, tot: 0 };
-    const s = stats[k]; s.runs++; s.tot += (r.durationMs || 0) / 60000;
-    const p = db.projects.find((x) => x.id === r.projectId); const t = p && p.tasks.find((x) => x.id === r.taskId);
-    if (t && t.status === 'done' && t.runId === r.id) s.handedOff++;
-    if (r.status === 'failed') s.failed++;
-  }
-  return Object.values(stats).map((s) => ({ ...s, avgMin: s.runs ? Math.round(s.tot / s.runs * 10) / 10 : 0, rate: s.runs ? Math.round(s.handedOff / s.runs * 100) : 0 }));
-}
-
 // ---------- routes ----------
 async function api(req, res, url, user, token, preBody) {
   const m = req.method; const p = url.pathname;
@@ -145,7 +119,7 @@ async function api(req, res, url, user, token, preBody) {
   let r;
 
   if (p === '/api/state' && m === 'GET') {
-    return ok(res, { version: VERSION, hasUsers: db.users.length > 0, registration: db.settings.registration, sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
+    return ok(res, { version: VERSION, owner: feedback.isOwner(), hasUsers: db.users.length > 0, registration: db.settings.registration, sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
   }
   // ---- auth ----
   if (p === '/api/auth/register' && m === 'POST') {
@@ -260,12 +234,12 @@ async function api(req, res, url, user, token, preBody) {
   }
 
   // ---- projects ----
-  if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length })) });
+  if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length, pinned: !!x.pinned, updatedAt: x.updatedAt || x.createdAt })) });
   if (p === '/api/projects' && m === 'POST') { r = b.adopt ? projects.adopt(user.id, b.path) : projects.create(user.id, b.name, b.parent); if (r.error) return bad(res, r.error); return ok(res, { id: r.project.id }); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)$/))) {
     const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
     if (m === 'GET') return ok(res, { project: pr, handoffs: projects.handoffs(user.id, pr.id), runs: db.runs.filter((x) => x.projectId === pr.id).slice(0, 50) });
-    if (m === 'PATCH') { if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); if ('mode' in b || 'maxHelpers' in b || 'maxSpend' in b) projects.setMode(user.id, pr.id, b); return ok(res); }
+    if (m === 'PATCH') { if ('pinned' in b) { pr.pinned = !!b.pinned; store.save(); } if (typeof b.name === 'string' && b.name.trim()) { pr.name = b.name.trim().slice(0, 80); store.save(); } if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); if ('mode' in b || 'maxHelpers' in b || 'maxSpend' in b) projects.setMode(user.id, pr.id, b); return ok(res); }
     if (m === 'DELETE') { projects.archive(user.id, pr.id); return ok(res); }
   }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/git(\/link|\/push)?$/))) {
@@ -396,8 +370,19 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/runs' && m === 'GET') return ok(res, { runs: db.runs.filter((x) => x.userId === user.id).slice(0, 200) });
   if ((mm = p.match(/^\/api\/runs\/([^/]+)$/)) && m === 'GET') { const run = db.runs.find((x) => x.id === mm[1] && x.userId === user.id); if (!run) return send(res, 404, { error: 'Not found' }); return ok(res, { run, log: engines.readLog(run.id) }); }
   if ((mm = p.match(/^\/api\/runs\/([^/]+)\/stop$/)) && m === 'POST') { engines.stop(mm[1], user.id); return ok(res); }
-  if (p === '/api/usage' && m === 'GET') return ok(res, usage(user.id));
-  if (p === '/api/playbook' && m === 'GET') return ok(res, { engines: playbook(user.id) });
+  if (p === '/api/usage' && m === 'GET') return ok(res, insights.usage(user.id, { chatId: url.searchParams.get('chat') || '', projectId: url.searchParams.get('project') || '', days: url.searchParams.get('days') }));
+  if (p === '/api/playbook' && m === 'GET') return ok(res, insights.playbook(user.id));
+  if ((mm = p.match(/^\/api\/cloud\/([^/]+)\/stop$/)) && m === 'POST') { r = cloud.stop(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res); }
+  // ---- problems ----
+  if (p === '/api/problems' && m === 'GET') return ok(res, { problems: problems.list(user.id) });
+  if (p === '/api/problems/clear' && m === 'POST') return ok(res, problems.clear(user.id));
+  if ((mm = p.match(/^\/api\/problems\/([^/]+)$/)) && m === 'POST') { r = problems.set(user.id, mm[1], b.status); if (r.error) return bad(res, r.error); return ok(res); }
+  // ---- suggestions ----
+  if (p === '/api/suggestions' && m === 'GET') { const out = { owner: feedback.isOwner(), sent: feedback.sent(user.id) }; if (out.owner && user.role === 'admin') { try { Object.assign(out, await feedback.inbox()); } catch (e) { out.error = e.message; } } return ok(res, out); }
+  if (p === '/api/suggestions' && m === 'POST') { r = await feedback.send(user.id, { ...b, version: VERSION, name: b.anonymous ? '' : (prof.name || '') }); if (r.error) return bad(res, r.error); return ok(res); }
+  if ((mm = p.match(/^\/api\/suggestions\/(\d+)$/)) && m === 'POST') { if (!needAdmin()) return; try { r = await feedback.mark(mm[1], b.status); } catch (e) { return bad(res, e.message); } if (r.error) return bad(res, r.error); return ok(res); }
+  // ---- devices & connectors overview ----
+  if (p === '/api/devices' && m === 'GET') { const rs = relay.status(); return ok(res, { me: { ...sync.device(), kind: sync.kind(), platform: process.platform }, computers: sync.computers(user.id), syncOn: !!sync.status(user.id).root, phoneOn: rs.enabled, phones: user.role === 'admin' ? rs.devices : [], orb: (() => { try { return buddy.status(user.id); } catch { return null; } })() }); }
 
   // ---- chats ----
   // ---- connections (MCP servers) ----
@@ -582,6 +567,8 @@ server.listen(PORT, HOST, () => {
 });
 updater.start();
 cloud.startIdleWatch();
+problems.start((id) => engines.readLog(id));
+feedback.start().then(() => feedback.watch());
 migrate.watchInbox();
 buddy.autostart(PORT);
 pulse.start();

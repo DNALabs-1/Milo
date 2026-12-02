@@ -11,7 +11,7 @@ export const PHONE_APP = "/app/";
 export const NAV_LINKS = [
   { label: "What is Milo", href: "#problem" },
   { label: "How it works", href: "#how" },
-  { label: "Start a project", href: "#start" },
+  { label: "Features", href: "#features" },
   { label: "Under the Hood", href: "/under-the-hood/" },
 ];
 
@@ -25,7 +25,7 @@ export const HERO = {
 export const BOARD = {
   title: "Every AI. One launch pad.",
   label: "The Milo app: a briefing, your projects, and the tasks your AI agents are working on",
-  nav: ["Home", "Chats", "Projects", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Settings"],
+  nav: ["Home", "Chats", "Projects", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Suggestions", "Settings"],
   ask: "Talk to Milo: ask anything, or start a chat",
   brief: "Afternoon. Here’s where things stand.",
   chips: [
@@ -69,7 +69,62 @@ export const PILLARS = {
   ],
 };
 
-export const ENGINES = ["Claude Code", "Codex", "Gemini", "Antigravity", "ChatGPT", "Grok", "Free local AI", "Higgsfield", "Tripo 3D", "Blender", "Notion", "Web browser", "GitHub", "Google Drive", "Any MCP tool"];
+export const ENGINES = ["Claude Code", "Codex", "Gemini", "Antigravity", "ChatGPT", "Grok", "Kimi", "DeepSeek", "Meta Muse", "Mistral", "Groq", "Cerebras", "OpenRouter", "Perplexity", "Free local AI", "RunPod GPUs", "Higgsfield", "Tripo 3D", "Blender", "Figma", "Notion", "Linear", "Vercel", "Supabase", "Stripe", "GitHub", "Google Drive", "Web browser", "Any MCP tool"];
+
+/** everything inside, grouped: the feature tour on the home page */
+export const FEATURES = {
+  title: "Everything inside.",
+  sub: "Talk to it like Jarvis. Let it run the work. Plug in any AI on any hardware. Keep it all on your own devices.",
+  groups: [
+    {
+      k: "Talk to it",
+      items: [
+        ["Morning briefings", "“Hello Milo, what do you have today?” or “how far did we get last night?” gets a real rundown of every project."],
+        ["The desktop orb", "A little Milo that floats over every app. Ask “what am I looking at?” and it takes a screenshot to answer."],
+        ["Watch and explain", "Say “watch this” on a video. Milo looks twice a second, then turns it into steps you can follow."],
+        ["“OK, let’s do this”", "Talk an idea through, then say the word. Milo saves the talk, writes the plan and starts the work."],
+        ["Milo’s own voice", "10 natural voices made on your computer, free and offline. Your phone hears it too."],
+        ["Talks at your level", "7 levels, from caveman to advanced engineer. Level 4 is regular."],
+      ],
+    },
+    {
+      k: "Runs the work",
+      items: [
+        ["Think Tank", "Four AIs debate your idea, challenge each other, score it and hand back one game plan."],
+        ["Swarms", "One big step split across up to 8 helpers at once, with a lead AI checking every piece."],
+        ["Playbook", "A report card on your AIs. It learns which one is best at code, writing, research or design, and suggests who gets each step."],
+        ["Routines", "Run any project on a schedule: hourly, daily, weekdays or weekly. Even overnight."],
+        ["Problems, fixed", "Anything that fails is written down with exactly why and how to fix it. Milo tells you right away and fixes it with you."],
+        ["Live numbers", "Apps Milo builds report visitors, sign-ups, orders and sales to your Milo only. Ask “how were sales this week?”"],
+      ],
+    },
+    {
+      k: "Any AI, any hardware",
+      items: [
+        ["20+ AIs, many free", "Claude, ChatGPT, Gemini, Grok, Kimi, DeepSeek, Mistral, Groq and more. Green tags mean a free tier."],
+        ["Free starter brain", "No AI yet? Milo scans your computer and installs a small free AI that runs offline, in one click."],
+        ["High-end local models", "One-click downloads up to workstation class. Free, private, no limits."],
+        ["Local swarms", "A big local model leading a team of small ones, all on your own graphics card."],
+        ["Cloud GPUs", "Rent a graphics card by the hour on RunPod or Vast.ai. Milo tracks the cost and nudges you to switch it off."],
+        ["Web search for local AI", "Your own AI can search and read the web, with your permission, and keeps its sources."],
+      ],
+    },
+    {
+      k: "Your stuff, your devices",
+      items: [
+        ["Bring projects in", "Move projects from your other AI chats into Milo, one at a time, with a folder, a GitHub repo and a Drive backup each."],
+        ["Connectors", "GitHub, Google Drive, Vercel, Supabase, Stripe, Figma, Notion, Linear and any MCP tool, each with its own sign-in."],
+        ["All your devices", "Your PC, MacBook, a Mac mini as an always-on hub, plus iPhone, Android and iPad as remotes."],
+        ["Milo on your phone", "Install it on your home screen. Share any link to Milo and it reads it for you."],
+        ["Updates itself", "New versions are checked, installed with a backup first, and can be rolled back."],
+        ["Suggestions", "Tell us what to build next, straight from your Milo."],
+      ],
+    },
+  ] as { k: string; items: [string, string][] }[],
+};
+
+/** the 23 languages Milo talks, listens and shows its screens in */
+export const LANGUAGES = ["English", "Español", "Français", "Deutsch", "Português", "Italiano", "Nederlands", "Polski", "Türkçe", "Русский", "Українська", "العربية", "हिन्दी", "বাংলা", "中文", "日本語", "한국어", "Tiếng Việt", "Bahasa Indonesia", "Tagalog", "ไทย", "עברית", "Kiswahili"];
 
 export type PlanMark = "glyph" | "white" | "orange";
 export const HOW = {
@@ -156,6 +211,8 @@ export const FOOTER = {
         ["What is Milo", "#problem"],
         ["How it works", "#how"],
         ["Start a project", "#start"],
+        ["Features", "#features"],
+        ["Languages", "#languages"],
         ["Under the Hood", "/under-the-hood/"],
       ],
     },

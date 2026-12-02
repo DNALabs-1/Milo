@@ -12,7 +12,7 @@
     "Shows what still needs downloading by hand, and leaves out anything that looks like a password or key."
   ],
   "1.2.0": [
-    "Milo on top: a small Milo window that floats over every app. Say \u201cHey Milo\u201d, share your screen and ask what you\u2019re looking at, or have it watch a video and explain the steps.",
+    "Milo on top: a small Milo window that floats over every app. Say “Hey Milo”, share your screen and ask what you’re looking at, or have it watch a video and explain the steps.",
     "Pick the AI for every chat: a menu on New chat, in each chat and in the top bar.",
     "Move the Milo orb anywhere by dragging it, or hide it.",
     "Bring projects in: Claude Code can gather every file of a project from anywhere on your computer into one folder, and Milo files it. Anything named milo-export in Milo/Inbox is filed by itself.",
@@ -20,28 +20,37 @@
   ],
   "1.2.1": [
     "The Milo orb on top is now a small orb that grows when you click it.",
-    "Ask \u201cwhat am I looking at?\u201d and Milo asks to see your screen if it can\u2019t yet, then answers.",
+    "Ask “what am I looking at?” and Milo asks to see your screen if it can’t yet, then answers.",
     "Watching videos: Milo takes a screenshot every half second and keeps the moments that change.",
-    "Pick the orb\u2019s brain: Milo\u2019s own local AI by default, or any bigger AI.",
-    "New Settings \u203a Milo\u2019s voice: pick the voice and speed, and how Milo talks to you, from caveman to advanced engineer (7 levels)."
+    "Pick the orb’s brain: Milo’s own local AI by default, or any bigger AI.",
+    "New Settings › Milo’s voice: pick the voice and speed, and how Milo talks to you, from caveman to advanced engineer (7 levels)."
   ],
   "1.3.0": [
     "Milo on your desktop: a little Milo orb that floats over every app, like the old Office helper. Click it, drag it, or press Ctrl+Shift+Space (Cmd on a Mac) from anywhere to talk.",
     "It looks at your screen when you ask, watches videos with you (a screenshot every half second), and pops up when a project step finishes.",
-    "Milo\u2019s own voice: a natural voice made on your computer, free and offline, also used on your phone. Or use OpenAI voices with your key.",
-    "Milo\u2019s ears: push-to-talk speech recognition that runs on your computer."
+    "Milo’s own voice: a natural voice made on your computer, free and offline, also used on your phone. Or use OpenAI voices with your key.",
+    "Milo’s ears: push-to-talk speech recognition that runs on your computer."
   ],
   "1.3.1": [
-    "The Milo orb is now full Milo: everything you say to it is saved as the \u201cMilo orb\u201d chat, it remembers the conversation, and it can start projects, run workflows, start chats and open pages for you (it asks before doing anything).",
+    "The Milo orb is now full Milo: everything you say to it is saved as the “Milo orb” chat, it remembers the conversation, and it can start projects, run workflows, start chats and open pages for you (it asks before doing anything).",
     "It can read files in your Milo folder when you ask about them."
   ],
   "1.4.0": [
-    "Talk to Milo like Jarvis: \u201cwhat do you have today?\u201d, \u201chow far did we get last night?\u201d, \u201chow are sales this week?\u201d.",
-    "Say \u201clet\u2019s do this\u201d after talking an idea through: Milo saves the conversation to the project, writes the plan and starts the work.",
+    "Talk to Milo like Jarvis: “what do you have today?”, “how far did we get last night?”, “how are sales this week?”.",
+    "Say “let’s do this” after talking an idea through: Milo saves the conversation to the project, writes the plan and starts the work.",
     "The orb can do real work: ask it to change code, deploy, or check GitHub, Supabase or Vercel, and a capable agent does it (it asks you first).",
     "The desktop orb opens the full Milo app.",
     "Live numbers per project: Milo Pulse (a locked, read-only link apps report to) and Stripe sales.",
     "Milo in your language: 23 languages for answers, voice, listening and the app itself.",
-    "Install Milo on your phone\u2019s home screen, and share links from any app to Milo."
+    "Install Milo on your phone’s home screen, and share links from any app to Milo."
+  ],
+  "1.5.0": [
+    "Sidebar like Claude and ChatGPT: hide or expand it, recent chats and pinned projects below the menu, and a ⋯ menu on each with a usage report, Pin, Add to project, Rename and Delete.",
+    "Problems: anything that fails is written down in Settings › Problems with exactly why and how to fix it. Milo tells you right away and can fix it with you.",
+    "Suggestions: send ideas and problems straight to the people who make Milo.",
+    "Usage rebuilt: plan tags (your plan, free tier, pay per use, free local), no more confusing bars, and Cloud GPU hours and total spent with a tick when it's off.",
+    "Playbook rebuilt: the best AI for each kind of job, a report card per AI, and one-click suggestions.",
+    "Settings: a Connectors page (GitHub, Google Drive, Vercel, Supabase, Stripe, Figma, Linear and more), a full permissions overview, every AI with free tiers marked, and a devices list.",
+    "New AIs by key: Mistral, DeepSeek, Cerebras and Together AI."
   ]
 }

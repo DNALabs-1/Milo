@@ -1,0 +1,139 @@
+.features {
+  padding-block: clamp(90px, 11vw, 150px) 0;
+}
+.tabs {
+  margin: 44px auto 0;
+  max-width: 980px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font: 500 15px/1 var(--body);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab.on {
+  color: var(--acc-ink);
+  background: var(--acc);
+  border-color: var(--acc);
+}
+.tn {
+  font: 500 11px/1 var(--mono);
+  opacity: 0.7;
+}
+.grid {
+  margin: 28px auto 0;
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.card {
+  position: relative;
+  border-radius: 20px;
+  padding: 24px 24px 26px;
+  background: linear-gradient(180deg, var(--sheet), var(--card));
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: rise 0.5s var(--ease-out-soft, ease-out) both;
+  transition: border-color 0.3s, transform 0.3s;
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--acc) 40%, transparent);
+  transform: translateY(-3px);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow: 0 0 14px var(--acc);
+}
+.card h3 {
+  margin: 6px 0 0;
+  font: 500 22px/1.15 var(--display);
+  letter-spacing: var(--track-display);
+}
+.card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.langs {
+  margin: 64px auto 0;
+  max-width: 1080px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--sheet), var(--card));
+  padding: clamp(24px, 4vw, 40px);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
+  gap: 28px;
+  align-items: center;
+}
+.langHead h3 {
+  margin: 0;
+  font: 500 clamp(26px, 2.6vw, 34px) / 1.1 var(--display);
+  letter-spacing: var(--track-display);
+}
+.langHead p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.langList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.langList li {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--acc) 22%, transparent);
+  color: var(--ink);
+  font-size: 14px;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .langs {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
