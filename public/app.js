@@ -100,7 +100,7 @@ async function boot() {
 const UP = { s: null, hide: '', loaded: false };
 // Milo on top (the always-on-top pop-out window)
 const EVX = {};
-const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); } });
+const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice() });
 function overlayOpen() { OVL.open().catch((e) => toast(e.message)); }
 try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
 async function updLoad() {
@@ -932,10 +932,20 @@ function talkPaint() {
   const r = document.getElementById('talkReply'); if (r) r.textContent = TK.reply;
   const n = document.getElementById('talkNote'); if (n) n.textContent = TK.note;
 }
+// Milo's voice, saved per device (voices differ between computers and phones).
+function voiceList() { try { return speechSynthesis.getVoices().filter((v) => /^en|^es|^fr|^de|^pt|^it/i.test(v.lang)).sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)); } catch { return []; } }
+try { speechSynthesis.onvoiceschanged = () => { if (route()[0] === 'settings' && route()[1] === 'voice') render(true); }; } catch {}
+function voicePref() { let v = {}; try { v = JSON.parse(localStorage.getItem('milo-voice') || '{}'); } catch {} return { name: v.name || '', rate: Number(v.rate) || 1.03 }; }
+function voiceSave(p) { try { localStorage.setItem('milo-voice', JSON.stringify({ ...voicePref(), ...p })); } catch {} }
+function miloVoice() {
+  const p = voicePref(); let voice = null;
+  try { const all = speechSynthesis.getVoices(); voice = all.find((x) => x.name === p.name) || all.find((x) => /en[-_]/i.test(x.lang) && /Daniel|Google UK English Male|Samantha|Aria|Guy/i.test(x.name)) || null; } catch {}
+  return { voice, rate: p.rate };
+}
 function speakHere(text, done) {
   if (!('speechSynthesis' in window)) return done && done();
-  const u = new SpeechSynthesisUtterance(text); u.rate = 1.03; u.pitch = 1;
-  const v = speechSynthesis.getVoices().find((x) => /en[-_]/i.test(x.lang) && /Daniel|Google UK English Male|Samantha|Aria|Guy/i.test(x.name)); if (v) u.voice = v;
+  const u = new SpeechSynthesisUtterance(text); const mv = miloVoice(); u.rate = mv.rate; u.pitch = 1; if (mv.voice) u.voice = mv.voice;
+  try { speechSynthesis.cancel(); } catch {}
   u.onboundary = () => { const o = document.querySelector('.talk-orb .oc'); if (o) { o.style.transform = 'scale(1.08)'; setTimeout(() => { o.style.transform = ''; }, 120); } };
   let fin = false; const end = () => { if (fin) return; fin = true; done && done(); };
   u.onend = end; u.onerror = end; setTimeout(end, Math.max(4000, text.length * 90)); // if the browser blocks speech, don't get stuck
@@ -1079,7 +1089,7 @@ async function vPlaybook() {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -1180,6 +1190,22 @@ async function vSettings(tab) {
     <section class="pn col" style="border-color:rgba(255,196,107,.3)"><span class="lb" style="color:var(--amber)">ALWAYS TRUE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>System folders and security folders (like .ssh) can’t be added.</li><li>Every engine runs inside its project folder, with the project lock on (Guardrails).</li><li>Files are read on this computer. Only what a task needs goes to the engine you chose.</li></ul></section>`;
   } else if (tab === 'sync') {
     body = await settingsSyncHtml();
+  } else if (tab === 'voice') {
+    const [lv, lk] = await Promise.all([api('/api/levels'), api('/api/look').catch(() => ({ engines: [] }))]);
+    const vs = voiceList(); const cur = voicePref();
+    const cl = lv.levels.find((x) => x.n === lv.current) || lv.levels[3];
+    body = `<section class="pn col" style="gap:14px"><span class="lb okc">HOW ${h(sysName().toUpperCase())} TALKS TO YOU</span>
+      <span class="muted small">Pick the level that fits you. ${h(sysName())} uses it in chats, the corner helper, Talk mode and ${h(sysName())} on top. Change it any time.</span>
+      <div class="lvls" role="radiogroup" aria-label="Speech level">${lv.levels.map((x) => `<button type="button" role="radio" aria-checked="${x.n === cl.n}" class="lvl${x.n === cl.n ? ' on' : ''}" data-act="set-level" data-v="${x.n}"><span class="mono">${x.n}</span><b>${h(x.name)}</b>${x.n === 4 ? '<span class="muted small">default</span>' : ''}</button>`).join('')}</div>
+      <div class="card col" style="gap:6px"><span class="lb">SOUNDS LIKE</span><span>“${h(cl.sample)}”</span></div></section>
+    <section class="pn col" style="gap:14px"><span class="lb okc">${h(sysName().toUpperCase())}’S VOICE</span>
+      ${vs.length ? `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="flex:2 1 260px"><label class="lb" for="vName">VOICE</label><select id="vName" class="inp" data-change="voice-name"><option value="">Automatic</option>${vs.map((v) => `<option value="${h(v.name)}" ${cur.name === v.name ? 'selected' : ''}>${h(v.name)} · ${h(v.lang)}${v.localService ? '' : ' (online)'}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1 1 180px"><label class="lb" for="vRate">SPEED · <span id="vRateV">${cur.rate.toFixed(2)}×</span></label><input id="vRate" type="range" min="0.7" max="1.5" step="0.05" value="${cur.rate}" data-change="voice-rate" aria-label="Speaking speed"></div>
+        <button class="btn2" data-act="voice-try">Hear it</button></div>
+        <span class="muted small">Voices come from this ${REMOTE ? 'phone' : 'computer'}’s own speech engine, so each device keeps its own choice.</span>` : '<span class="muted small">This browser has no voices to pick from.</span>'}</section>
+    <section class="pn col" style="gap:10px"><span class="lb okc">${h(sysName().toUpperCase())} ON TOP</span><span class="muted small">The AI behind the floating ${h(sysName())} orb. ${h(sysName())}’s own local brain is the default; pick a bigger AI for harder questions about your screen.</span>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="flex:1 1 280px"><label class="lb" for="orbE">ORB BRAIN</label><select id="orbE" class="inp" data-change="vision-engine">${lk.engines.length ? `<option value="">${h(sysName())} (local), or the best available</option>${lk.engines.map((e) => `<option value="${h(e.id)}" ${lk.pick === e.id ? 'selected' : ''}>${h(e.name)}</option>`).join('')}` : '<option value="">No AI that can see pictures yet: get the starter brain in Local models</option>'}</select></div>
+      ${'documentPictureInPicture' in window && !REMOTE ? '<button class="btn sm" data-hp="popout">Open the orb</button>' : ''}</div></section>`;
   } else if (tab === 'look') {
     const cur = (S.user.prefs || {}).theme || S.meta.theme;
     const pr2 = S.user.prefs || {}; const look = pr2.look || 'milo', mode = pr2.mode || 'day';
@@ -1614,6 +1640,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
     else if (a === 'starter-go') starterGo();
+    else if (a === 'set-level') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { level: Number(d.v) } } }); S.user = r.user; render(true); }
+    else if (a === 'voice-try') speakHere('Hi, I’m ' + sysName() + '. This is how I’ll sound when I talk to you.');
     else if (a === 'mg') { if (d.step === 'project' && !confirm('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
     else if (a === 'mg-more-done') { MG.more = ''; render(true); }
     else if (a === 'mg-copy') { const pre = b.parentElement.querySelector('pre'); try { await navigator.clipboard.writeText(pre.textContent); toast('Copied. Paste it into the old chat.'); } catch { toast('Select the text and copy it.'); } }
@@ -1684,7 +1712,9 @@ document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.
 document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
-    if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { visionEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
+    if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
+    if (k === 'voice-name') { voiceSave({ name: el.value }); speakHere('Hi, this is how I sound.'); return; }
+    if (k === 'voice-rate') { voiceSave({ rate: Number(el.value) }); const o = document.getElementById('vRateV'); if (o) o.textContent = Number(el.value).toFixed(2) + '×'; return; }
     if (k === 'new-engine') { setNewEngine(el.value); toast(`New chats use ${ENG[el.value] || el.value}.`); return; }
     if (k === 'cmd-engine') { setNewEngine(el.value); return; }
     if (k === 'chat-engine') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { engine: el.value } }); render(true); }

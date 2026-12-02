@@ -17,5 +17,12 @@
     "Move the Milo orb anywhere by dragging it, or hide it.",
     "Bring projects in: Claude Code can gather every file of a project from anywhere on your computer into one folder, and Milo files it. Anything named milo-export in Milo/Inbox is filed by itself.",
     "More AIs: Meta Muse (API key and the open Muse Glimmer model), Kimi K3, GLM-5.3 and DeepSeek V4 Pro through Ollama, and Qwen3.5 122B."
+  ],
+  "1.2.1": [
+    "The Milo orb on top is now a small orb that grows when you click it.",
+    "Ask \u201cwhat am I looking at?\u201d and Milo asks to see your screen if it can\u2019t yet, then answers.",
+    "Watching videos: Milo takes a screenshot every half second and keeps the moments that change.",
+    "Pick the orb\u2019s brain: Milo\u2019s own local AI by default, or any bigger AI.",
+    "New Settings \u203a Milo\u2019s voice: pick the voice and speed, and how Milo talks to you, from caveman to advanced engineer (7 levels)."
   ]
 }

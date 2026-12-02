@@ -6,15 +6,15 @@
 const WAKE = /\b(hey|hi|okay|ok|yo)?\s*,?\s*(milo|mylo|my low|mi lo)\b[\s,.:!?]*/i;
 const WATCH = /\b(watch|keep an eye|follow along|look at this video|watch this)\b/i;
 const STOPWATCH = /\b(stop watching|done|that'?s it|explain|what did (you|it) (see|show)|how do (i|you) do (this|that)|summari[sz]e)\b/i;
-const SCREEN = /\b(look|looking|see|screen|this|that|here|page|video|read|explain|error|window|picture|image)\b/i;
+const SCREEN = /\b(look|looking|see|seeing|screen|this|that|here|page|video|read|explain|error|window|picture|image|showing|open)\b/i;
 
 export function makeOverlay(ctx) {
-  const { api, toast, orbHtml, appCss, classicCss, onEvent } = ctx;
-  const OV = { win: null, stream: null, video: null, state: 'idle', reply: '', heard: '', frames: [], watchStart: 0, timer: 0, rec: null, wake: true, awaiting: false, voice: true };
+  const { api, toast, orbHtml, appCss, classicCss, onEvent, voice } = ctx;
+  const OV = { win: null, stream: null, video: null, state: 'idle', reply: '', heard: '', frames: [], watchStart: 0, timer: 0, rec: null, wake: true, awaiting: false, voice: true, pending: '', needShare: false, lastSig: null, big: false };
 
   const say = (text, done) => {
     if (!OV.voice || !('speechSynthesis' in window)) { if (done) done(); return; }
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.04; u.onend = () => done && done(); u.onerror = () => done && done(); speechSynthesis.speak(u); setTimeout(() => done && done(), Math.min(20000, 1500 + text.length * 70)); } catch { if (done) done(); }
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); const vs = voice ? voice() : {}; u.rate = vs.rate || 1.04; if (vs.voice) u.voice = vs.voice; u.onend = () => done && done(); u.onerror = () => done && done(); speechSynthesis.speak(u); setTimeout(() => done && done(), Math.min(20000, 1500 + text.length * 70)); } catch { if (done) done(); }
   };
   const set = (state, extra = {}) => { Object.assign(OV, extra); OV.state = state; paint(); };
 
@@ -24,33 +24,54 @@ export function makeOverlay(ctx) {
       OV.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 2 }, audio: false });
       OV.video = document.createElement('video'); OV.video.muted = true; OV.video.playsInline = true; OV.video.srcObject = OV.stream; await OV.video.play();
       OV.stream.getVideoTracks()[0].addEventListener('ended', () => { stopWatch(false); OV.stream = null; OV.video = null; paint(); });
-      paint(); say('I can see your screen now.');
-    } catch { toast('Screen sharing was cancelled.'); }
+      OV.needShare = false; paint();
+      if (OV.pending) { const q = OV.pending; OV.pending = ''; setTimeout(() => command(q), 400); } else say('I can see your screen now.');
+    } catch { OV.needShare = false; OV.pending = ''; set('idle', { reply: 'I can’t see your screen without your OK. Tap me when you want me to look.' }); }
   }
   function unshare() { if (OV.stream) OV.stream.getTracks().forEach((t) => t.stop()); OV.stream = null; OV.video = null; stopWatch(false); paint(); }
-  function frame() {
+  function frame(max = 1280, q = 0.62) {
     const v = OV.video; if (!v || !v.videoWidth) return '';
-    const scale = Math.min(1, 1280 / v.videoWidth); const c = document.createElement('canvas');
+    const scale = Math.min(1, max / v.videoWidth); const c = document.createElement('canvas');
     c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
     c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.62);
+    return c.toDataURL('image/jpeg', q);
+  }
+  // A tiny fingerprint of the picture, to keep only frames where something changed.
+  function sig() {
+    const v = OV.video; if (!v || !v.videoWidth) return null;
+    const c = document.createElement('canvas'); c.width = 32; c.height = 18; const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(v, 0, 0, 32, 18); const d = g.getImageData(0, 0, 32, 18).data; const out = new Uint8Array(576);
+    for (let i = 0; i < 576; i++) out[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+    return out;
+  }
+  const changed = (a, b) => { if (!a || !b) return true; let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length > 3; };
+  // Needs the screen: ask once (the browser shows its own "share your screen" choice), then carry on.
+  function needScreen(question) {
+    OV.pending = question; OV.needShare = true;
+    set('idle', { heard: question, reply: '' }); say('I need to see your screen. Tap me to let me look.');
   }
 
   // ---- watching ----
   function startWatch() {
-    if (!OV.stream) { say('Share your screen with me first, then I can watch.'); set('idle', { reply: 'Press Share screen, then ask me to watch.' }); return; }
-    OV.frames = []; OV.watchStart = Date.now();
+    if (!OV.stream) { needScreen('watch this'); return; }
+    OV.frames = []; OV.watchStart = Date.now(); OV.lastSig = null; OV.seen = 0;
     clearInterval(OV.timer);
-    OV.timer = setInterval(() => { const f = frame(); if (f) { OV.frames.push({ at: Date.now(), f }); if (OV.frames.length > 60) OV.frames.splice(0, OV.frames.length - 60); } if (Date.now() - OV.watchStart > 10 * 60000) stopWatch(true, 'Explain what happened and how to do it.'); }, 4000);
+    // A screenshot every half second; only the ones where the picture changed are kept.
+    OV.timer = setInterval(() => {
+      OV.seen++;
+      const sg = sig(); if (!sg) return;
+      if (changed(sg, OV.lastSig)) { OV.lastSig = sg; const f = frame(960, 0.55); if (f) { OV.frames.push({ at: Date.now(), f }); if (OV.frames.length > 400) OV.frames.splice(0, OV.frames.length - 400); } }
+      if (Date.now() - OV.watchStart > 15 * 60000) stopWatch(true, 'Explain what happened and how to do it.');
+    }, 500);
     set('watching', { reply: '' }); say('Yes, watching.');
   }
   function stopWatch(ask, question) {
     if (!OV.timer) return;
     clearInterval(OV.timer); OV.timer = 0;
     if (!ask) { set('idle'); return; }
-    const fr = OV.frames; const pickN = Math.min(8, fr.length);
+    const fr = OV.frames; const pickN = Math.min(15, fr.length);
     const chosen = pickN ? Array.from({ length: pickN }, (_, i) => fr[Math.round(i * (fr.length - 1) / Math.max(1, pickN - 1))].f) : [];
-    const last = frame(); if (last && chosen.length < 8) chosen.push(last);
+    const last = frame(960, 0.55); if (last && chosen.length < 16) chosen.push(last);
     send(question || 'Explain what you watched, and how I do it step by step.', chosen, 'watch', (Date.now() - OV.watchStart) / 1000);
   }
 
@@ -66,8 +87,8 @@ export function makeOverlay(ctx) {
     if (OV.state === 'watching') { if (STOPWATCH.test(t) || t.length > 12) stopWatch(true, t); return; }
     if (OV.state === 'thinking') { say('Yes, still thinking.'); return; }
     if (WATCH.test(t)) { startWatch(); return; }
-    const img = OV.stream && SCREEN.test(t) ? frame() : '';
-    if (!OV.stream && /\b(what am i looking at|my screen|on screen|this video|this page)\b/i.test(t)) { set('idle', { reply: 'Press Share screen so I can see it.' }); say('Share your screen with me first, then ask again.'); return; }
+    if (!OV.stream && SCREEN.test(t)) { needScreen(t); return; }
+    const img = OV.stream ? frame() : '';
     send(t, img ? [img] : []);
   }
 
@@ -98,9 +119,17 @@ export function makeOverlay(ctx) {
     const w = OV.win; if (!w) return; const d = w.document;
     const root = d.getElementById('ov'); if (!root) return;
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    root.className = 'ov s-' + OV.state;
-    root.innerHTML = `<div class="ov-orb">${orbHtml(OV.state === 'idle' ? 92 : 104)}</div>
-      <div class="ov-state mono">${esc(LABEL[OV.state] || '')}${OV.state === 'watching' ? ` · ${Math.round((Date.now() - OV.watchStart) / 1000)}s` : ''}</div>
+    const small = w.innerHeight < 260 || w.innerWidth < 220;
+    root.className = 'ov s-' + OV.state + (small ? ' small' : '') + (OV.needShare ? ' ask' : '');
+    if (small) {
+      root.innerHTML = `<button class="ov-orb" data-ov="${OV.needShare ? 'share' : 'orb'}" title="${OV.needShare ? 'Let Milo see your screen' : 'Milo. Say “Hey Milo”, or click to type.'}">${orbHtml(Math.min(w.innerWidth, w.innerHeight) - 46)}</button>
+        <div class="ov-state mono">${OV.needShare ? 'Tap to let me look' : esc(LABEL[OV.state] || '')}${OV.state === 'watching' ? ` · ${OV.frames.length}` : ''}</div>
+        ${OV.reply && OV.state === 'speaking' ? `<div class="ov-cap">${esc(OV.reply)}</div>` : ''}`;
+      return;
+    }
+    root.innerHTML = `<button class="ov-orb" data-ov="${OV.needShare ? 'share' : 'orb'}">${orbHtml(OV.state === 'idle' ? 92 : 104)}</button>
+      ${OV.needShare ? '<button class="ov-allow" data-ov="share">Let Milo see your screen</button>' : ''}
+      <div class="ov-state mono">${esc(LABEL[OV.state] || '')}${OV.state === 'watching' ? ` · ${Math.round((Date.now() - OV.watchStart) / 1000)}s · ${OV.frames.length} shots` : ''}</div>
       ${OV.heard && OV.state !== 'idle' ? `<div class="ov-heard">“${esc(OV.heard)}”</div>` : ''}
       ${OV.reply ? `<div class="ov-reply">${esc(OV.reply)}</div>` : ''}
       <form class="ov-ask" data-ov-form><input name="q" placeholder="Ask about your screen…" aria-label="Ask Milo" autocomplete="off"><button aria-label="Send">↑</button></form>
@@ -114,7 +143,8 @@ export function makeOverlay(ctx) {
   async function open() {
     if (!('documentPictureInPicture' in window)) { toast('Milo on top needs Chrome or Edge on a computer.'); return; }
     if (OV.win) { OV.win.focus(); return; }
-    const w = await documentPictureInPicture.requestWindow({ width: 300, height: 400 });
+    const w = await documentPictureInPicture.requestWindow({ width: 150, height: 170 });
+    w.addEventListener('resize', () => paint());
     OV.win = w;
     const d = w.document; d.title = 'Milo';
     for (const href of [appCss, classicCss]) { const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = href; d.head.appendChild(l); }
@@ -123,7 +153,8 @@ export function makeOverlay(ctx) {
     d.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ov]'); if (!b) return;
       const a = b.dataset.ov;
-      if (a === 'share') { if (OV.stream) unshare(); else share(); }
+      if (a === 'share') { if (OV.stream && !OV.needShare) unshare(); else share(); }
+      else if (a === 'orb') { try { w.resizeTo(Math.max(w.outerWidth, 320), Math.max(w.outerHeight, 420)); } catch {} setTimeout(() => { paint(); const i = d.querySelector('.ov-ask input'); if (i) i.focus(); }, 80); }
       else if (a === 'mic') { if (OV.wake) quiet(); else { OV.wake = true; listen(); paint(); } }
       else if (a === 'watch') { if (OV.state === 'watching') stopWatch(true); else startWatch(); }
     });

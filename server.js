@@ -34,6 +34,7 @@ import * as web from './lib/web.js';
 import * as home from './lib/home.js';
 import * as migrate from './lib/migrate.js';
 import * as look from './lib/look.js';
+import * as level from './lib/level.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -312,7 +313,8 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/github$/)) && m === 'GET') return ok(res, migrate.githubInfo(user.id, mm[1]));
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)$/)) && m === 'DELETE') { migrate.remove(user.id, mm[1]); return ok(res); }
   if (p === '/api/look' && m === 'POST') { r = look.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
-  if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), pick: ((store.get().profiles[user.id] || {}).prefs || {}).visionEngine || '' });
+  if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
+  if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' });
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
   if (p === '/api/perms' && m === 'POST') { web.setPerms(user.id, b); return ok(res, { perms: web.perms(user.id) }); }
   if (p === '/api/milo-folder' && m === 'POST') { r = home.setup(user.id, b.path); if (r.error) return bad(res, r.error); return ok(res, r); }

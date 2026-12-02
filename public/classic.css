@@ -116,3 +116,7 @@ html.classic .ovbody { background: var(--bg); }
 html.classic .ov-state { color: var(--ink); }
 html.classic .ov-ask input, html.classic .ov-ask button, html.classic .ov-row button { border-color: var(--line); }
 html.classic .ov-row button.on { background: rgba(127,127,127,0.12); border-color: var(--ink); }
+html.classic .lvl { border-color: var(--line); }
+html.classic .lvl .mono { color: var(--mut); }
+html.classic .lvl.on { border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 1px var(--ink) inset; }
+html.classic .ov-allow { background: var(--ink); color: var(--bg); }

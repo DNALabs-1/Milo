@@ -104,6 +104,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Usage you can see", d: "See which AIs did what and what it cost, project by project." },
       { t: "Milo in the corner", d: "On every page there’s a Milo orb. Ask it about what you’re looking at, or tell it how to change a workflow: add steps, rename them, hand them to another AI. You approve the changes first. Or press the target, click anything in the app, and say what should change about it." },
       { t: "Milo on top of everything", d: "Pop Milo out into a small window that stays above every app. Say \"Hey Milo\", share your screen and ask what you're looking at, or have it watch a video with you and then walk you through the steps. It only sees your screen while you share it." },
+      { t: "Talks at your level", d: "Pick how Milo talks to you, from caveman-simple to advanced engineer, seven levels in all, and pick its voice. Every answer, typed or spoken, follows it." },
     ],
   },
   {
