@@ -93,3 +93,5 @@ html.classic .mh-milo { background: transparent; border-color: transparent; padd
 html.classic .pick-bar { background: var(--surf); border-color: var(--line); }
 html.classic .pick-hl { border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 4000px rgba(0,0,0,0.12); }
 html.classic .mh-tgt { border-color: var(--line); background: var(--surf2, transparent); }
+html.classic .brain { border-color: var(--line); }
+html.classic .brain.on { border-color: var(--ink); background: rgba(127,127,127,0.07); box-shadow: 0 0 0 1px var(--ink) inset; }

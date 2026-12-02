@@ -324,7 +324,7 @@ async function vHome() {
   const say = !d.projects.length ? `${greet}${d.name ? ', ' + h(d.name) : ''}. Let’s get ${h(sysName())} set up. It takes a few minutes.`
     : `${greet}${d.name ? ', ' + h(d.name) : ''}. ${d.active ? d.active + (d.active === 1 ? ' task is' : ' tasks are') + ' running.' : 'Nothing is running right now.'} ${attention ? attention + (attention === 1 ? ' task needs' : ' tasks need') + ' a look.' : ''}`;
   const eng = await engineChoices(); const noAI = !(eng.list || []).length;
-  if (noAI && !REMOTE && !ST.loaded) { ST.loaded = true; try { const j = (await api('/api/starter')).job; ST.job = j && j.done && !j.error ? null : j; } catch {} }
+  if (noAI && !REMOTE && !ST.loaded) { ST.loaded = true; try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; const j = r.job; ST.job = j && j.done && !j.error ? null : j; } catch {} }
   const free = noAI ? `<section class="pn col" style="border-color:color-mix(in srgb,var(--a) 45%,transparent);gap:12px"><span class="lb okc">NO AI SUBSCRIPTION? START FREE</span>
     ${REMOTE ? '' : starterCard()}
     <span class="muted small">Until an AI is connected, ${h(sysName())} can still answer setup questions: press the orb in the corner. For real project work, add one of these (all free to start):</span>
@@ -707,15 +707,19 @@ function talkBeatStart() { if (REMOTE || TK.beat) return; talkBeat(); TK.beat = 
 const talkSave = () => { try { localStorage.setItem('milo-talk', JSON.stringify({ where: TK.where, hands: TK.hands })); } catch {} };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 // ---------- starter brain: a small free AI on this computer ----------
-const ST = { job: null };
+const ST = { job: null, scan: null, pick: '' };
+const FIT = { great: ['Runs great', 'okc'], ok: ['Runs fine', 'okc'], slow: ['Works, but slow', ''], no: ['Not enough memory', ''] };
 function starterCard() {
-  const j = ST.job; const busy = j && !j.done;
-  return `<div class="card starter" id="starterBox" style="gap:10px"><div class="spread" style="gap:12px;flex-wrap:wrap"><span><b>Starter brain</b> <span class="tag" style="color:var(--a)">ONE CLICK</span><br><span class="muted small">A small AI that runs on this computer. Free, private, no account, works offline. About a 1 GB download. Good for questions, chats and talk mode. Bigger work needs one of the options below.</span></span>
-    ${busy ? '' : `<button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : 'Set it up'}</button>`}</div>
+  const j = ST.job; const busy = j && !j.done; const sc = ST.scan;
+  const pick = sc ? sc.list.find((b) => b.id === ST.pick) || sc.list[0] : null;
+  const opt = (b) => `<button type="button" class="brain${b.id === ST.pick ? ' on' : ''}" data-act="starter-pick" data-v="${b.id}" ${b.fit === 'no' || busy ? 'disabled' : ''}><span class="spread"><b>${h(b.name)}</b>${b.id === sc.recommend ? '<span class="tag" style="color:var(--a)">BEST FOR YOU</span>' : ''}</span><span class="muted small">${h(b.good)}</span><span class="mono small"><span class="${FIT[b.fit][1]}" style="${FIT[b.fit][1] ? '' : 'color:var(--amber)'}">${FIT[b.fit][0]}</span> · ${b.gb} GB</span></button>`;
+  return `<div class="card starter" id="starterBox" style="gap:12px"><div><b>Starter brain</b> <span class="tag" style="color:var(--a)">FREE</span><br><span class="muted small">A small AI that runs on this computer. Private, no account, works offline. Good for questions, chats and talk mode. Big project work still needs one of the options below.</span></div>
+    ${sc ? `<span class="small">${svg('M4 5h16v11H4zM8 20h8M12 16v4')} <b>Scanned:</b> ${h(sc.computer)}</span><div class="brains">${sc.list.map(opt).join('')}</div>` : ''}
+    ${busy ? '' : `<div><button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : `Set up ${pick ? h(pick.name) + ' brain (' + pick.gb + ' GB)' : 'the starter brain'}`}</button></div>`}
     ${j ? `<div class="col" style="gap:6px"><span class="small ${j.error ? '' : 'okc'}" style="${j.error ? 'color:var(--amber)' : ''}" id="starterMsg">${h(j.msg || '')}</span>${busy && j.step === 'download' ? `<div class="pbar"><i id="starterBar" style="width:${j.pct || 0}%"></i></div>` : ''}</div>` : ''}</div>`;
 }
 async function starterGo() {
-  try { await api('/api/starter', { method: 'POST' }); ST.job = { step: 'check', msg: 'Checking this computer…' }; starterPaint(); } catch (e) { toast(e.message); }
+  try { await api('/api/starter', { method: 'POST', body: { brain: ST.pick } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; starterPaint(); } catch (e) { toast(e.message); }
 }
 function starterPaint() {
   const box = document.getElementById('starterBox'); if (box) box.outerHTML = starterCard();
@@ -1370,6 +1374,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
     else if (a === 'starter-go') starterGo();
+    else if (a === 'starter-pick') { ST.pick = d.v; starterPaint(); }
     else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
