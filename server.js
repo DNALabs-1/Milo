@@ -37,6 +37,8 @@ import * as look from './lib/look.js';
 import * as level from './lib/level.js';
 import * as tts from './lib/tts.js';
 import * as buddy from './lib/buddy.js';
+import * as pulse from './lib/pulse.js';
+import * as i18n from './lib/i18n.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -314,14 +316,26 @@ async function api(req, res, url, user, token, preBody) {
   }
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/github$/)) && m === 'GET') return ok(res, migrate.githubInfo(user.id, mm[1]));
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)$/)) && m === 'DELETE') { migrate.remove(user.id, mm[1]); return ok(res); }
-  if (p === '/api/look' && m === 'POST') { r = look.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/look' && m === 'POST') { r = await look.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/pulse(\/read|\/stripe)?$/))) {
+    const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Not found' });
+    if (!mm[2] && m === 'GET') return ok(res, pulse.view(pr));
+    if (!mm[2] && m === 'POST') { r = pulse.setup(user.id, pr.id, b); if (r.error) return bad(res, r.error); store.log(user.id, 'project', 'Turned on Milo Pulse for ' + pr.name); return ok(res, r); }
+    if (!mm[2] && m === 'DELETE') { pulse.off(user.id, pr.id); return ok(res); }
+    if (mm[2] === '/read' && m === 'POST') return ok(res, await pulse.read(pr));
+    if (mm[2] === '/stripe' && m === 'POST') { r = pulse.setStripe(user.id, pr.id, b.key); if (r.error) return bad(res, r.error); return ok(res, pulse.view(pr)); }
+  }
+  if (p === '/api/langs' && m === 'GET') return ok(res, { langs: i18n.LANGS, current: i18n.of(user.id) });
+  if ((mm = p.match(/^\/api\/i18n\/([a-z]{2})$/)) && m === 'GET') return ok(res, { dict: i18n.dict(mm[1]) });
+  if (p === '/api/i18n' && m === 'POST') return ok(res, { dict: await i18n.translate(user.id, String(b.lang || ''), b.strings) });
   if (p === '/api/buddy' && m === 'GET') return ok(res, buddy.status());
+  if (p === '/api/buddy/session' && m === 'POST') { if (!req.buddy) return bad(res, 'Only for the desktop orb.'); return ok(res, { token: auth.createSession(user) }); } // so the orb can open the full Milo app
   if (p === '/api/buddy/install' && m === 'POST') { r = buddy.install(user.id, PORT); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/buddy' && m === 'POST') { if (req.buddy) return bad(res, 'Not from the orb itself.'); r = buddy.enable(user.id, !!b.on, PORT); if (r.error) return bad(res, r.error); return ok(res, buddy.status()); }
   if (p === '/api/voice' && m === 'GET') return ok(res, tts.status(user.id));
   if (p === '/api/voice/install' && m === 'POST') { r = tts.install(user.id); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/tts' && m === 'POST') { r = await tts.speak(user.id, b.text, b.voice); if (r.error === 'browser') return ok(res, { browser: true }); if (r.error) return bad(res, r.error); return ok(res, { audio: r.audio.toString('base64'), type: r.type }); }
-  if (p === '/api/stt' && m === 'POST') { const buf = Buffer.from(String(b.pcm || ''), 'base64'); if (buf.length < 3200 || buf.length % 4) return bad(res, 'No sound came through.'); r = await tts.hear(new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length))).catch((e) => ({ error: e.message })); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/stt' && m === 'POST') { const buf = Buffer.from(String(b.pcm || ''), 'base64'); if (buf.length < 3200 || buf.length % 4) return bad(res, 'No sound came through.'); r = await tts.hear(new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), i18n.of(user.id)).catch((e) => ({ error: e.message })); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
   if (p === '/api/orb/act' && m === 'POST') { r = look.act(user.id, String(b.id || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' });
@@ -493,7 +507,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       // The desktop orb signs its requests with its own private key.
       const bkey = req.headers['x-milo-buddy'];
-      if (bkey) { const bu = buddy.userFor(bkey); if (!bu) return send(res, 403, { error: 'Unknown desktop orb.' }); if (!/^\/api\/(look|tts|stt|events|voice|levels|state|helper|orb\/act)$/.test(url.pathname)) return send(res, 403, { error: 'The desktop orb can’t do that.' }); req.buddy = true; return await api(req, res, url, bu, ''); }
+      if (bkey) { const bu = buddy.userFor(bkey); if (!bu) return send(res, 403, { error: 'Unknown desktop orb.' }); req.buddy = true; return await api(req, res, url, bu, ''); }
       if (req.method !== 'GET' && req.headers['x-milo'] !== '1') return send(res, 403, { error: 'Bad request origin.' });
       const token = cookies(req).jsid;
       const user = auth.userFromToken(token);
@@ -570,6 +584,7 @@ updater.start();
 cloud.startIdleWatch();
 migrate.watchInbox();
 buddy.autostart(PORT);
+pulse.start();
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE' && (process.env.MILO_RESTART || UPDATED) && (listenTries = (listenTries || 0) + 1) < 40) { setTimeout(() => server.listen(PORT, HOST), 500); return; } // the old copy is still closing
   if (e.code === 'EADDRINUSE') { console.log(`\n  Milo is already running. Opening it...\n`); if (process.argv.includes('--open')) sys.openUrl(`http://localhost:${PORT}`); setTimeout(() => process.exit(0), 1500); }

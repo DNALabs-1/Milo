@@ -8,7 +8,7 @@ const URL0 = process.env.MILO_URL || 'http://127.0.0.1:4777';
 const KEY = process.env.MILO_BUDDY_KEY || '';
 const ORB = 96;            // the orb window when it's just the orb
 const BIG = { w: 380, h: 460 }; // with the speech bubble open
-let win = null, big = false, watch = null;
+let win = null, big = false, watch = null, full = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setName('Milo');
@@ -106,10 +106,24 @@ ipcMain.handle('watch-stop', () => {
   const n = Math.min(16, fr.length);
   return { frames: n ? Array.from({ length: n }, (_, i) => fr[Math.round(i * (fr.length - 1) / Math.max(1, n - 1))]) : [], seconds };
 });
-ipcMain.handle('open-milo', (_e, hash) => shell.openExternal(URL0 + '/' + (hash || '')));
+// The full Milo app in its own window, signed in as you (the orb asks Milo for a session).
+async function openFull(hash) {
+  try {
+    if (!full || full.isDestroyed()) {
+      const { token } = await api('POST', '/api/buddy/session');
+      await session.defaultSession.cookies.set({ url: URL0, name: 'jsid', value: token, httpOnly: true, sameSite: 'strict', expirationDate: Date.now() / 1000 + 30 * 86400 });
+      full = new BrowserWindow({ width: 1280, height: 860, minWidth: 380, minHeight: 500, title: 'Milo', backgroundColor: '#04080B', autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false } });
+      full.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+    }
+    await full.loadURL(URL0 + '/' + (hash || ''));
+    full.show(); full.focus();
+  } catch { shell.openExternal(URL0 + '/' + (hash || '')); }
+}
+ipcMain.handle('open-milo', (_e, hash) => openFull(hash));
 ipcMain.handle('menu', () => {
   Menu.buildFromTemplate([
-    { label: 'Open Milo', click: () => shell.openExternal(URL0) },
+    { label: 'Open Milo', click: () => openFull('') },
+    { label: 'Open Milo in my browser', click: () => shell.openExternal(URL0) },
     { label: 'Put the orb back in the corner', click: () => { const wa = screen.getPrimaryDisplay().workArea; setBig(false); win.setBounds({ x: wa.x + wa.width - ORB - 24, y: wa.y + wa.height - ORB - 24, width: ORB, height: ORB }); savePos(); } },
     { label: 'Hide for an hour', click: () => { win.hide(); setTimeout(() => win && win.showInactive(), 3600e3); } },
     { type: 'separator' },

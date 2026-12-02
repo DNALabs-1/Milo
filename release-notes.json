@@ -34,5 +34,14 @@
   "1.3.1": [
     "The Milo orb is now full Milo: everything you say to it is saved as the \u201cMilo orb\u201d chat, it remembers the conversation, and it can start projects, run workflows, start chats and open pages for you (it asks before doing anything).",
     "It can read files in your Milo folder when you ask about them."
+  ],
+  "1.4.0": [
+    "Talk to Milo like Jarvis: \u201cwhat do you have today?\u201d, \u201chow far did we get last night?\u201d, \u201chow are sales this week?\u201d.",
+    "Say \u201clet\u2019s do this\u201d after talking an idea through: Milo saves the conversation to the project, writes the plan and starts the work.",
+    "The orb can do real work: ask it to change code, deploy, or check GitHub, Supabase or Vercel, and a capable agent does it (it asks you first).",
+    "The desktop orb opens the full Milo app.",
+    "Live numbers per project: Milo Pulse (a locked, read-only link apps report to) and Stripe sales.",
+    "Milo in your language: 23 languages for answers, voice, listening and the app itself.",
+    "Install Milo on your phone\u2019s home screen, and share links from any app to Milo."
   ]
 }

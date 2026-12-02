@@ -33,3 +33,4 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .ask input:focus{outline:none;border-color:var(--a)}
 .m .go.yes{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
 .go.hist{align-self:center;border:0!important;opacity:.7;font-size:11px!important}
+.lnk{background:none;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0}.lnk:hover{color:var(--a)}

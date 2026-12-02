@@ -4,6 +4,7 @@
 import { Relay } from './relay-client.js';
 import { flowHtml, mountFlow, flowBusy } from './flow.js';
 import { makeOverlay } from './overlay.js';
+import { makeI18n } from './i18n.js';
 const REMOTE = !!window.MILO_REMOTE;
 const $app = document.getElementById('app');
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem('milo.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('milo.' + k) : localStorage.setItem('milo.' + k, JSON.stringify(v)); } catch {} } };
@@ -40,7 +41,11 @@ function prefEngine(eng) { const pref = (S.user.prefs || {}).defaultEngine; cons
 
 // ---------- helpers ----------
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-async function api(path, opts = {}) {
+// Names people gave things (projects, chats, steps) are never translated.
+const NAMES = new Set();
+function noteNames(j) { try { for (const k of ['projects', 'chats', 'list', 'tasks', 'routines']) if (Array.isArray(j[k])) for (const x of j[k]) { if (x && x.name) NAMES.add(String(x.name).trim()); if (x && x.title) NAMES.add(String(x.title).trim()); } if (j.project) { NAMES.add(String(j.project.name || '').trim()); for (const t of j.project.tasks || []) NAMES.add(String(t.title || '').trim()); } } catch {} return j; }
+async function api(path, opts = {}) { return noteNames(await api0(path, opts)); }
+async function api0(path, opts = {}) {
   if (REMOTE) {
     const r = await RL.call({ t: 'req', method: opts.method || 'GET', path, body: opts.body, token: LS.get(tokKey()) || '' });
     const j = r.body && typeof r.body === 'object' ? r.body : {};
@@ -98,9 +103,32 @@ async function boot() {
 
 // ---------- updates ----------
 const UP = { s: null, hide: '', loaded: false };
+const I18N = makeI18n({ api: (...a) => api(...a), skip: (t) => NAMES.has(t) || /^(milo|MILO)$/i.test(t) || t === sysName() });
+const userLang = () => (S.user && S.user.prefs && S.user.prefs.lang) || 'en';
+let LANGS = null;
+async function langSelect(id, cur) { if (!LANGS) { try { LANGS = (await api('/api/langs')).langs; } catch { LANGS = [['en', 'English']]; } } return `<select id="${id}" class="inp" data-change="lang" data-no-tr>${LANGS.map(([c, n]) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${n}</option>`).join('')}</select>`; }
+// ---------- phone app: install, and "share to Milo" ----------
+const PWA = { prompt: null, installed: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); PWA.prompt = e; });
+addEventListener('appinstalled', () => { PWA.installed = true; PWA.prompt = null; toast('Milo is on your home screen.'); });
+if (REMOTE && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+const SHARED = (() => { try { const q = new URLSearchParams(location.search); const t = [q.get('share_title'), q.get('share_text'), q.get('share_url')].filter(Boolean).join('\n'); if (t) history.replaceState(null, '', location.pathname + location.hash); return t; } catch { return ''; } })();
+async function shareToMilo() {
+  if (!SHARED || !S.user) return;
+  const eng = await engineChoices(); const engine = newEngine(eng); if (!engine) return;
+  const url = (SHARED.match(/https?:\/\/\S+/) || [''])[0];
+  const r = await api('/api/chats', { method: 'POST', body: { engine, text: url ? `Read this and tell me the key points, and anything I should do about it:\n${SHARED}` : SHARED } });
+  go('chats/' + r.id);
+}
+function installCard() {
+  if (!REMOTE || PWA.installed) return '';
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return `<section class="pn col" style="gap:8px"><span class="lb okc">PUT MILO ON YOUR HOME SCREEN</span><span class="muted small">Milo opens like an app, full screen, and you can share links from any app straight to Milo.</span>
+    ${PWA.prompt ? '<div><button class="btn sm" data-act="pwa-install">Install Milo</button></div>' : ios ? '<span class="small">In Safari, tap <b>Share</b> (the square with the arrow), then <b>Add to Home Screen</b>.</span>' : '<span class="small">In your browser menu, tap <b>Install app</b> or <b>Add to Home screen</b>.</span>'}</section>`;
+}
 // Milo on top (the always-on-top pop-out window)
 const EVX = {};
-const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done), open: (hash) => { location.hash = hash; } });
+const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, lang: () => userLang(), onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done), open: (hash) => { location.hash = hash; } });
 function overlayOpen() { OVL.open().catch((e) => toast(e.message)); }
 try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
 async function updLoad() {
@@ -236,6 +264,7 @@ async function render(soft) {
   const scroll = window.scrollY;
   $app.innerHTML = shell(view, html) + tourHtml();
   if (!UP.loaded && !REMOTE && S.user.role === 'admin') updLoad();
+  if (I18N.lang() !== userLang()) I18N.set(userLang());
   if (soft) window.scrollTo(0, scroll);
   if (document.getElementById('repoGrid') && S.repoCat) { document.querySelectorAll('[data-act=repo-cat]').forEach((x) => x.classList.toggle('on', x.dataset.v === S.repoCat)); filterRepos(); }
   if (document.getElementById('wf')) mountFlow();
@@ -340,12 +369,14 @@ function permsForm(o, onboarding) {
     <div class="pchoices">${chip('ask', 'Ask me each time', 'Milo asks before a job uses the web.')}${chip('on', 'Always allow', 'Look things up without asking.')}${chip('off', 'Off', 'No web access.')}</div>
     <label class="row small" style="gap:8px;align-items:center"><input type="checkbox" ${p.saveResearch ? 'checked' : ''} data-act="perm-save" aria-pressed="${p.saveResearch}"> Keep a copy of every page it reads in Milo/Research, so you can check its sources</label></div>`;
 }
+let OBL = '';
 function renderOnboarding() {
+  if (!OBL) langSelect('langSel', userLang()).then((x) => { OBL = x; if (S.ob && S.ob.step === 0) renderOnboarding(); });
   const o = S.ob;
   const titles = ['Let’s get you set up', 'What do you already have?', 'A few preferences', 'Your Milo folder and permissions'];
   const subs = ['Two quick questions so ' + sysName() + ' fits how you work.', 'Check everything you use. You’ll connect them in one guided step.', 'You can change all of this later in Settings.', 'Where your work lives, and what Milo’s own AI may do. Change it any time in Settings › Permissions.'];
   let body = '';
-  if (o.step === 0) body = `<div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp" data-ob="name" value="${h(o.name)}" placeholder="Your first name"></div>
+  if (o.step === 0) body = `<div class="field"><label class="lb" for="langSel">LANGUAGE</label>${OBL || ''}</div><div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp" data-ob="name" value="${h(o.name)}" placeholder="Your first name"></div>
     <div class="field"><span class="lb">WHAT WILL YOU USE IT FOR? PICK ANY</span><div class="tabs">${USES.map((u) => `<button type="button" class="chip${o.uses.includes(u) ? ' on' : ''}" aria-pressed="${o.uses.includes(u)}" data-act="ob-use" data-v="${h(u)}">${h(u)}</button>`).join('')}</div></div>`;
   if (o.step === 1) body = Object.entries(HAVE).map(([g, list]) => `<span class="lb">${h(g)}</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px">${list.map((x, i) => { const id = 'hv-' + g.replace(/\W/g, '') + i; const on = o.have.includes(x); return `<label class="check${on ? ' on' : ''}" for="${id}"><input type="checkbox" id="${id}" data-act="ob-have" data-v="${h(x)}" ${on ? 'checked' : ''}>${h(x)}</label>`; }).join('')}</div>`).join('') + `<span class="mono small okc">${o.have.length} SELECTED</span>`;
   if (o.step === 2) {
@@ -402,7 +433,8 @@ async function vHome() {
     <span class="muted small">Have ChatGPT Plus, Claude Pro or similar? Those plans work too: sign in to Codex or Claude Code in Settings › Engines.</span></section>` : '';
   const talkCard = REMOTE ? `<a href="#/talk" class="pn" style="display:flex;align-items:center;gap:18px;text-decoration:none;color:var(--ink);border-color:color-mix(in srgb,var(--a) 45%,transparent)">${orb(64, 'mini')}<span><b style="font-size:18px">Talk to ${h(sysName())}</b><br><span class="muted small">Your phone becomes the microphone. Your computer answers out loud.</span></span></a>`
     : `<section class="pn spread" style="gap:14px"><span style="display:flex;gap:14px;align-items:center">${orb(44, 'mini')}<span><b>Talk mode</b><br><span class="muted small">Open ${h(sysName())} on your phone and press <b>Talk</b>. Your phone becomes the mic, and this computer shows and speaks the answers. Or try it here.</span></span></span><a href="#/talk" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">Open talk mode</a></section>`;
-  return `${free}<section class="pn" style="padding:26px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;background:radial-gradient(circle at 16% 50%,color-mix(in srgb,var(--a) 12%,transparent),var(--panel) 50%)">
+  if (SHARED && !S.cache.shared) { S.cache.shared = true; setTimeout(shareToMilo, 0); }
+  return `${installCard()}${free}<section class="pn" style="padding:26px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;background:radial-gradient(circle at 16% 50%,color-mix(in srgb,var(--a) 12%,transparent),var(--panel) 50%)">
   <div style="margin:0 auto">${orb(170)}</div>
   <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:14px"><span class="lb">BRIEFING</span><p class="say" style="font-size:24px">${say}</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a><a href="#/chats" class="btn2" style="display:inline-flex;align-items:center;text-decoration:none">Start a chat</a></div></div></section>
@@ -660,7 +692,7 @@ async function vProject(id, tab) {
   const [{ project: p, handoffs, runs }, eng] = await Promise.all([api('/api/projects/' + id), engineChoices()]);
   const installed = eng.list || [];
   const canCtl = eng.control && eng.control.enabled && eng.control.ready;
-  const tabs = [['flow', 'Workflow'], ['tasks', 'Steps list'], ['reports', 'Reports'], ['routines', 'Routines'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['github', 'GitHub'], ['sync', 'Sync']];
+  const tabs = [['flow', 'Workflow'], ['tasks', 'Steps list'], ['reports', 'Reports'], ['routines', 'Routines'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['live', 'Live numbers'], ['github', 'GitHub'], ['sync', 'Sync']];
   let body = '';
   if (tab === 'flow') {
     body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, pref: prefEngine(eng), runs, team: (() => { const tm = (S.user.prefs || {}).localTeam; return tm && tm.helper && installed.some((x) => x.id === tm.lead) && installed.some((x) => x.id === tm.helper) ? tm : null; })() });
@@ -697,6 +729,21 @@ async function vProject(id, tab) {
         ${tl.gh ? '<label class="check" style="align-self:flex-start"><input type="checkbox" name="create">Create it as a new private repo</label>' : '<span class="muted small">Create the empty repo on github.com first, or install the GitHub CLI to create it from here.</span>'}
         <div class="err" id="formErr"></div><div><button class="btn">Link repo</button></div></form>`}
       <span class="muted small">${tl.gh ? (tl.ghUser ? `Signed in to GitHub as ${h(tl.ghUser)}.` : 'GitHub CLI found, but not signed in. Run "gh auth login" once in a terminal.') : 'Tip: install the GitHub CLI (cli.github.com) so pushing just works.'}</span></section>`;
+  } else if (tab === 'live') {
+    const pv = await api('/api/projects/' + p.id + '/pulse');
+    const m = (pv.last && pv.last.metrics) || {};
+    const row = (k, label) => m[k] ? `<div class="card col" style="gap:4px"><span class="lb">${label}</span><span class="hd" style="font-size:26px">${m[k]['7d'] ?? '–'}${k === 'revenue' && m[k].currency ? ' <span class="small muted">' + h(m[k].currency) + '</span>' : ''}</span><span class="muted small">this week · ${m[k].today ?? '–'} today · ${m[k]['30d'] ?? '–'} in 30 days</span></div>` : '';
+    const cards = [row('revenue', 'SALES'), row('orders', 'ORDERS'), row('visitors', 'VISITORS'), row('signups', 'SIGN-UPS'), row('errors', 'ERRORS')].join('');
+    body = `<section class="pn col" style="gap:10px"><div class="spread" style="flex-wrap:wrap;gap:8px"><span class="lb okc">LIVE NUMBERS</span>${pv.on || pv.stripe ? `<span class="row" style="gap:8px"><span class="muted small">${pv.lastAt ? 'Updated ' + ago(pv.lastAt) : 'Not read yet'}</span><button class="btn2 sm" data-act="pulse-read" data-id="${p.id}">Refresh</button></span>` : ''}</div>
+      <span class="muted small">So you can ask ${h(sysName())} “how are sales this week?”. Apps ${h(sysName())} builds for you report their numbers to your ${h(sysName())} only, through a locked, read-only link. It’s not hidden: you can see it here and switch it off any time.</span>
+      ${cards ? `<div class="lmodels">${cards}</div>` : ''}${pv.error ? `<span class="small" style="color:var(--amber)">${h(pv.error)}</span>` : ''}${pv.last && pv.last.notes && pv.last.notes.length ? `<ul class="small">${pv.last.notes.map((n) => `<li>${h(n)}</li>`).join('')}</ul>` : ''}</section>
+    <section class="pn col" style="gap:12px"><span class="lb">FROM THE APP ITSELF (MILO PULSE)</span>
+      ${PL.key && PL.pid === p.id ? `<div class="card col" style="gap:8px"><b>Your app’s key</b><span class="muted small">Set this as the <span class="mono">MILO_PULSE_KEY</span> environment variable where the app is hosted (for example Vercel › Settings › Environment Variables). It’s only shown now.</span><div class="row" style="gap:8px;flex-wrap:wrap"><input class="inp mono" readonly value="${h(PL.key)}" style="flex:1 1 280px" aria-label="Pulse key"><button class="btn2 sm" data-act="copy-text" data-v="${h(PL.key)}">Copy</button></div><span class="muted small">Or ask ${h(sysName())}: “set the Pulse key on Vercel for ${h(p.name)}” if Vercel is connected.</span></div>` : ''}
+      <form class="row" data-form="pulse-setup" data-id="${p.id}" style="gap:8px;flex-wrap:wrap"><input name="url" class="inp mono" style="flex:1 1 300px" placeholder="https://your-app.com" value="${h(pv.url || '')}" aria-label="The app’s address"><button class="btn sm">${pv.on ? 'Save' : 'Turn on'}</button></form>
+      <span class="muted small">${pv.on ? `On. Every AI building this project adds the read-only <span class="mono">/api/milo-pulse</span> endpoint (the rules are in 00_brief/PULSE.md). ${h(sysName())} reads it every 4 hours.` : `Turning it on adds the rules to this project, so every AI that builds it includes the endpoint.`}</span>
+      ${pv.on ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="pulse-newkey" data-id="${p.id}">Make a new key</button><button class="link small" data-act="pulse-off" data-id="${p.id}">Switch off</button></div>` : ''}</section>
+    <section class="pn col" style="gap:10px"><span class="lb">SALES FROM STRIPE</span><span class="muted small">Paste a Stripe <b>restricted</b> key (starts with <span class="mono">rk_</span>) with read access to Charges only. ${h(sysName())} can read sales, nothing else. Never paste a secret <span class="mono">sk_</span> key.</span>
+      ${pv.stripe ? `<div class="row" style="gap:8px"><span class="small okc">● Connected</span><button class="link small" data-act="pulse-stripe-off" data-id="${p.id}">Disconnect</button></div>` : `<form class="row" data-form="pulse-stripe" data-id="${p.id}" style="gap:8px;flex-wrap:wrap"><input name="key" type="password" class="inp mono" style="flex:1 1 280px" placeholder="rk_live_…" autocomplete="off" aria-label="Stripe restricted key"><button class="btn2 sm">Connect</button></form>`}</section>`;
   } else if (tab === 'reports') {
     body = await projReportsHtml(p, route()[3]);
   } else if (tab === 'routines') {
@@ -935,18 +982,19 @@ function talkPaint() {
   const n = document.getElementById('talkNote'); if (n) n.textContent = TK.note;
 }
 // Milo's voice, saved per device (voices differ between computers and phones).
-function voiceList() { try { return speechSynthesis.getVoices().filter((v) => /^en|^es|^fr|^de|^pt|^it/i.test(v.lang)).sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)); } catch { return []; } }
+function voiceList() { try { return speechSynthesis.getVoices().filter((v) => userLang() === 'en' ? /^en/i.test(v.lang) : v.lang.toLowerCase().startsWith(userLang())).sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)); } catch { return []; } }
 try { speechSynthesis.onvoiceschanged = () => { if (route()[0] === 'settings' && route()[1] === 'voice') render(true); }; } catch {}
 function voicePref() { let v = {}; try { v = JSON.parse(localStorage.getItem('milo-voice') || '{}'); } catch {} return { name: v.name || '', rate: Number(v.rate) || 1.03 }; }
 function voiceSave(p) { try { localStorage.setItem('milo-voice', JSON.stringify({ ...voicePref(), ...p })); } catch {} }
 function miloVoice() {
   const p = voicePref(); let voice = null;
-  try { const all = speechSynthesis.getVoices(); voice = all.find((x) => x.name === p.name) || all.find((x) => /en[-_]/i.test(x.lang) && /Daniel|Google UK English Male|Samantha|Aria|Guy/i.test(x.name)) || null; } catch {}
+  try { const all = speechSynthesis.getVoices(); const lg = userLang(); voice = (lg !== 'en' ? all.find((x) => x.name === p.name && x.lang.toLowerCase().startsWith(lg)) || all.find((x) => x.lang.toLowerCase().startsWith(lg)) : null) || all.find((x) => x.name === p.name) || all.find((x) => /en[-_]/i.test(x.lang) && /Daniel|Google UK English Male|Samantha|Aria|Guy/i.test(x.name)) || null; } catch {}
   return { voice, rate: p.rate };
 }
 // Speak out loud in Milo's voice (made on the computer), or this device's own voice as a fallback.
 const SAY = { audio: null };
 const VO = { job: null };
+const PL = { key: '', pid: '' };
 const BD = { job: null };
 function speakHere(text, done) {
   let fin = false; const end = () => { if (fin) return; fin = true; done && done(); };
@@ -998,7 +1046,7 @@ function talkEvent(d) {
 function talkListen() {
   if (!SR) return toast('Voice isn’t available in this browser. Type instead.');
   if (TK.rec) { try { TK.rec.stop(); } catch {} TK.rec = null; TK.state = 'idle'; talkPaint(); api('/api/talk', { method: 'POST', body: { type: 'end' } }).catch(() => {}); return; }
-  const rec = new SR(); TK.rec = rec; rec.lang = navigator.language || 'en-US'; rec.interimResults = true; rec.continuous = false;
+  const rec = new SR(); TK.rec = rec; rec.lang = userLang() !== 'en' ? userLang() : (navigator.language || 'en-US'); rec.interimResults = true; rec.continuous = false;
   let final = '';
   rec.onstart = () => { TK.state = 'listening'; TK.you = ''; talkPaint(); api('/api/talk', { method: 'POST', body: { type: 'start' } }).catch(() => {}); };
   rec.onresult = (e) => {
@@ -1225,7 +1273,9 @@ async function vSettings(tab) {
       : eng === 'openai' ? `<select id="vName" class="inp" data-change="tts-voice">${vo.openaiVoices.map((v) => `<option value="${v}" ${(vo.voice || 'onyx') === v ? 'selected' : ''}>${h(v[0].toUpperCase() + v.slice(1))}</option>`).join('')}</select>`
       : vs.length ? `<select id="vName" class="inp" data-change="voice-name"><option value="">Automatic</option>${vs.map((v) => `<option value="${h(v.name)}" ${cur.name === v.name ? 'selected' : ''}>${h(v.name)} · ${h(v.lang)}${v.localService ? '' : ' (online)'}</option>`).join('')}</select>` : '<span class="muted small">This browser has no voices to pick from.</span>';
     const cl = lv.levels.find((x) => x.n === lv.current) || lv.levels[3];
-    body = `<section class="pn col" style="gap:14px"><span class="lb okc">HOW ${h(sysName().toUpperCase())} TALKS TO YOU</span>
+    const lsel = await langSelect('langSel', userLang());
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">LANGUAGE</span><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:0 1 280px">${lsel}</div><span class="muted small" style="flex:1 1 300px">${h(sysName())} answers, talks and listens in this language, and translates the app the first time each page opens (with your own AI), then keeps it.</span></div></section>
+    <section class="pn col" style="gap:14px"><span class="lb okc">HOW ${h(sysName().toUpperCase())} TALKS TO YOU</span>
       <span class="muted small">Pick the level that fits you. ${h(sysName())} uses it in chats, the corner helper, Talk mode and ${h(sysName())} on top. Change it any time.</span>
       <div class="lvls" role="radiogroup" aria-label="Speech level">${lv.levels.map((x) => `<button type="button" role="radio" aria-checked="${x.n === cl.n}" class="lvl${x.n === cl.n ? ' on' : ''}" data-act="set-level" data-v="${x.n}"><span class="mono">${x.n}</span><b>${h(x.name)}</b>${x.n === 4 ? '<span class="muted small">default</span>' : ''}</button>`).join('')}</div>
       <div class="card col" style="gap:6px"><span class="lb">SOUNDS LIKE</span><span>“${h(cl.sample)}”</span></div></section>
@@ -1498,6 +1548,8 @@ document.addEventListener('submit', async (ev) => {
   const fail = (e) => { if (errEl) errEl.textContent = e.message; else toast(e.message); };
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   try {
+    if (kind === 'pulse-setup') { const r = await api('/api/projects/' + f.dataset.id + '/pulse', { method: 'POST', body: v }); if (r.key) { PL.key = r.key; PL.pid = f.dataset.id; } toast('Milo Pulse is on.'); render(true); return; }
+    if (kind === 'pulse-stripe') { await api('/api/projects/' + f.dataset.id + '/pulse/stripe', { method: 'POST', body: v }); toast('Stripe connected.'); render(true); return; }
     if (kind === 'mg-add-web' || kind === 'mg-add-local') { await api('/api/migrate', { method: 'POST', body: { ...v, kind: kind === 'mg-add-local' ? 'local' : 'web' } }); f.reset(); toast('Added.'); render(true); return; }
     if (kind === 'mg-handoff') { MG.paste[f.dataset.id] = v.text; const rr = await api('/api/migrate/' + f.dataset.id + '/handoff', { method: 'POST', body: v }); delete MG.paste[f.dataset.id]; if (rr && rr.placed != null) { MG.more = f.dataset.id; toast(`Filed ${rr.placed} files.`); } else toast('Handoff saved.'); render(true); return; }
     if (kind === 'mg-gh') { await api('/api/migrate/' + f.dataset.id + '/github', { method: 'POST', body: v }); toast('Repo made and pushed.'); render(true); return; }
@@ -1682,6 +1734,12 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'voice-install') { try { await api('/api/voice/install', { method: 'POST' }); VO.job = { msg: 'Getting Milo’s voice…' }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'buddy-install') { try { await api('/api/buddy/install', { method: 'POST' }); BD.job = { msg: 'Getting the desktop orb (about 100 MB, once)…' }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'buddy-on') { try { await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); } catch (e) { toast(e.message); } }
+    else if (a === 'pulse-read') { b.disabled = true; const r = await api('/api/projects/' + d.id + '/pulse/read', { method: 'POST' }).catch((e) => ({ error: e.message })); if (r.error) toast(r.error); render(true); }
+    else if (a === 'pulse-newkey') { if (!confirm('Make a new key? The old one stops working, so you’ll need to update MILO_PULSE_KEY on the host.')) return; const r = await api('/api/projects/' + d.id + '/pulse', { method: 'POST', body: { newKey: true } }); PL.key = r.key; PL.pid = d.id; render(true); }
+    else if (a === 'pulse-off') { if (!confirm('Switch off Milo Pulse for this project? Milo stops reading its numbers.')) return; await api('/api/projects/' + d.id + '/pulse', { method: 'DELETE' }); PL.key = ''; render(true); }
+    else if (a === 'pulse-stripe-off') { await api('/api/projects/' + d.id + '/pulse/stripe', { method: 'POST', body: { key: '' } }); render(true); }
+    else if (a === 'copy-text') { try { await navigator.clipboard.writeText(d.v); toast('Copied.'); } catch { toast('Select it and copy.'); } }
+    else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'voice-try') speakHere('Hi, I’m ' + sysName() + '. This is how I’ll sound when I talk to you.');
     else if (a === 'mg') { if (d.step === 'project' && !confirm('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
     else if (a === 'mg-more-done') { MG.more = ''; render(true); }
@@ -1757,6 +1815,7 @@ document.addEventListener('change', async (ev) => {
     if (k === 'tts-voice') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ttsVoice: el.value } } }); S.user = r.user; speakHere('Hi, this is how I sound.'); return; }
     if (k === 'voice-name') { voiceSave({ name: el.value }); speakHere('Hi, this is how I sound.'); return; }
     if (k === 'voice-rate') { voiceSave({ rate: Number(el.value) }); api('/api/profile', { method: 'POST', body: { prefs: { ttsSpeed: Number(el.value) } } }).catch(() => {}); const o = document.getElementById('vRateV'); if (o) o.textContent = Number(el.value).toFixed(2) + '×'; return; }
+    if (k === 'lang') { OBL = ''; LANGS = LANGS; const r = await api('/api/profile', { method: 'POST', body: { prefs: { lang: el.value } } }); S.user = r.user; I18N.set(el.value); if (S.ob && !S.user.onboarded) renderOnboarding(); else render(true); toast(el.value === 'en' ? 'Language: English' : 'Milo is switching language. The first time takes a moment.'); return; }
     if (k === 'new-engine') { setNewEngine(el.value); toast(`New chats use ${ENG[el.value] || el.value}.`); return; }
     if (k === 'cmd-engine') { setNewEngine(el.value); return; }
     if (k === 'chat-engine') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { engine: el.value } }); render(true); }
@@ -1790,7 +1849,7 @@ function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast('Voice input isn’t available in this browser. Chrome and Edge support it.'); return; }
   if (S.mic) { S.mic.stop(); S.mic = null; render(true); return; }
-  const rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true;
+  const rec = new SR(); rec.lang = userLang() !== 'en' ? userLang() : (navigator.language || 'en-US'); rec.interimResults = true;
   rec.onresult = (e) => { const t = Array.from(e.results).map((r) => r[0].transcript).join(' '); const inp = document.getElementById('cmdIn'); if (inp) inp.value = t; };
   rec.onend = () => { S.mic = null; const inp = document.getElementById('cmdIn'); const m = document.querySelector('.mic'); if (m) m.classList.remove('live'); if (inp && inp.value.trim()) inp.form.requestSubmit(); };
   rec.onerror = () => { S.mic = null; };

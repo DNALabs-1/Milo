@@ -98,7 +98,7 @@ export function makeOverlay(ctx) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast('Voice needs Chrome or Edge. You can still type.'); return; }
     if (OV.rec) return;
-    const rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+    const rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = ctx.lang && ctx.lang() !== 'en' ? ctx.lang() : (navigator.language || 'en-US');
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i]; const txt = r[0].transcript;
