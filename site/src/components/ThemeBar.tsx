@@ -10,7 +10,7 @@ const HOLD_MS = 12000; // after you pick one, it stays this long before cycling 
 export function ThemeBar() {
   const [cur, setCur] = useState(themeIndex());
   const [auto, setAuto] = useState(true);
-  const [look, setLook] = useState({ style: "milo", mode: "night" });
+  const [look, setLook] = useState({ style: "classic", mode: "night" });
   const pickLook = (next: { style: string; mode: string }) => {
     setLook(next);
     dispatchEvent(new CustomEvent("milo-look", { detail: next }));

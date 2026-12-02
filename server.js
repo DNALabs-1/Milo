@@ -28,9 +28,15 @@ import * as swarm from './lib/swarm.js';
 import * as helper from './lib/helper.js';
 import * as talk from './lib/talk.js';
 import * as starter from './lib/starter.js';
+import * as updater from './lib/updater.js';
+import * as cloud from './lib/cloud.js';
+import * as web from './lib/web.js';
+import * as home from './lib/home.js';
+import * as migrate from './lib/migrate.js';
 installer.extendPath();
 
-const VERSION = '1.0.0';
+const VERSION = updater.VERSION;
+const UPDATED = updater.justUpdated(); // set right after an update, shown once
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(ROOT, 'public');
 const PORT = Number(process.env.MILO_PORT || 4777);
@@ -153,7 +159,9 @@ async function api(req, res, url, user, token, preBody) {
 
   if (p === '/api/events' && m === 'GET') return events.attach(req, res, user.id);
   if (p === '/api/onboarding' && m === 'POST') {
-    prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; prof.onboarded = true; store.save(); return ok(res, { user: auth.publicUser(user) });
+    prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; prof.onboarded = true; store.save();
+    if (b.perms) web.setPerms(user.id, b.perms);
+    if (b.home) { const hr = home.setup(user.id, b.home); if (hr.error) return bad(res, hr.error); } return ok(res, { user: auth.publicUser(user) });
   }
   if (p === '/api/profile' && m === 'POST') {
     if ('name' in b) prof.name = String(b.name).slice(0, 60);
@@ -275,6 +283,36 @@ async function api(req, res, url, user, token, preBody) {
     return ok(res, { name: path.relative(rd, f), text: fs.readFileSync(f, 'utf8').slice(0, 200000) });
   }
   // ---- talk mode: phone as the microphone, computer as the screen and voice ----
+  if (p === '/api/migrate' && m === 'GET') return ok(res, { list: migrate.list(user.id), steps: migrate.STEPS, apps: migrate.APPS, home: home.get(user.id), drive: !!sync.status(user.id).root });
+  if (p === '/api/migrate/discover' && m === 'GET') return ok(res, { found: migrate.discover(user.id) });
+  if (p === '/api/migrate' && m === 'POST') { r = migrate.add(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/(\w+)$/)) && m === 'POST') {
+    const [, mid, act] = mm;
+    if (act === 'project') r = migrate.makeProject(user.id, mid, b);
+    else if (act === 'ask') r = migrate.askOldChat(user.id, mid);
+    else if (act === 'handoff') r = migrate.pasteHandoff(user.id, mid, b.text);
+    else if (act === 'plan') r = migrate.plan(user.id, mid);
+    else if (act === 'drive') r = await migrate.drive(user.id, mid, !!b.skip);
+    else if (act === 'github') r = migrate.github(user.id, mid, b);
+    else if (act === 'finish') r = migrate.finish(user.id, mid);
+    else if (act === 'activate') r = migrate.makeActive(user.id, mid);
+    else return bad(res, 'Unknown step.');
+    if (r.error) return send(res, 400, r); return ok(res, r);
+  }
+  if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/github$/)) && m === 'GET') return ok(res, migrate.githubInfo(user.id, mm[1]));
+  if ((mm = p.match(/^\/api\/migrate\/([^/]+)$/)) && m === 'DELETE') { migrate.remove(user.id, mm[1]); return ok(res); }
+  if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
+  if (p === '/api/perms' && m === 'POST') { web.setPerms(user.id, b); return ok(res, { perms: web.perms(user.id) }); }
+  if (p === '/api/milo-folder' && m === 'POST') { r = home.setup(user.id, b.path); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/permission\/([^/]+)$/)) && m === 'POST') { r = web.answer(user.id, mm[1], b.choice); if (r.error) return bad(res, r.error); return ok(res); }
+  if (p === '/api/cloud' && m === 'GET') return ok(res, { presets: cloud.PRESETS, servers: cloud.list(user.id), catalog: local.CATALOG });
+  if (p === '/api/cloud' && m === 'POST') { r = await cloud.connect(user.id, b); if (r.error) return bad(res, r.error); store.log(user.id, 'vault', 'Connected cloud AI ' + r.entry.name); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/cloud\/([^/]+)\/pull$/)) && m === 'POST') { r = await cloud.pull(user.id, mm[1], b.model); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/cloud\/([^/]+)$/)) && m === 'DELETE') { cloud.remove(user.id, mm[1]); return ok(res); }
+  if (p === '/api/update' && m === 'GET') return ok(res, { ...updater.status(), updated: UPDATED });
+  if (p === '/api/update/check' && m === 'POST') return ok(res, await updater.check());
+  if (p === '/api/update/apply' && m === 'POST') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can update Milo.' }); r = await updater.apply(() => store.saveNow()); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/update/rollback' && m === 'POST') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can do that.' }); r = updater.rollback(() => store.saveNow()); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/starter' && m === 'GET') { const st = await local.status(); const have = (b) => st.models.some((x) => x.name === b.model || x.name === b.model + ':latest'); return ok(res, { job: starter.state(), ...starter.scan(), ready: st.running && starter.BRAINS.some(have), installed: st.installed, running: st.running }); }
   if (p === '/api/starter' && m === 'POST') { r = await starter.start(user.id, () => refreshLocal(true), String(b.brain || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/talk' && m === 'POST') { r = talk.handle(user.id, b, req.deviceName); if (r.error) return bad(res, r.error); return ok(res, r); }
@@ -443,7 +481,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/migrate\/[^/]+\/(project|ask|github)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
@@ -492,14 +530,19 @@ applyAwake();
 setInterval(() => { try { boards.tick(); } catch (e) { console.error(e); } }, 60000);
 setInterval(() => { try { routines.tick(); } catch (e) { console.error(e); } }, 30000);
 sync.startBackground();
+let listenTries = 0;
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   console.log(`\n  ${store.get().settings.sysName} is running at ${link}`);
   console.log(`  Your data is saved in: ${store.dataDir()}`);
   console.log('  Keep this window open while you use it. Close it to stop.\n');
-  if (process.argv.includes('--open')) sys.openUrl(link);
+  if (process.argv.includes('--open') && !UPDATED) sys.openUrl(link);
+  if (UPDATED) console.log(`  Updated from ${UPDATED.from} to ${UPDATED.to}.\n`);
 });
+updater.start();
+cloud.startIdleWatch();
 server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE' && (process.env.MILO_RESTART || UPDATED) && (listenTries = (listenTries || 0) + 1) < 40) { setTimeout(() => server.listen(PORT, HOST), 500); return; } // the old copy is still closing
   if (e.code === 'EADDRINUSE') { console.log(`\n  Milo is already running. Opening it...\n`); if (process.argv.includes('--open')) sys.openUrl(`http://localhost:${PORT}`); setTimeout(() => process.exit(0), 1500); }
   else { console.error(e); process.exit(1); }
 });

@@ -364,3 +364,34 @@ body.picking,body.picking *{cursor:crosshair!important}
 .lt-helpers{flex-direction:column}.lt-helpers{display:grid;grid-template-columns:repeat(6,10px);gap:4px;align-items:center}
 .lt-helpers i{width:10px;height:10px;border-radius:50%;background:var(--a);opacity:.8}
 .lt-helpers em{grid-column:1/-1}
+/* Update banner and pop-ups */
+.updbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--a) 40%,transparent);background:color-mix(in srgb,var(--a) 8%,transparent);font-size:14px}
+.updbar svg{width:18px;height:18px;color:var(--a);vertical-align:-4px}
+.updbar.err{border-color:color-mix(in srgb,var(--amber) 50%,transparent);background:transparent}
+.updbar .spin{width:16px;height:16px;border-radius:50%;border:2px solid color-mix(in srgb,var(--a) 25%,transparent);border-top-color:var(--a);animation:updspin .8s linear infinite}
+@keyframes updspin{to{transform:rotate(360deg)}}
+.updnotes{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.45}
+dialog.mdl{max-width:min(560px,calc(100vw - 32px));width:100%;color:var(--ink);padding:22px;border-radius:18px}
+dialog.mdl::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+/* Permissions */
+.pchoices{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.pchoice{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--a) 14%,transparent);background:transparent;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.pchoice.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 9%,transparent);box-shadow:0 0 0 1px var(--a) inset}
+.tree{padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--a) 5%,transparent);line-height:1.8;white-space:pre-wrap}
+#permbox{position:fixed;left:16px;bottom:16px;z-index:9990;display:flex;flex-direction:column;gap:10px;max-width:min(380px,calc(100vw - 32px))}
+.permcard{display:flex;flex-direction:column;gap:10px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.5);border-color:color-mix(in srgb,var(--a) 45%,transparent)}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.45}
+/* Bring projects in */
+.mggrid{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:22px}
+@media (max-width:760px){.mggrid{grid-template-columns:1fr}}
+.mgsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.mgsteps li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-size:14px;color:var(--mut)}
+.mgsteps li.now{color:var(--ink);background:color-mix(in srgb,var(--a) 9%,transparent);font-weight:600}
+.mgsteps li.done{color:var(--ink)}
+.mgdot{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1px solid color-mix(in srgb,var(--a) 35%,transparent)}
+.mgsteps li.done .mgdot{background:var(--a);color:#04130f;border-color:var(--a)}
+.mgsteps li.now .mgdot{border-color:var(--a);color:var(--a)}
+.mgbody p{margin:0;line-height:1.5}
+.mgprompt{position:relative;border-radius:12px;border:1px solid color-mix(in srgb,var(--a) 18%,transparent);padding:12px;display:flex;flex-direction:column;gap:8px}
+.mgprompt pre{margin:0;white-space:pre-wrap;max-height:220px;overflow:auto;line-height:1.5}
+.mgprompt button{align-self:flex-start}

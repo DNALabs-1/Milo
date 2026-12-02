@@ -20,6 +20,8 @@ export const CHAPTERS: Chapter[] = [
       { t: "Free AI on your own machine", d: "Local models run right on your computer at no cost. They're great for bulk work, private files and first drafts." },
       { t: "High-end AI, one click", d: "Milo scans your computer and lists the local models it can run, from small starter brains to high-end models close to the paid AIs. Each one shows how well it will run on your machine. Download with one click." },
       { t: "Free swarms on your own computer", d: "With a strong graphics card or a big Mac, Milo suggests a local team: one strong model leads, several small copies do the pieces at the same time, and the lead checks their work. A whole swarm, at no cost per use." },
+      { t: "Rent a graphics card", d: "No big graphics card? Connect a rented cloud GPU, a pay-per-use GPU cloud, or the gaming PC in the next room, and Milo uses it like any other AI. It reminds you when a rented server sits idle, so you stop paying." },
+      { t: "Looks things up, with your OK", d: "Milo's own AI can search the web and read public pages. You choose: ask each time, always, or never. It never signs in or fills in forms, and every page it reads is saved so you can check its sources." },
       { t: "Works before you connect anything", d: "No AI yet? Milo's built-in guide still answers setup questions and walks you through each sign-in. One click adds a starter brain: a small free AI that runs on your computer, so Milo can chat and talk right away. Bigger work goes to the big AIs once you connect them." },
       { t: "The right engine for each job", d: "Writing, code, images, video, research and bulk work each go to the engine best at it. You can always pick a different one." },
       { t: "Add any engine", d: "Got an API key or another command-line AI? Add it as a custom engine and it works everywhere in Milo." },
@@ -48,6 +50,8 @@ export const CHAPTERS: Chapter[] = [
       { t: "Private GitHub in one click", d: "Push a project to your own private GitHub to back it up, share it, or pick it up on another computer." },
       { t: "Fenced in", d: "Agents can only touch files inside that project's folder. The rest of your computer is off-limits." },
       { t: "Start from a repo", d: "Pull in any GitHub repo you want, or start from our curated list of starter projects." },
+      { t: "Bring your projects with you", d: "Projects started in ChatGPT, Claude, Codex or anywhere else move in one at a time. Milo asks the chat that built each one for a full handoff, turns it into a plan, backs it up and gives it its own private repo. The originals stay exactly as they were." },
+      { t: "One tidy Milo folder", d: "Projects, an inbox for files, research and notes all live in one Milo folder on your computer, laid out the same way every time." },
     ],
   },
   {
@@ -137,6 +141,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Keys in a vault", d: "API keys and secrets are encrypted on your computer and only unlocked when an engine needs them. They never sync, and neither do passwords, chats or .env files." },
       { t: "Checkpoints in your Google Drive", d: "Point Milo at your Google Drive. Synced projects save a checkpoint there after every step: files, steps and progress. Code can also go to its GitHub repo." },
       { t: "Continue on another computer", d: "PC goes down? Open Milo on your Mac and press 'Continue here'. It picks up from the last checkpoint, and only one computer drives a project at a time." },
+      { t: "Always up to date", d: "Milo tells you when a new version is out and installs it with one click. It checks the download first, backs up the version you have, and never touches your projects or settings." },
     ],
   },
 ];

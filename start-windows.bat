@@ -26,5 +26,11 @@ pause
 exit /b 1
 :run
 echo Starting Milo... Keep this window open while you use it.
+set MILO_LAUNCHER=loop
 node server.js --open
+:again
+if %errorlevel%==75 (
+  node server.js
+  goto again
+)
 pause

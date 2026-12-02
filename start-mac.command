@@ -12,5 +12,8 @@ if ! command -v node >/dev/null 2>&1 || ! node -e "process.exit(+process.version
   exit 1
 fi
 echo "Starting Milo... Keep this window open while you use it."
+export MILO_LAUNCHER=loop
 node server.js --open
+# Milo exits with 75 after installing an update: start the new version.
+while [ $? -eq 75 ]; do node server.js; done
 read -n 1 -s -r -p "Milo stopped. Press any key to close."

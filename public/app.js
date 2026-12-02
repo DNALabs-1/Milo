@@ -11,7 +11,7 @@ let RL = null;
 const pairs = () => LS.get('pairs') || [];
 const activePair = () => { const ps = pairs(); return ps.find((p) => p.channel === LS.get('active')) || ps[0] || null; };
 const tokKey = () => 'token.' + ((activePair() || {}).channel || '');
-const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' } }, tour: -1, es: null, liveRun: null, mic: null };
+const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' }, home: '', makeHome: true, perms: { web: 'ask', saveResearch: true } }, tour: -1, es: null, liveRun: null, mic: null };
 
 const THEMES = { cyan: ['Holo Cyan', '#5CFFE0', '#4CC9F0'], blue: ['Arc Blue', '#6CCBFF', '#8C9EFF'], green: ['Matrix Green', '#5CFF8A', '#B6FF5C'], ember: ['Ember', '#FFB547', '#FF7A59'], violet: ['Violet Pulse', '#C3A6FF', '#6EE7FF'] };
 const ENG_BASE = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', agy: 'Antigravity CLI' };
@@ -52,7 +52,7 @@ async function api(path, opts = {}) {
   if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.data = j; e.status = r.status; throw e; }
   return j;
 }
-function toast(text) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.getElementById('toasts').appendChild(t); setTimeout(() => t.remove(), 5000); }
+function toast(text, ms = 5000) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.getElementById('toasts').appendChild(t); setTimeout(() => t.remove(), ms); }
 function ago(iso) { if (!iso) return ''; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
 function dur(ms) { if (!ms) return '—'; const m = ms / 60000; return m < 1 ? Math.round(ms / 1000) + ' s' : m < 60 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' h'; }
 const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n || 0)));
@@ -91,11 +91,33 @@ async function boot() {
   if (S.user) { connect(); seedCtl(); await loadBoards(); }
   render();
 }
+
+// ---------- updates ----------
+const UP = { s: null, hide: '', loaded: false };
+try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
+async function updLoad() {
+  UP.loaded = true;
+  try { UP.s = await api('/api/update'); } catch { return; }
+  if (UP.s.updated) toast(UP.s.updated.rollback ? `Back on Milo ${UP.s.updated.to}.` : `Updated to Milo ${UP.s.updated.to}.`);
+  updPaint();
+}
+function updBanner() {
+  const u = UP.s; if (!u || REMOTE || S.user.role !== 'admin') return '';
+  if (u.busy) return `<div class="updbar" role="status"><span class="spin"></span><span><b>${h(u.step || 'Updating…')}</b> Milo restarts by itself when it’s done.</span></div>`;
+  if (!u.latest || UP.hide === u.latest) return u.error && u.step === '' && u.latestTried ? `<div class="updbar err"><span>${h(u.error)}</span></div>` : '';
+  return `<div class="updbar"><span>${svg('M12 3v12M7 10l5 5 5-5M5 21h14')}</span><span><b>Milo ${h(u.latest)} is ready.</b> ${u.notes && u.notes.length ? `<button type="button" class="link" data-act="upd-notes">What’s new</button>` : ''}${u.error ? ` <span style="color:var(--amber)">${h(u.error)}</span>` : ''}</span>
+    <span class="row" style="gap:8px;margin-left:auto"><button class="btn sm" data-act="upd-go">Update now</button><button class="btn2 sm" data-act="upd-later">Later</button></span></div>`;
+}
+async function updWaitBack() {
+  for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 1000)); try { const r = await fetch('/api/state', { cache: 'no-store' }); if (r.ok) { location.reload(); return; } } catch {} }
+}
+function updPaint() { const el = document.getElementById('updSlot'); if (el) el.innerHTML = updBanner(); }
+function updNotesHtml(u) { return `<ul class="updnotes">${(u.notes || []).map((n) => `<li>${h(n)}</li>`).join('')}</ul>`; }
 function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -129,6 +151,11 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
+  S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
+  S_es.addEventListener('permission', (e) => permAsk(JSON.parse(e.data)));
+  S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); toast(d.text, 12000); });
+  S_es.addEventListener('cloud-pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('cpull-' + d.id); if (el) el.textContent = d.error ? d.error : d.done ? `${d.model} is on the server. Pick it in any AI menu.` : `Downloading ${d.model}${d.pct != null ? ' · ' + d.pct + '%' : '…'}`; if (d.done && !d.error) { S.cache.eng = null; setTimeout(() => render(true), 600); } });
+  S_es.addEventListener('update', (e) => { UP.s = { ...(UP.s || {}), ...JSON.parse(e.data) }; updPaint(); if (UP.s.busy && UP.s.step === 'Restarting…') setTimeout(updWaitBack, 1500); });
   S_es.addEventListener('starter', (e) => { ST.job = JSON.parse(e.data); starterPaint(); if (ST.job.done && !ST.job.error) { toast(ST.job.msg || 'Ready.'); S.cache.eng = null; S.cache.engAt = 0; setTimeout(() => softRefresh(), 400); } });
   S_es.addEventListener('talk', (e) => talkEvent(JSON.parse(e.data)));
   S_es.addEventListener('routine', (e) => { const d = JSON.parse(e.data); toast(`${d.project}: routine “${d.routine}” ${d.result === 'started' ? 'started' : d.result === 'skipped' ? 'skipped' : 'couldn\u2019t start'}. ${d.note || ''}`); });
@@ -192,10 +219,12 @@ async function render(soft) {
     else if (view === 'help') html = vHelp();
     else if (view === 'tab') html = await vTab(r[1]);
     else if (view === 'talk') html = vTalk();
+    else if (view === 'migrate') html = await vMigrate();
     else html = await vHome();
   } catch (e) { html = `<div class="pn err">${h(e.message)}</div>`; }
   const scroll = window.scrollY;
   $app.innerHTML = shell(view, html) + tourHtml();
+  if (!UP.loaded && !REMOTE && S.user.role === 'admin') updLoad();
   if (soft) window.scrollTo(0, scroll);
   if (document.getElementById('repoGrid') && S.repoCat) { document.querySelectorAll('[data-act=repo-cat]').forEach((x) => x.classList.toggle('on', x.dataset.v === S.repoCat)); filterRepos(); }
   if (document.getElementById('wf')) mountFlow();
@@ -217,6 +246,7 @@ function shell(view, inner) {
   <a href="#/help" class="btn2 sm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px">How to use</a>
 </nav>
 <main>
+  <div id="updSlot">${updBanner()}</div>
   ${ctlBanner()}
   <form class="cmd" data-form="cmd" autocomplete="off">
     ${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Switch computer"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}<span class="mono" style="font-size:11px;letter-spacing:.18em;color:var(--a)">${S.mic ? 'LISTENING' : 'READY'}</span>
@@ -274,10 +304,34 @@ function renderSignin() {
 const USES = ['Building apps & software', 'Content & YouTube', 'Running a business', 'Research & decisions', '3D, games & design', 'Something else'];
 const HAVE = { 'AI services': ['Claude Pro or Max', 'Claude API', 'ChatGPT Plus or Pro', 'OpenAI API', 'Gemini / Google AI', 'Grok / xAI', 'Perplexity', 'OpenRouter'], 'Coding agents': ['Claude Code', 'Codex'], 'Apps': ['GitHub', 'Supabase', 'Vercel', 'Google Drive', 'Telegram', 'Unreal Engine', 'Blender'], 'Hardware': ['A PC with a graphics card', 'A Mac with an Apple chip'] };
 
+// A job wants to use the web: ask, in a card at the bottom corner (also shows on a paired phone).
+function permAsk(d) {
+  let box = document.getElementById('permbox'); if (!box) { box = document.createElement('div'); box.id = 'permbox'; document.body.appendChild(box); }
+  const old = document.getElementById('pm-' + d.id);
+  if (d.closed) { if (old) old.remove(); return; }
+  if (old) return;
+  const c = document.createElement('div'); c.className = 'pn permcard'; c.id = 'pm-' + d.id; c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-label', 'Allow web access?');
+  c.innerHTML = `<span class="lb okc">ALLOW WEB ACCESS?</span><span><b>${h(d.who || 'Milo’s AI')}</b> wants to ${h(d.what || 'use the web')}.</span><span class="muted small">It only reads public pages. Allowing lets this job use the web until it’s done.</span>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-pm="allow">Allow</button><button class="btn2 sm" data-pm="always">Always allow</button><button class="btn2 sm" data-pm="deny">Don’t allow</button></div>`;
+  c.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-pm]'); if (!b) return; c.remove(); try { await api('/api/permission/' + d.id, { method: 'POST', body: { choice: b.dataset.pm } }); if (b.dataset.pm === 'always') toast('Web access is on. Change it in Settings › Permissions.'); } catch (e) { toast(e.message); } });
+  box.appendChild(c);
+  try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Milo wants to use the web', { body: d.what || '' }); } catch {}
+}
+function permsForm(o, onboarding) {
+  const p = o.perms; const parts = o.parts || [];
+  const chip = (v, l, sub) => `<button type="button" class="pchoice${p.web === v ? ' on' : ''}" aria-pressed="${p.web === v}" data-act="perm-web" data-v="${v}"><b>${l}</b><span class="muted small">${sub}</span></button>`;
+  return `<div class="field"><span class="lb">YOUR MILO FOLDER</span>
+    ${onboarding ? `<label class="row small" style="gap:8px;align-items:center"><input type="checkbox" ${o.makeHome ? 'checked' : ''} data-act="ob-home"> Make a Milo folder for my work (recommended)</label>` : ''}
+    ${onboarding && !o.makeHome ? '' : `${onboarding ? `<input class="inp mono" data-ob="home" value="${h(o.home || '')}" aria-label="Milo folder location">` : o.home ? `<span class="mono small">${h(o.home)}</span>` : `<div class="row" style="gap:8px;flex-wrap:wrap"><input id="homePath" class="inp mono" style="flex:1 1 280px" value="${h(o.suggest || '')}" aria-label="Milo folder location"><button class="btn sm" data-act="home-make">Create it</button></div>`}
+    <div class="tree mono small">${['Milo/', ...parts.map(([n, d]) => `  ${n}/  <span class="muted">${h(d)}</span>`)].join('<br>')}</div>`}</div>
+  <div class="field"><span class="lb">WEB ACCESS FOR MILO’S OWN AI</span><span class="muted small">For the starter brain, local models, cloud GPUs and API keys. It can search the web and read public pages. It never signs in, fills in forms or looks inside your home network. Claude Code and Codex use their own web settings.</span>
+    <div class="pchoices">${chip('ask', 'Ask me each time', 'Milo asks before a job uses the web.')}${chip('on', 'Always allow', 'Look things up without asking.')}${chip('off', 'Off', 'No web access.')}</div>
+    <label class="row small" style="gap:8px;align-items:center"><input type="checkbox" ${p.saveResearch ? 'checked' : ''} data-act="perm-save" aria-pressed="${p.saveResearch}"> Keep a copy of every page it reads in Milo/Research, so you can check its sources</label></div>`;
+}
 function renderOnboarding() {
   const o = S.ob;
-  const titles = ['Let’s get you set up', 'What do you already have?', 'A few preferences'];
-  const subs = ['Two quick questions so ' + sysName() + ' fits how you work.', 'Check everything you use. You’ll connect them in one guided step.', 'You can change all of this later in Settings.'];
+  const titles = ['Let’s get you set up', 'What do you already have?', 'A few preferences', 'Your Milo folder and permissions'];
+  const subs = ['Two quick questions so ' + sysName() + ' fits how you work.', 'Check everything you use. You’ll connect them in one guided step.', 'You can change all of this later in Settings.', 'Where your work lives, and what Milo’s own AI may do. Change it any time in Settings › Permissions.'];
   let body = '';
   if (o.step === 0) body = `<div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp" data-ob="name" value="${h(o.name)}" placeholder="Your first name"></div>
     <div class="field"><span class="lb">WHAT WILL YOU USE IT FOR? PICK ANY</span><div class="tabs">${USES.map((u) => `<button type="button" class="chip${o.uses.includes(u) ? ' on' : ''}" aria-pressed="${o.uses.includes(u)}" data-act="ob-use" data-v="${h(u)}">${h(u)}</button>`).join('')}</div></div>`;
@@ -289,11 +343,12 @@ function renderOnboarding() {
     <div class="field"><span class="lb">YOUR DEFAULT ENGINE</span>${ch('defaultEngine', [['claude', 'Claude Code'], ['codex', 'Codex']])}</div>
     <div class="card"><span class="lb okc">WHERE YOUR DATA LIVES</span><span class="muted small">Everything runs and is saved on this computer: chats, projects, keys, reports and usage.</span></div>`;
   }
+  if (o.step === 3) body = permsForm(o, true);
   $app.innerHTML = `<div style="padding:20px"><section class="pn authbox" style="max-width:760px">
-  <div class="dots" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="${i <= o.step ? 'on' : ''}"></span>`).join('')}</div>
+  <div class="dots" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<span class="${i <= o.step ? 'on' : ''}"></span>`).join('')}</div>
   <h1 class="h1">${titles[o.step]}</h1><p class="muted" style="margin:0">${subs[o.step]}</p>
   <div class="col" style="gap:14px">${body}</div>
-  <div class="spread">${o.step > 0 ? '<button class="btn2" data-act="ob-back">Back</button>' : '<span></span>'}<button class="btn" data-act="ob-next">${o.step === 2 ? 'Finish' : 'Continue'}</button></div>
+  <div class="spread">${o.step > 0 ? '<button class="btn2" data-act="ob-back">Back</button>' : '<span></span>'}<button class="btn" data-act="ob-next">${o.step === 3 ? 'Finish' : 'Continue'}</button></div>
   </section></div>`;
 }
 
@@ -470,9 +525,58 @@ async function vTank(id) {
 }
 
 // ---------- projects ----------
+// ---------- bring projects in (migration) ----------
+const MG = { found: null, paste: {}, gh: {} };
+async function vMigrate() {
+  const d = await api('/api/migrate');
+  if (!REMOTE && MG.found === null) { try { MG.found = (await api('/api/migrate/discover')).found; } catch { MG.found = []; } }
+  const act = d.list.find((m) => m.status === 'active');
+  const queued = d.list.filter((m) => m.status === 'queued'), finished = d.list.filter((m) => m.status === 'done');
+  const intro = `<div class="spread" style="flex-wrap:wrap;gap:10px"><h1 class="h1">Bring projects in</h1><a href="#/projects" class="btn2 sm" style="text-decoration:none">All projects</a></div>
+    <section class="pn col" style="gap:8px"><span class="muted">Move projects from your other AI chats into ${h(sysName())}, one at a time. For each one, ${h(sysName())} makes a project folder, asks the chat that built it for a full handoff, turns that into a brief and tasks, backs it up to Google Drive and gives it its own GitHub repo. Originals are never changed or deleted.</span>
+    ${d.home ? '' : `<span class="small" style="color:var(--amber)">Set up your Milo folder first, so moved projects have a home. <a href="#/settings/web">Settings › Permissions</a></span>`}</section>`;
+  const stepper = (m) => `<ol class="mgsteps">${d.steps.map(([k, l], i) => { const st = m.steps[k] && m.steps[k].done ? 'done' : m.step === k ? 'now' : ''; return `<li class="${st}"><span class="mgdot">${st === 'done' ? '✓' : i + 1}</span><span>${h(l)}${m.steps[k] && m.steps[k].skipped ? ' <span class="muted small">(skipped)</span>' : ''}</span></li>`; }).join('')}</ol>`;
+  const panel = (m) => {
+    const k = m.step; let x = '';
+    if (k === 'project') x = m.source.kind === 'local'
+      ? `<p>${h(sysName())} copies <span class="mono small">${h(m.source.path)}</span> into your Milo folder and sets up the project layout around it. The original folder stays exactly as it is. Installed packages and <span class="mono">.env</span> files with secrets are left out.</p><div><button class="btn" data-act="mg" data-step="project" data-id="${m.id}">Copy it in and make the project</button></div>`
+      : `<p>${h(sysName())} makes a new project folder for <b>${h(m.name)}</b>. Next you’ll ask your ${h(m.source.app)} chat for a handoff.</p><div><button class="btn" data-act="mg" data-step="project" data-id="${m.id}">Make the project</button></div>`;
+    else if (k === 'handoff') {
+      const auto = m.source.kind === 'local' && m.source.tool;
+      x = `${auto ? `<p><b>Easiest:</b> ${h(sysName())} asks ${h(m.source.app)} for the handoff in the original folder${m.source.tool === 'claude' ? ', continuing your last conversation there, so it remembers what you did' : ''}. It runs read-only: it can’t change anything there.</p>
+        <div>${m.asking ? '<span class="okc small">Asking… this can take a few minutes. You can leave this page.</span>' : `<button class="btn" data-act="mg" data-step="ask" data-id="${m.id}">Ask ${h(m.source.app)} for the handoff</button>`}</div><p class="muted small">Or do it by hand: paste this into that chat yourself, then paste its answer below.</p>`
+        : `<ol class="steps small"><li>Open the chat where you built <b>${h(m.name)}</b> in ${h(m.source.app)}.</li><li>Copy the message below and send it there.</li><li>Copy its whole answer and paste it in the box under it.</li>${m.source.kind === 'web' ? `<li>Save the files it lists into <span class="mono">${h((m.steps.project || {}).dir || '')}${S.meta.platform === 'win32' ? '\\' : '/'}04_refs${S.meta.platform === 'win32' ? '\\' : '/'}from-chat</span>. <button class="link" data-act="open-folder" data-path="${h(((m.steps.project || {}).dir || '') + (S.meta.platform === 'win32' ? '\\' : '/') + '04_refs' + (S.meta.platform === 'win32' ? '\\' : '/') + 'from-chat')}">Open it</button></li>` : ''}</ol>`}
+        <div class="mgprompt"><pre class="mono small">${h(m.prompt || '')}</pre><button class="btn2 sm" data-act="mg-copy" data-id="${m.id}">Copy the message</button></div>
+        <form class="col" data-form="mg-handoff" data-id="${m.id}" style="gap:8px"><label class="lb" for="mgh-${m.id}">THE OLD CHAT’S ANSWER</label><textarea id="mgh-${m.id}" name="text" rows="6" class="inp" placeholder="Paste the whole handoff here">${h(MG.paste[m.id] || '')}</textarea><div><button class="btn2">Save the handoff</button></div></form>`;
+    }
+    else if (k === 'plan') x = `<p>${h(sysName())} reads the handoff (saved in <span class="mono">00_brief/HANDOFF.md</span>) and writes the project brief and the next tasks, so work can carry on from where it stands.</p><div>${m.planning ? '<span class="okc small">Writing the brief and tasks…</span>' : `<button class="btn" data-act="mg" data-step="plan" data-id="${m.id}">Make the brief and tasks</button>`}</div>`;
+    else if (k === 'drive') x = d.drive ? `<p>Back the project up to your Google Drive Milo Sync folder, so you can carry on from another computer if this one is off.</p><div class="row" style="gap:8px"><button class="btn" data-act="mg" data-step="drive" data-id="${m.id}">Back it up to Drive</button><button class="btn2" data-act="mg" data-step="drive" data-skip="1" data-id="${m.id}">Skip</button></div>`
+      : `<p>Google Drive isn’t set up yet. Set it up once in Settings, then come back. Or skip it for now.</p><div class="row" style="gap:8px"><a class="btn" href="#/settings/sync" style="text-decoration:none">Set up Google Drive</a><button class="btn2" data-act="mg" data-step="drive" data-skip="1" data-id="${m.id}">Skip</button></div>`;
+    else if (k === 'github') { const g = MG.gh[m.id] || {}; x = `<p>Give the project its own private GitHub repo, so every change is saved and other AIs can work on it.</p>
+      ${g.remote ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="mg-gh-keep" data-id="${m.id}">Keep its repo: ${h(g.remote.replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, ''))}</button></div><p class="muted small">Or make a new one:</p>` : ''}
+      <form class="row" data-form="mg-gh" data-id="${m.id}" style="gap:8px;flex-wrap:wrap"><input name="repo" class="inp mono" style="flex:1 1 260px" value="${h(g.suggest || '')}" placeholder="your-name/project-name" aria-label="New repo name"><button class="${g.remote ? 'btn2' : 'btn'}">Make a private repo</button></form>
+      ${g.login ? '' : `<span class="muted small">Needs the GitHub CLI signed in: Settings › Engines › GitHub CLI.</span>`}
+      <div><button class="btn2 sm" data-act="mg" data-step="github" data-skip="1" data-id="${m.id}">Skip</button></div>`; if (!MG.gh[m.id]) { MG.gh[m.id] = {}; api('/api/migrate/' + m.id + '/github').then((r) => { MG.gh[m.id] = r; render(true); }).catch(() => {}); } }
+    else if (k === 'done') x = `<p><b>${h(m.name)}</b> is in ${h(sysName())}. Open it, check the brief and tasks, and run the first step. The old chat stays as it was, if you ever need it.</p><div class="row" style="gap:8px;flex-wrap:wrap">${m.projectId ? `<a class="btn2" href="#/project/${m.projectId}" style="text-decoration:none">Open the project</a>` : ''}<button class="btn" data-act="mg" data-step="finish" data-id="${m.id}">Finish${queued.length ? ' and start the next one' : ''}</button></div>`;
+    return `<section class="pn col mgnow" style="gap:14px"><div class="spread" style="flex-wrap:wrap;gap:8px"><span><span class="lb okc">MOVING NOW</span><br><span class="hd" style="font-size:22px">${h(m.name)}</span> <span class="muted small">from ${h(m.source.app)}</span></span><button class="link small" data-act="mg-del" data-id="${m.id}">Take off the list</button></div>
+      <div class="mggrid">${stepper(m)}<div class="col mgbody" style="gap:12px">${x}</div></div>
+      ${m.log && m.log.length ? `<details><summary class="small muted">What ${h(sysName())} has done</summary><ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.6">${m.log.map((l) => `<li>${h(l.text)}</li>`).join('')}</ul></details>` : ''}</section>`;
+  };
+  const found = (MG.found || []).filter((f) => !f.queued);
+  const addFound = found.length ? `<section class="col" style="gap:10px"><span class="lb">FOUND ON THIS COMPUTER</span><span class="muted small">Folders your AIs have worked in, newest first.</span><div class="lmodels">${found.slice(0, 12).map((f, i) => `<div class="card col" style="gap:6px"><b>${h(f.name)}</b><span class="mono small" style="color:var(--mut);word-break:break-all">${h(f.path)}</span><span class="small">${h(f.tools.join(' · '))} · ${ago(f.lastUsed)}</span><div><button class="btn2 sm" data-act="mg-add-found" data-i="${i}">Add to the list</button></div></div>`).join('')}</div></section>` : '';
+  const addForms = `<section class="pn col" style="gap:12px"><span class="lb">ADD ONE</span><div class="row" style="gap:16px;flex-wrap:wrap;align-items:flex-start">
+    <form class="col" data-form="mg-add-web" style="gap:8px;flex:1 1 300px"><span class="small"><b>From a web chat</b> (ChatGPT, Claude, Gemini…)</span><input name="name" class="inp" placeholder="Project name" required aria-label="Project name"><select name="app" class="inp" aria-label="Which app">${d.apps.map((a) => `<option>${h(a)}</option>`).join('')}</select><div><button class="btn2 sm">Add</button></div></form>
+    ${REMOTE ? '' : `<form class="col" data-form="mg-add-local" style="gap:8px;flex:1 1 300px"><span class="small"><b>From a folder on this computer</b></span><input name="path" class="inp mono" placeholder="/Users/you/code/my-app" required aria-label="Folder path"><input name="name" class="inp" placeholder="Project name (optional)" aria-label="Project name"><div><button class="btn2 sm">Add</button></div></form>`}</div></section>`;
+  const row = (m) => `<div class="spread" style="padding:10px 0;border-top:1px solid color-mix(in srgb,var(--a) 8%,transparent);gap:10px;flex-wrap:wrap"><span><b>${h(m.name)}</b> <span class="muted small">from ${h(m.source.app)}</span></span><span class="row" style="gap:8px">${m.status === 'queued' ? `<button class="btn2 sm" data-act="mg" data-step="activate" data-id="${m.id}">Move this one now</button><button class="link small" data-act="mg-del" data-id="${m.id}">Remove</button>` : m.projectId ? `<a href="#/project/${m.projectId}" class="small">Open</a>` : ''}</span></div>`;
+  return `${intro}${act ? panel(act) : d.list.length ? '' : `<section class="pn col"><span class="muted">Nothing on the list yet. Add a project below.</span></section>`}
+    ${queued.length ? `<section class="pn col" style="gap:0"><span class="lb" style="margin-bottom:6px">UP NEXT · ${queued.length}</span>${queued.map(row).join('')}</section>` : ''}
+    ${addFound}${addForms}
+    ${finished.length ? `<section class="pn col" style="gap:0"><span class="lb" style="margin-bottom:6px">MOVED IN · ${finished.length}</span>${finished.map(row).join('')}</section>` : ''}`;
+}
+
 async function vProjects() {
   const { projects } = await api('/api/projects');
-  return `<div class="spread"><h1 class="h1">Projects</h1><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a></div>
+  return `<div class="spread"><h1 class="h1">Projects</h1><span class="row" style="gap:8px"><a href="#/migrate" class="btn2" style="display:inline-flex;align-items:center;text-decoration:none">Bring projects in</a><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a></span></div>
   ${projects.length ? `<div class="grid">${projects.map((p) => `<a href="#/project/${p.id}" class="pn" style="text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:10px;min-height:150px"><span class="hd" style="font-size:22px">${h(p.name)}</span><span class="mono" style="font-size:11px;color:var(--mut);word-break:break-all">${h(p.dir)}</span><span class="mono small" style="margin-top:auto">${p.done}/${p.tasks} TASKS DONE${p.running ? ' · <span style="color:var(--b)">' + p.running + ' RUNNING</span>' : ''}${p.attention ? ' · <span style="color:var(--amber)">' + p.attention + ' NEED A LOOK</span>' : ''}</span></a>`).join('')}</div>`
     : `<div class="empty"><span class="hd" style="font-size:20px">No projects yet</span><span class="muted small" style="max-width:520px">Create a new one, or turn a folder you already have (like an app’s code) into a project and ask an engine to write its handbook.</span><a href="#/projects/new" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">New project</a></div>`}`;
 }
@@ -485,7 +589,7 @@ async function vNewProject() {
   <section class="pn col"><span class="lb okc">START FRESH</span>
   <form data-form="new-project" class="col" style="gap:12px">
   <div class="field"><label class="lb" for="npn">PROJECT NAME</label><input id="npn" name="name" class="inp" placeholder="e.g. City level, Online store, Shop app" required></div>
-  <div class="field"><label class="lb" for="npf">CREATE IT INSIDE</label><select id="npf" name="parent" class="inp">${rw.map((f) => `<option value="${h(f.path)}">${h(f.path)}</option>`).join('')}</select></div>
+  <div class="field"><label class="lb" for="npf">CREATE IT INSIDE</label><select id="npf" name="parent" class="inp">${(S.user.prefs && S.user.prefs.home ? [S.user.prefs.home + (S.meta.platform === 'win32' ? '\\' : '/') + 'Projects'] : []).map((x) => `<option value="${h(x)}">${h(x)} (your Milo folder)</option>`).join('')}${rw.map((f) => `<option value="${h(f.path)}">${h(f.path)}</option>`).join('')}</select></div>
   <span class="muted small">${h(sysName())} makes a folder with this layout: 00_brief · 01_tasks · 02_handoffs · 03_research · 04_refs · 05_assets · 06_builds · 07_exports · 08_reports, plus CLAUDE.md and AGENTS.md so every engine follows the same rules.</span>
   <div class="err" id="formErr"></div><div><button class="btn">Create project</button></div></form></section>
   <section class="pn col"><span class="lb">USE A FOLDER YOU ALREADY HAVE</span><span class="muted small">For an existing app or game folder. ${h(sysName())} adds its layout and rules without touching your files, then you can ask an engine to write the project handbook.</span>
@@ -708,6 +812,7 @@ const talkSave = () => { try { localStorage.setItem('milo-talk', JSON.stringify(
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 // ---------- starter brain: a small free AI on this computer ----------
 const ST = { job: null, scan: null, pick: '' };
+const CL = { preset: 'runpod' };
 const FIT = { great: ['Runs great', 'okc'], ok: ['Runs fine', 'okc'], slow: ['Works, but slow', ''], no: ['Not enough memory', ''] };
 function starterCard() {
   const j = ST.job; const busy = j && !j.done; const sc = ST.scan;
@@ -901,7 +1006,7 @@ async function vPlaybook() {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['guard', 'Guardrails'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -962,6 +1067,32 @@ async function vSettings(tab) {
       <span class="muted small">A swarm team runs one strong model as the lead and several small copies as helpers, all on this computer. The lead plans and checks, the helpers do the pieces at the same time. Use it on any workflow step: turn on <b>Run as a swarm</b> and press <b>Use my local team</b>.</span></section>` : ''}
     ${l.tiers.map(([k, label, sub]) => { const list = l.catalog.filter((c) => c.tier === k); return list.length ? `<section class="col" style="gap:10px"><span class="spread"><span class="lb">${h(label.toUpperCase())}</span><span class="muted small">${h(sub)}</span></span><div class="lmodels">${list.map(modelCard).join('')}</div></section>` : ''; }).join('')}
     ${l.models.length ? `<section class="pn col"><span class="lb">INSTALLED</span>${l.models.map((m) => `<div class="spread small"><span class="mono">${h(m.name)}</span><span class="mono" style="color:var(--mut)">${m.sizeGB} GB</span></div>`).join('')}</section>` : ''}`;
+  } else if (tab === 'web') {
+    const pr = await api('/api/perms');
+    body = `<section class="pn col" style="gap:16px"><span class="lb okc">PERMISSIONS</span>${permsForm({ perms: pr.perms, parts: pr.parts, home: pr.home, suggest: pr.suggest }, false)}
+      <span class="muted small">Projects can only be created in folders you add under Files & folders. AIs only work inside their project’s folder.</span></section>`;
+  } else if (tab === 'cloud') {
+    const c = await api('/api/cloud');
+    const pre = c.presets.find((x) => x.id === (CL.preset || 'runpod')) || c.presets[0];
+    const srv = (e) => `<div class="card col" style="gap:8px"><span class="spread"><b>${h(e.name)}</b><button class="link" data-act="cloud-del" data-id="${e.id}">Remove</button></span>
+      <span class="mono small" style="color:var(--mut);word-break:break-all">${h(e.baseUrl)}</span>
+      <span class="small">${e.models.length ? `Models: <span class="mono">${e.models.slice(0, 6).map(h).join(', ')}${e.models.length > 6 ? '…' : ''}</span> · using <b class="mono">${h(e.model || '')}</b>` : '<span style="color:var(--amber)">No models on it yet.</span>'}</span>
+      ${e.cloud.rented ? `<span class="muted small">${e.cloud.hourly ? `About $${Number(e.cloud.hourly).toFixed(2)}/hour while it’s on. ` : ''}Milo reminds you after ${e.cloud.idleMin} minutes without use, so you remember to stop it.</span>` : ''}
+      ${e.cloud.server ? `<form class="row" data-form="cloud-pull" data-id="${e.id}" style="gap:8px;flex-wrap:wrap"><select name="model" class="inp" style="flex:1 1 200px">${c.catalog.map((m) => `<option value="${h(m.model)}">${h(m.name)} · ${m.gb} GB</option>`).join('')}</select><button class="btn2 sm">Download a model onto it</button></form><span class="small okc" id="cpull-${e.id}"></span>` : ''}</div>`;
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">RENT A GRAPHICS CARD</span>
+      <span class="muted small">No big graphics card? Rent one by the hour, or use a pay-per-use GPU cloud, and ${h(sysName())} uses it like any other AI: chats, Talk, workflow steps and swarms. A rented card with 48 GB or more runs the high-end models from Local models. Your files go to that server while it works, so pick a provider you trust.</span>
+      <span class="muted small">Have a gaming PC? Choose “Another computer at home” and use its graphics card from your laptop for free.</span></section>
+    ${c.servers.length ? `<section class="col" style="gap:10px"><span class="lb">CONNECTED</span><div class="lmodels">${c.servers.map(srv).join('')}</div></section>` : ''}
+    <section class="pn col" style="gap:12px"><span class="lb">CONNECT ONE</span>
+      <div class="tabs">${c.presets.map((x) => `<button class="chip${x.id === pre.id ? ' on' : ''}" data-act="cloud-preset" data-v="${x.id}">${h(x.name)}</button>`).join('')}</div>
+      <ol class="steps small">${pre.steps.map((x) => `<li>${h(x)}</li>`).join('')}</ol>
+      <form class="col" data-form="cloud-add" style="gap:10px"><input type="hidden" name="preset" value="${pre.id}">
+        <div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:1 1 180px"><label class="lb" for="cl-n">NAME</label><input id="cl-n" name="name" class="inp" value="${h(pre.name)}"></div>
+        <div class="field" style="flex:3 1 320px"><label class="lb" for="cl-u">ADDRESS</label><input id="cl-u" name="url" class="inp mono" placeholder="${h(pre.url)}" required></div></div>
+        <div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:2 1 240px"><label class="lb" for="cl-k">KEY</label><input id="cl-k" name="key" type="password" class="inp" placeholder="${h(pre.keyNote)}" autocomplete="off"></div>
+        ${pre.hourly ? '<div class="field" style="flex:1 1 140px"><label class="lb" for="cl-h">COST PER HOUR ($)</label><input id="cl-h" name="hourly" type="number" step="0.01" min="0" class="inp" placeholder="optional"></div>' : ''}</div>
+        <div><button class="btn">Connect</button></div></form>
+      <span class="muted small">Keys are stored encrypted on this computer. Rented servers cost money while they’re switched on, even when idle: stop them on the provider’s site when you’re done.</span></section>`;
   } else if (tab === 'files') {
     const f = await api('/api/folders');
     body = `<section class="pn col"><span class="lb okc">FOLDERS ${h(sysName().toUpperCase())} CAN USE</span><span class="muted small">${h(sysName())} only sees folders you add here. Projects can only be created inside a read & write folder.</span>
@@ -1040,7 +1171,11 @@ async function vSettings(tab) {
 async function vAdmin() {
   const a = await api('/api/admin');
   const s = a.settings, sy = a.system;
-  return `<section class="pn col"><span class="lb okc">ADMIN DASHBOARD</span>
+  const u = UP.s || await api('/api/update').catch(() => ({}));
+  const upd = `<section class="pn col"><span class="lb">UPDATES</span><div class="spread" style="flex-wrap:wrap;gap:10px"><span>You have <b>Milo ${h(sy.version)}</b>. ${u.latest ? `<span class="okc">Milo ${h(u.latest)} is ready.</span>` : u.checkedAt ? '<span class="muted">This is the newest version.</span>' : ''}</span>
+    <span class="row" style="gap:8px">${u.latest ? '<button class="btn sm" data-act="upd-go">Update now</button>' : ''}<button class="btn2 sm" data-act="upd-check">Check now</button><button class="btn2 sm" data-act="upd-back" title="Put back the version you had before the last update">Go back a version</button></span></div>
+    ${u.latest && u.notes && u.notes.length ? updNotesHtml(u) : ''}<span class="muted small">Milo checks for updates every few hours and asks before installing. Updates only replace Milo’s own app files.</span></section>`;
+  return `${upd}<section class="pn col"><span class="lb okc">ADMIN DASHBOARD</span>
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${[['USERS', sy.totals.users], ['PROJECTS', sy.totals.projects], ['RUNS', sy.totals.runs], ['CHATS', sy.totals.chats]].map(([l, n]) => `<div class="card"><span class="lb">${l}</span><span class="mono" style="font-size:28px;color:var(--a)">${n}</span></div>`).join('')}</div></section>
   <section class="pn col"><span class="lb">USERS</span><div class="tablewrap"><table><thead><tr><th>EMAIL</th><th>NAME</th><th>ROLE</th><th>STATUS</th><th>LAST SIGN-IN</th><th>PROJECTS</th><th></th></tr></thead><tbody>${a.users.map((u) => `<tr><td>${h(u.email)}${u.id === S.user.id ? ' <span class="tag okc">YOU</span>' : ''}</td><td>${h(u.name || '—')}</td>
     <td><label class="sr" for="ur-${u.id}">Role</label><select id="ur-${u.id}" class="inp" style="width:auto;min-height:36px" data-change="admin-role" data-id="${u.id}"><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option><option value="member" ${u.role === 'member' ? 'selected' : ''}>Member</option></select></td>
@@ -1224,6 +1359,11 @@ document.addEventListener('submit', async (ev) => {
   const fail = (e) => { if (errEl) errEl.textContent = e.message; else toast(e.message); };
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   try {
+    if (kind === 'mg-add-web' || kind === 'mg-add-local') { await api('/api/migrate', { method: 'POST', body: { ...v, kind: kind === 'mg-add-local' ? 'local' : 'web' } }); f.reset(); toast('Added.'); render(true); return; }
+    if (kind === 'mg-handoff') { MG.paste[f.dataset.id] = v.text; await api('/api/migrate/' + f.dataset.id + '/handoff', { method: 'POST', body: v }); delete MG.paste[f.dataset.id]; toast('Handoff saved.'); render(true); return; }
+    if (kind === 'mg-gh') { await api('/api/migrate/' + f.dataset.id + '/github', { method: 'POST', body: v }); toast('Repo made and pushed.'); render(true); return; }
+    if (kind === 'cloud-add') { const r = await api('/api/cloud', { method: 'POST', body: v }); S.cache.eng = null; toast(`Connected ${r.entry.name}.`); render(true); return; }
+    if (kind === 'cloud-pull') { await api('/api/cloud/' + f.dataset.id + '/pull', { method: 'POST', body: v }); const el = document.getElementById('cpull-' + f.dataset.id); if (el) el.textContent = 'Starting the download…'; if (btn) btn.disabled = false; return; }
     if (kind === 'conn-custom') {
       const r = await api('/api/connections', { method: 'POST', body: v });
       toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); return;
@@ -1343,11 +1483,18 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'ob-use') { const o = S.ob.uses; const i = o.indexOf(d.v); i >= 0 ? o.splice(i, 1) : o.push(d.v); renderOnboarding(); }
     else if (a === 'ob-have') { const o = S.ob.have; const i = o.indexOf(d.v); i >= 0 ? o.splice(i, 1) : o.push(d.v); renderOnboarding(); }
     else if (a === 'ob-pref') { S.ob.prefs[d.k] = d.v; renderOnboarding(); }
+    else if (a === 'perm-web') { const tgt = S.ob && S.ob.step === 3 && !S.user.onboarded ? S.ob.perms : null; if (tgt) { tgt.web = d.v; renderOnboarding(); } else { await api('/api/perms', { method: 'POST', body: { web: d.v } }); render(true); } }
+    else if (a === 'perm-save') { const tgt = S.ob && !S.user.onboarded ? S.ob.perms : null; const v = b.getAttribute('aria-pressed') !== 'true'; if (tgt) { tgt.saveResearch = v; renderOnboarding(); } else { await api('/api/perms', { method: 'POST', body: { saveResearch: v } }); render(true); } }
+    else if (a === 'ob-home') { const hp = document.querySelector('[data-ob=home]'); if (hp) S.ob.home = hp.value; S.ob.makeHome = !S.ob.makeHome; renderOnboarding(); }
+    else if (a === 'home-make') { const hp = document.getElementById('homePath'); try { const r = await api('/api/milo-folder', { method: 'POST', body: { path: hp ? hp.value : '' } }); toast('Milo folder ready at ' + r.home); S.user.prefs = { ...(S.user.prefs || {}), home: r.home }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'ob-back') { S.ob.step--; renderOnboarding(); }
     else if (a === 'ob-next') {
       const nm = document.querySelector('[data-ob=name]'); if (nm) S.ob.name = nm.value;
-      if (S.ob.step < 2) { S.ob.step++; renderOnboarding(); return; }
-      const r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs } });
+      const hp = document.querySelector('[data-ob=home]'); if (hp) S.ob.home = hp.value;
+      if (S.ob.step === 2 && !S.ob.homeSuggest) { try { const pr = await api('/api/perms'); S.ob.homeSuggest = pr.suggest; S.ob.parts = pr.parts; if (!S.ob.home) S.ob.home = pr.home || pr.suggest; } catch {} }
+      if (S.ob.step < 3) { S.ob.step++; renderOnboarding(); return; }
+      let r;
+      try { r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs, perms: S.ob.perms, home: S.ob.makeHome ? S.ob.home : '' } }); } catch (e) { toast(e.message); return; }
       S.user = r.user; location.hash = '/home'; render();
     }
     else if (a === 'tour-next') tourGo(S.tour + 1);
@@ -1391,6 +1538,18 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
     else if (a === 'starter-go') starterGo();
+    else if (a === 'mg') { if (d.step === 'project' && !confirm('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
+    else if (a === 'mg-copy') { const pre = b.parentElement.querySelector('pre'); try { await navigator.clipboard.writeText(pre.textContent); toast('Copied. Paste it into the old chat.'); } catch { toast('Select the text and copy it.'); } }
+    else if (a === 'mg-del') { if (!confirm('Take this project off the list? Nothing is deleted: any project already made stays in Milo.')) return; await api('/api/migrate/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'mg-add-found') { const f = (MG.found || []).filter((x) => !x.queued)[+d.i]; try { await api('/api/migrate', { method: 'POST', body: { kind: 'local', path: f.path, name: f.name, tools: f.tools } }); f.queued = true; toast(`Added ${f.name}.`); render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'mg-gh-keep') { b.disabled = true; try { await api('/api/migrate/' + d.id + '/github', { method: 'POST', body: { keep: true } }); } catch (e) { toast(e.message); } render(true); }
+    else if (a === 'cloud-preset') { CL.preset = d.v; render(true); }
+    else if (a === 'cloud-del') { if (!confirm('Remove this cloud AI from Milo? The server itself keeps running until you stop it on the provider’s site.')) return; await api('/api/cloud/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
+    else if (a === 'upd-later') { UP.hide = UP.s.latest; try { localStorage.setItem('milo-upd-hide', UP.hide); } catch {} updPaint(); }
+    else if (a === 'upd-notes') modal(`<h2 class="h2">What’s new in Milo ${h(UP.s.latest)}</h2>${updNotesHtml(UP.s)}<p class="muted small">Your projects, chats, keys and settings stay as they are. Milo backs up the current version first, so you can go back.</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn2" data-act="modal-close">Close</button><button class="btn" data-act="upd-go">Update now</button></div>`);
+    else if (a === 'upd-go') { if (!confirm(`Update Milo to ${UP.s.latest}? Milo backs up this version first, swaps in the new app files and restarts. Your projects, chats, keys and settings aren’t touched.`)) return; closeModal(); UP.s.busy = true; UP.s.step = 'Starting the update…'; updPaint(); try { await api('/api/update/apply', { method: 'POST' }); } catch (e) { UP.s.busy = false; UP.s.error = e.message; updPaint(); toast(e.message); } }
+    else if (a === 'upd-check') { b.disabled = true; try { UP.s = await api('/api/update/check', { method: 'POST' }); UP.hide = ''; toast(UP.s.latest ? `Milo ${UP.s.latest} is ready.` : UP.s.error ? UP.s.error : 'You have the newest version.'); render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'upd-back') { if (!confirm('Go back to the version you had before the last update? Milo restarts.')) return; try { await api('/api/update/rollback', { method: 'POST' }); UP.s = { ...(UP.s || {}), busy: true, step: 'Going back…' }; updPaint(); setTimeout(updWaitBack, 2500); } catch (e) { toast(e.message); } }
     else if (a === 'local-pull' || a === 'local-team') { b.disabled = true; try { await api(a === 'local-pull' ? '/api/local/pull' : '/api/local/team', { method: 'POST', body: a === 'local-pull' ? { model: d.v } : { id: d.v } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; render(true); } catch (e) { toast(e.message); b.disabled = false; } }
     else if (a === 'starter-pick') { ST.pick = d.v; starterPaint(); }
     else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
@@ -1464,6 +1623,15 @@ document.addEventListener('change', async (ev) => {
 });
 
 function confirmBox(text) { return window.confirm(text); }
+// A simple pop-up panel (Esc or Close to dismiss).
+function modal(html) {
+  closeModal();
+  const d = document.createElement('dialog'); d.id = 'mdl'; d.className = 'pn mdl'; d.innerHTML = `<div class="col" style="gap:14px">${html}</div>`;
+  d.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && b.dataset.act === 'modal-close') closeModal(); else if (e.target === d) closeModal(); });
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d); d.showModal();
+}
+function closeModal() { const d = document.getElementById('mdl'); if (d) { try { d.close(); } catch {} d.remove(); } }
 
 // ---------- voice input (browser speech recognition, where available) ----------
 function toggleMic() {

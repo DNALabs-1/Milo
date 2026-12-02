@@ -37,7 +37,7 @@ function NavIcon({ name }: { name: string }) {
 /** The dashboard the swarm builds: a static picture of the real Milo app (role="img") */
 export function Board({ ref, collect }: Props) {
   const [page, setPage] = useState("Home");
-  const [look, setLook] = useState<{ style: string; mode: string }>({ style: "milo", mode: "night" });
+  const [look, setLook] = useState<{ style: string; mode: string }>({ style: "classic", mode: "night" });
   useEffect(() => {
     const on = (e: Event) => setLook((e as CustomEvent<{ style: string; mode: string }>).detail);
     addEventListener("milo-look", on);
