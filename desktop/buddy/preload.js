@@ -1,0 +1,14 @@
+// The only things the orb's page can do: talk to Milo, move itself, take screenshots when asked.
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('orb', {
+  api: (method, path, body) => ipcRenderer.invoke('api', { method, path, body }),
+  big: (on) => ipcRenderer.invoke('big', on),
+  move: (dx, dy) => ipcRenderer.invoke('move', { dx, dy }),
+  moved: () => ipcRenderer.invoke('moved'),
+  shot: () => ipcRenderer.invoke('shot'),
+  watchStart: () => ipcRenderer.invoke('watch-start'),
+  watchStop: () => ipcRenderer.invoke('watch-stop'),
+  openMilo: (hash) => ipcRenderer.invoke('open-milo', hash),
+  menu: () => ipcRenderer.invoke('menu'),
+  on: (ch, f) => ipcRenderer.on(ch, (_e, d) => f(d))
+});

@@ -13,6 +13,7 @@ export function makeOverlay(ctx) {
   const OV = { win: null, stream: null, video: null, state: 'idle', reply: '', heard: '', frames: [], watchStart: 0, timer: 0, rec: null, wake: true, awaiting: false, voice: true, pending: '', needShare: false, lastSig: null, big: false };
 
   const say = (text, done) => {
+    if (ctx.speak) { ctx.speak(text, done); return; }
     if (!OV.voice || !('speechSynthesis' in window)) { if (done) done(); return; }
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); const vs = voice ? voice() : {}; u.rate = vs.rate || 1.04; if (vs.voice) u.voice = vs.voice; u.onend = () => done && done(); u.onerror = () => done && done(); speechSynthesis.speak(u); setTimeout(() => done && done(), Math.min(20000, 1500 + text.length * 70)); } catch { if (done) done(); }
   };

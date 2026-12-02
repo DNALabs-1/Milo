@@ -1,0 +1,8 @@
+{
+  "name": "milo-desktop-orb",
+  "productName": "Milo",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "description": "Milo's desktop orb: floats over every app. Talks only to Milo on this computer."
+}

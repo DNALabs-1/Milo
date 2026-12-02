@@ -24,5 +24,11 @@
     "Watching videos: Milo takes a screenshot every half second and keeps the moments that change.",
     "Pick the orb\u2019s brain: Milo\u2019s own local AI by default, or any bigger AI.",
     "New Settings \u203a Milo\u2019s voice: pick the voice and speed, and how Milo talks to you, from caveman to advanced engineer (7 levels)."
+  ],
+  "1.3.0": [
+    "Milo on your desktop: a little Milo orb that floats over every app, like the old Office helper. Click it, drag it, or press Ctrl+Shift+Space (Cmd on a Mac) from anywhere to talk.",
+    "It looks at your screen when you ask, watches videos with you (a screenshot every half second), and pops up when a project step finishes.",
+    "Milo\u2019s own voice: a natural voice made on your computer, free and offline, also used on your phone. Or use OpenAI voices with your key.",
+    "Milo\u2019s ears: push-to-talk speech recognition that runs on your computer."
   ]
 }

@@ -35,6 +35,8 @@ import * as home from './lib/home.js';
 import * as migrate from './lib/migrate.js';
 import * as look from './lib/look.js';
 import * as level from './lib/level.js';
+import * as tts from './lib/tts.js';
+import * as buddy from './lib/buddy.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -137,7 +139,7 @@ async function api(req, res, url, user, token, preBody) {
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
   const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
-  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' ? 24e6 : 2e6);
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : 2e6);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -313,6 +315,13 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/github$/)) && m === 'GET') return ok(res, migrate.githubInfo(user.id, mm[1]));
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)$/)) && m === 'DELETE') { migrate.remove(user.id, mm[1]); return ok(res); }
   if (p === '/api/look' && m === 'POST') { r = look.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/buddy' && m === 'GET') return ok(res, buddy.status());
+  if (p === '/api/buddy/install' && m === 'POST') { r = buddy.install(user.id, PORT); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/buddy' && m === 'POST') { if (req.buddy) return bad(res, 'Not from the orb itself.'); r = buddy.enable(user.id, !!b.on, PORT); if (r.error) return bad(res, r.error); return ok(res, buddy.status()); }
+  if (p === '/api/voice' && m === 'GET') return ok(res, tts.status(user.id));
+  if (p === '/api/voice/install' && m === 'POST') { r = tts.install(user.id); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/tts' && m === 'POST') { r = await tts.speak(user.id, b.text, b.voice); if (r.error === 'browser') return ok(res, { browser: true }); if (r.error) return bad(res, r.error); return ok(res, { audio: r.audio.toString('base64'), type: r.type }); }
+  if (p === '/api/stt' && m === 'POST') { const buf = Buffer.from(String(b.pcm || ''), 'base64'); if (buf.length < 3200 || buf.length % 4) return bad(res, 'No sound came through.'); r = await tts.hear(new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length))).catch((e) => ({ error: e.message })); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
   if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' });
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
@@ -481,6 +490,9 @@ const server = http.createServer(async (req, res) => {
     const hostOk = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
     if (!hostOk) return send(res, 403, 'Forbidden');
     if (url.pathname.startsWith('/api/')) {
+      // The desktop orb signs its requests with its own private key.
+      const bkey = req.headers['x-milo-buddy'];
+      if (bkey) { const bu = buddy.userFor(bkey); if (!bu) return send(res, 403, { error: 'Unknown desktop orb.' }); if (!/^\/api\/(look|tts|stt|events|voice|levels|state|helper)$/.test(url.pathname)) return send(res, 403, { error: 'The desktop orb can’t do that.' }); req.buddy = true; return await api(req, res, url, bu, ''); }
       if (req.method !== 'GET' && req.headers['x-milo'] !== '1') return send(res, 403, { error: 'Bad request origin.' });
       const token = cookies(req).jsid;
       const user = auth.userFromToken(token);
@@ -495,7 +507,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/voice\/install$/, /^\/api\/buddy/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
@@ -556,6 +568,7 @@ server.listen(PORT, HOST, () => {
 updater.start();
 cloud.startIdleWatch();
 migrate.watchInbox();
+buddy.autostart(PORT);
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE' && (process.env.MILO_RESTART || UPDATED) && (listenTries = (listenTries || 0) + 1) < 40) { setTimeout(() => server.listen(PORT, HOST), 500); return; } // the old copy is still closing
   if (e.code === 'EADDRINUSE') { console.log(`\n  Milo is already running. Opening it...\n`); if (process.argv.includes('--open')) sys.openUrl(`http://localhost:${PORT}`); setTimeout(() => process.exit(0), 1500); }

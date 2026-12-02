@@ -1,0 +1,119 @@
+// Milo's desktop orb: click to talk, drag to move, right-click for options.
+// Ctrl+Shift+Space (Cmd+Shift+Space on a Mac) from any app: talk. Press again to send.
+const $ = (id) => document.getElementById(id);
+const SEEN = new Set();
+const S = { state: 'idle', open: false, msgs: [], rec: null, watching: false, pending: false, popTimer: 0 };
+const SCREEN = /\b(look|looking|see|seeing|screen|this|that|here|page|video|read|explain|error|window|picture|image|showing|open)\b/i;
+const WATCH = /\b(watch|keep an eye|follow along|watch this)\b/i;
+const STOPWATCH = /\b(stop watching|done|that'?s it|explain|what did (you|it) (see|show)|how do (i|you) do (this|that)|summari[sz]e)\b/i;
+const LABEL = { idle: 'Here if you need me', listening: 'Listening… press again to send', thinking: 'Thinking…', watching: 'Watching', speaking: 'Speaking', offline: 'Milo isn’t running' };
+
+function set(state) { S.state = state; $('app').className = 's-' + state + ($('app').classList.contains('dragging') ? ' dragging' : ''); $('state').textContent = LABEL[state] || ''; $('watchBtn').classList.toggle('on', S.watching); $('watchBtn').textContent = S.watching ? 'Explain what you saw' : 'Watch this'; $('talkBtn').classList.toggle('on', !!S.rec); }
+function add(role, text, go) { S.msgs.push({ role, text, go }); S.msgs = S.msgs.slice(-12); draw(); }
+function draw() {
+  const box = $('msgs'); box.innerHTML = '';
+  if (!S.msgs.length) { const d = document.createElement('div'); d.className = 'm milo'; d.textContent = 'Hi! Ask me anything, or ask what’s on your screen. I can watch a video with you and explain how to do it.'; box.appendChild(d); }
+  for (const m of S.msgs) { const d = document.createElement('div'); d.className = 'm ' + m.role; d.textContent = m.text; if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } box.appendChild(d); }
+  box.scrollTop = box.scrollHeight;
+}
+async function open(on) { S.open = on; if (on) { await window.orb.big(true); $('bubble').hidden = false; $('badge').hidden = true; draw(); setTimeout(() => $('q').focus(), 50); } else { $('bubble').hidden = true; await window.orb.big(false); } }
+
+// ---- speaking ----
+let audio = null;
+async function speak(text) {
+  set('speaking');
+  const done = () => { if (S.state === 'speaking') set(S.watching ? 'watching' : 'idle'); };
+  try {
+    const r = await window.orb.api('POST', '/api/tts', { text });
+    if (r && r.audio) { if (audio) audio.pause(); audio = new Audio(`data:${r.type};base64,${r.audio}`); audio.onended = done; audio.onerror = done; await audio.play(); return; }
+  } catch {}
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.slice(0, 600)); u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch { done(); }
+}
+
+// ---- asking ----
+async function ask(question, images, mode, seconds) {
+  set('thinking'); S.pending = true;
+  try { await window.orb.api('POST', '/api/look', { question, images: images || [], mode: mode || 'look', seconds: seconds || 0 }); }
+  catch (e) { S.pending = false; add('milo', e.message); set('idle'); }
+}
+async function command(text) {
+  const t = String(text || '').trim(); if (!t) return;
+  add('you', t);
+  if (S.watching) { if (STOPWATCH.test(t) || t.length > 12) return stopWatch(t); }
+  if (S.pending) { add('milo', 'Still thinking about the last one…'); return; }
+  if (WATCH.test(t)) return startWatch();
+  let img = '';
+  if (SCREEN.test(t)) { try { img = await window.orb.shot(); } catch {} if (!img) add('milo', 'I couldn’t see your screen. On a Mac, allow Milo in System Settings › Privacy & Security › Screen Recording, then ask again.'); }
+  ask(t, img ? [img] : []);
+}
+async function startWatch() { S.watching = true; await window.orb.watchStart(); set('watching'); add('milo', 'Yes, watching. Say or press “Explain” when you want the steps.'); speak('Yes, watching.'); }
+async function stopWatch(q) {
+  const r = await window.orb.watchStop(); S.watching = false;
+  if (!r.frames.length) { add('milo', 'I didn’t catch anything. On a Mac, allow Milo under Screen Recording first.'); set('idle'); return; }
+  ask(q || 'Explain what you watched, and how I do it step by step.', r.frames, 'watch', r.seconds);
+}
+
+// ---- push to talk (Milo's ears run on your computer) ----
+async function talk() {
+  if (S.rec) return stopTalk();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    const ctx = new AudioContext({ sampleRate: 16000 }); const src = ctx.createMediaStreamSource(stream);
+    const node = ctx.createScriptProcessor(4096, 1, 1); const chunks = [];
+    node.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    src.connect(node); node.connect(ctx.destination);
+    S.rec = { stream, ctx, node, chunks, t0: Date.now() };
+    set('listening'); if (!S.open) open(true);
+    setTimeout(() => { if (S.rec && Date.now() - S.rec.t0 >= 29000) stopTalk(); }, 30000);
+  } catch { add('milo', 'I can’t hear you. Allow the microphone for Milo, then try again.'); if (!S.open) open(true); }
+}
+async function stopTalk() {
+  const r = S.rec; S.rec = null; if (!r) return;
+  r.node.disconnect(); r.stream.getTracks().forEach((t) => t.stop()); await r.ctx.close();
+  const n = r.chunks.reduce((a, c) => a + c.length, 0); const pcm = new Float32Array(n); let o = 0; for (const c of r.chunks) { pcm.set(c, o); o += c.length; }
+  if (n < 16000 * 0.4) { set('idle'); return; }
+  set('thinking');
+  const b = new Uint8Array(pcm.buffer); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  try { const res = await window.orb.api('POST', '/api/stt', { pcm: btoa(s) }); set('idle'); if (res.text) command(res.text); else add('milo', 'I didn’t catch that.'); }
+  catch (e) { set('idle'); add('milo', e.message); }
+}
+
+// ---- answers and nudges from Milo ----
+window.orb.on('event', ({ type, data }) => {
+  if (type === 'offline') { set('offline'); return; }
+  if (S.state === 'offline') set('idle');
+  if (type === 'look' && data.state === 'reply') { S.pending = false; add('milo', data.text); if (!S.open) open(true); speak(data.text); }
+  else if (type === 'notice' && data.text) pop(data.text);
+  else if (type === 'run' && data && data.taskId && ['done', 'failed'].includes(data.status) && !SEEN.has(data.id)) { SEEN.add(data.id); pop(`${data.title}: ${data.status === 'done' ? 'finished' : data.status === 'failed' ? 'didn’t finish' : 'needs your check'}.`, data.projectId ? `#/project/${data.projectId}` : ''); }
+});
+// Like the old desktop helpers: a short note pops up, then tucks itself away if you don't open it.
+function pop(text, go) {
+  add('milo', text, go);
+  if (S.open) return;
+  $('badge').hidden = false; open(true);
+  clearTimeout(S.popTimer); S.popTimer = setTimeout(() => { if (S.open && document.activeElement !== $('q') && !S.rec) open(false); $('badge').hidden = false; }, 9000);
+}
+window.orb.on('watching', (d) => { if (S.watching) $('state').textContent = `Watching · ${d.seconds}s · ${d.shots} shots`; });
+window.orb.on('ptt', () => talk());
+window.orb.on('open', () => open(true));
+
+// ---- moving and clicking the orb ----
+let drag = null;
+$('orb').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x: e.screenX, y: e.screenY, moved: false }; $('orb').setPointerCapture(e.pointerId); });
+$('orb').addEventListener('pointermove', (e) => {
+  if (!drag) return; const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag.moved = true; $('app').classList.add('dragging'); drag.x = e.screenX; drag.y = e.screenY; window.orb.move(dx, dy);
+});
+$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (d.moved) { window.orb.moved(); return; } open(!S.open); });
+$('orb').addEventListener('contextmenu', (e) => { e.preventDefault(); window.orb.menu(); });
+$('close').onclick = () => open(false);
+$('ask').addEventListener('submit', (e) => { e.preventDefault(); const v = $('q').value; $('q').value = ''; command(v); });
+document.querySelector('.quick').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.q === 'look') command('What’s on my screen?');
+  else if (b.dataset.q === 'watch') { if (S.watching) stopWatch(); else startWatch(); }
+  else if (b.dataset.q === 'talk') talk();
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+set('idle'); draw();

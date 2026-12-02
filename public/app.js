@@ -100,7 +100,7 @@ async function boot() {
 const UP = { s: null, hide: '', loaded: false };
 // Milo on top (the always-on-top pop-out window)
 const EVX = {};
-const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice() });
+const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done) });
 function overlayOpen() { OVL.open().catch((e) => toast(e.message)); }
 try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
 async function updLoad() {
@@ -125,7 +125,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -159,6 +159,8 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
+  S_es.addEventListener('buddy', (e) => { const d = JSON.parse(e.data); BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null; const el = document.getElementById('buddyMsg'); if (el && d.job) el.textContent = d.job.msg; if (!d.job || d.job.done) { if (d.job && d.job.done && !d.job.error) toast('Milo is on your desktop.'); if (route()[1] === 'voice') render(true); } });
+  S_es.addEventListener('voice', (e) => { VO.job = JSON.parse(e.data); const el = document.getElementById('voiceMsg'); if (el) el.textContent = VO.job.msg; if (VO.job.done) { if (!VO.job.error) { VO.job = null; toast('Milo’s voice is ready.'); } if (route()[1] === 'voice') render(true); } });
   S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
   S_es.addEventListener('permission', (e) => permAsk(JSON.parse(e.data)));
@@ -942,7 +944,29 @@ function miloVoice() {
   try { const all = speechSynthesis.getVoices(); voice = all.find((x) => x.name === p.name) || all.find((x) => /en[-_]/i.test(x.lang) && /Daniel|Google UK English Male|Samantha|Aria|Guy/i.test(x.name)) || null; } catch {}
   return { voice, rate: p.rate };
 }
+// Speak out loud in Milo's voice (made on the computer), or this device's own voice as a fallback.
+const SAY = { audio: null };
+const VO = { job: null };
+const BD = { job: null };
 function speakHere(text, done) {
+  let fin = false; const end = () => { if (fin) return; fin = true; done && done(); };
+  const eng = (S.user && S.user.prefs && S.user.prefs.tts) || '';
+  if (eng === 'milo' || eng === 'openai') {
+    try { if (SAY.audio) SAY.audio.pause(); speechSynthesis.cancel(); } catch {}
+    api('/api/tts', { method: 'POST', body: { text } }).then((r) => {
+      if (!r || r.browser || !r.audio) return browserSay(text, end);
+      const a = new Audio(`data:${r.type};base64,${r.audio}`); SAY.audio = a; a.playbackRate = r.type === 'audio/wav' ? 1 : Math.min(1.5, Math.max(0.7, voicePref().rate || 1));
+      const pulse = setInterval(() => { const o = document.querySelector('.talk-orb .oc'); if (o) { o.style.transform = o.style.transform ? '' : 'scale(1.08)'; } }, 160);
+      const stop = () => { clearInterval(pulse); end(); };
+      a.onended = stop; a.onerror = () => { clearInterval(pulse); browserSay(text, end); };
+      a.play().catch(() => { clearInterval(pulse); browserSay(text, end); });
+    }).catch(() => browserSay(text, end));
+    setTimeout(end, Math.max(8000, text.length * 120));
+    return;
+  }
+  browserSay(text, end);
+}
+function browserSay(text, done) {
   if (!('speechSynthesis' in window)) return done && done();
   const u = new SpeechSynthesisUtterance(text); const mv = miloVoice(); u.rate = mv.rate; u.pitch = 1; if (mv.voice) u.voice = mv.voice;
   try { speechSynthesis.cancel(); } catch {}
@@ -1191,19 +1215,32 @@ async function vSettings(tab) {
   } else if (tab === 'sync') {
     body = await settingsSyncHtml();
   } else if (tab === 'voice') {
-    const [lv, lk] = await Promise.all([api('/api/levels'), api('/api/look').catch(() => ({ engines: [] }))]);
+    const [lv, lk, vo, bd] = await Promise.all([api('/api/levels'), api('/api/look').catch(() => ({ engines: [] })), api('/api/voice').catch(() => ({ engine: 'browser', voices: [], openaiVoices: [] })), api('/api/buddy').catch(() => ({}))]);
+    const bj = BD.job || (bd.job && (!bd.job.done || bd.job.error) ? bd.job : null);
     const vs = voiceList(); const cur = voicePref();
+    const vj = VO.job || (vo.job && (!vo.job.done || vo.job.error) ? vo.job : null);
+    const eng = vo.engine;
+    const ecard = (id, title, sub, extra) => `<button type="button" class="pchoice${eng === id ? ' on' : ''}" aria-pressed="${eng === id}" data-act="tts-engine" data-v="${id}" ${extra || ''}><b>${title}</b><span class="muted small">${sub}</span></button>`;
+    const voiceRow = eng === 'milo' ? `<select id="vName" class="inp" data-change="tts-voice">${vo.voices.map((v) => `<option value="${v.id}" ${(vo.voice || 'bm_george') === v.id ? 'selected' : ''}>${h(v.name)} · ${h(v.note)}</option>`).join('')}</select>`
+      : eng === 'openai' ? `<select id="vName" class="inp" data-change="tts-voice">${vo.openaiVoices.map((v) => `<option value="${v}" ${(vo.voice || 'onyx') === v ? 'selected' : ''}>${h(v[0].toUpperCase() + v.slice(1))}</option>`).join('')}</select>`
+      : vs.length ? `<select id="vName" class="inp" data-change="voice-name"><option value="">Automatic</option>${vs.map((v) => `<option value="${h(v.name)}" ${cur.name === v.name ? 'selected' : ''}>${h(v.name)} · ${h(v.lang)}${v.localService ? '' : ' (online)'}</option>`).join('')}</select>` : '<span class="muted small">This browser has no voices to pick from.</span>';
     const cl = lv.levels.find((x) => x.n === lv.current) || lv.levels[3];
     body = `<section class="pn col" style="gap:14px"><span class="lb okc">HOW ${h(sysName().toUpperCase())} TALKS TO YOU</span>
       <span class="muted small">Pick the level that fits you. ${h(sysName())} uses it in chats, the corner helper, Talk mode and ${h(sysName())} on top. Change it any time.</span>
       <div class="lvls" role="radiogroup" aria-label="Speech level">${lv.levels.map((x) => `<button type="button" role="radio" aria-checked="${x.n === cl.n}" class="lvl${x.n === cl.n ? ' on' : ''}" data-act="set-level" data-v="${x.n}"><span class="mono">${x.n}</span><b>${h(x.name)}</b>${x.n === 4 ? '<span class="muted small">default</span>' : ''}</button>`).join('')}</div>
       <div class="card col" style="gap:6px"><span class="lb">SOUNDS LIKE</span><span>“${h(cl.sample)}”</span></div></section>
     <section class="pn col" style="gap:14px"><span class="lb okc">${h(sysName().toUpperCase())}’S VOICE</span>
-      ${vs.length ? `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="flex:2 1 260px"><label class="lb" for="vName">VOICE</label><select id="vName" class="inp" data-change="voice-name"><option value="">Automatic</option>${vs.map((v) => `<option value="${h(v.name)}" ${cur.name === v.name ? 'selected' : ''}>${h(v.name)} · ${h(v.lang)}${v.localService ? '' : ' (online)'}</option>`).join('')}</select></div>
+      <div class="pchoices">${ecard('milo', `${h(sysName())}’s own voice`, vo.installed ? 'A natural voice made on your computer. Free, private, works offline. Your phone hears it too.' : 'A natural voice made on your computer. Free and private. One-time download of about 100 MB.')}${vo.openai ? ecard('openai', 'OpenAI voices', 'Very natural. Uses your OpenAI key; costs a little per answer.') : ''}${ecard('browser', 'This device’s voice', 'The voice built into this browser. Works everywhere, sounds more robotic.')}</div>
+      ${eng === 'milo' && (!vo.installed || (vo.job && vo.job.error)) ? `<div class="card col" style="gap:8px">${vj ? `<span class="small ${vj.error ? '' : 'okc'}" style="${vj.error ? 'color:var(--amber)' : ''}" id="voiceMsg">${h(vj.msg)}</span>` : ''}${!vj || vj.done ? `<div><button class="btn sm" data-act="voice-install" ${REMOTE ? 'disabled' : ''}>${vj && vj.error ? 'Try again' : `Get ${h(sysName())}’s voice`}</button></div>` : ''}${REMOTE ? '<span class="muted small">Do this on your computer.</span>' : ''}</div>` : ''}
+      ${eng !== 'milo' || (vo.installed && !(vo.job && vo.job.error)) ? `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="flex:2 1 260px"><label class="lb" for="vName">VOICE</label>${voiceRow}</div>
         <div class="field" style="flex:1 1 180px"><label class="lb" for="vRate">SPEED · <span id="vRateV">${cur.rate.toFixed(2)}×</span></label><input id="vRate" type="range" min="0.7" max="1.5" step="0.05" value="${cur.rate}" data-change="voice-rate" aria-label="Speaking speed"></div>
-        <button class="btn2" data-act="voice-try">Hear it</button></div>
-        <span class="muted small">Voices come from this ${REMOTE ? 'phone' : 'computer'}’s own speech engine, so each device keeps its own choice.</span>` : '<span class="muted small">This browser has no voices to pick from.</span>'}</section>
-    <section class="pn col" style="gap:10px"><span class="lb okc">${h(sysName().toUpperCase())} ON TOP</span><span class="muted small">The AI behind the floating ${h(sysName())} orb. ${h(sysName())}’s own local brain is the default; pick a bigger AI for harder questions about your screen.</span>
+        <button class="btn2" data-act="voice-try">Hear it</button></div>` : ''}</section>
+    <section class="pn col buddycard" style="gap:12px"><span class="lb okc">${h(sysName().toUpperCase())} ON YOUR DESKTOP</span>
+      <div class="row" style="gap:18px;align-items:center;flex-wrap:wrap"><div class="buddyprev">${orb(84, 'mini')}<span class="bp-bubble">It looks like you’re watching a tutorial. Want me to explain the steps?</span></div>
+      <span class="muted small" style="flex:1 1 320px">A little ${h(sysName())} orb that floats over every app, like the old Office helper. Click it to ask anything. Drag it anywhere. Ask “what’s on my screen?” or have it watch a video and explain the steps. It pops up when a project step finishes. Press <b>${S.meta.platform === 'darwin' ? '⌘' : 'Ctrl'}+Shift+Space</b> from any app to talk to it, and again to send. Right-click it for options.</span></div>
+      ${REMOTE ? '<span class="muted small">Set this up on your computer.</span>' : !bd.installed ? `<div class="col" style="gap:8px">${bj ? `<span class="small ${bj.error ? '' : 'okc'}" style="${bj.error ? 'color:var(--amber)' : ''}" id="buddyMsg">${h(bj.msg)}</span>` : ''}${!bj || bj.done ? `<div><button class="btn" data-act="buddy-install">Get the desktop orb</button></div><span class="muted small">A one-time download of about 100 MB into ${h(sysName())}’s folder. The first time it looks at your screen, your computer asks you to allow it.${S.meta.platform === 'darwin' ? ' On a Mac: System Settings › Privacy & Security › Screen Recording.' : ''}</span>` : ''}</div>`
+        : `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><span class="small ${bd.running ? 'okc' : 'muted'}">${bd.running ? '● On your desktop now' : bd.on ? 'Starting…' : 'Off'}</span><button class="${bd.on ? 'btn2' : 'btn'} sm" data-act="buddy-on" data-v="${bd.on ? 0 : 1}">${bd.on ? 'Turn it off' : 'Turn it on'}</button><span class="muted small">It starts with ${h(sysName())} when it’s on. Talking to it needs ${h(sysName())}’s voice (above), which includes its ears.</span></div>`}</section>
+    <section class="pn col" style="gap:10px"><span class="lb okc">${h(sysName().toUpperCase())} ON TOP (BROWSER)</span><span class="muted small">The AI behind the floating ${h(sysName())} orb. ${h(sysName())}’s own local brain is the default; pick a bigger AI for harder questions about your screen.</span>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="flex:1 1 280px"><label class="lb" for="orbE">ORB BRAIN</label><select id="orbE" class="inp" data-change="vision-engine">${lk.engines.length ? `<option value="">${h(sysName())} (local), or the best available</option>${lk.engines.map((e) => `<option value="${h(e.id)}" ${lk.pick === e.id ? 'selected' : ''}>${h(e.name)}</option>`).join('')}` : '<option value="">No AI that can see pictures yet: get the starter brain in Local models</option>'}</select></div>
       ${'documentPictureInPicture' in window && !REMOTE ? '<button class="btn sm" data-hp="popout">Open the orb</button>' : ''}</div></section>`;
   } else if (tab === 'look') {
@@ -1641,6 +1678,10 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
     else if (a === 'starter-go') starterGo();
     else if (a === 'set-level') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { level: Number(d.v) } } }); S.user = r.user; render(true); }
+    else if (a === 'tts-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { tts: d.v } } }); S.user = r.user; render(true); }
+    else if (a === 'voice-install') { try { await api('/api/voice/install', { method: 'POST' }); VO.job = { msg: 'Getting Milo’s voice…' }; render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'buddy-install') { try { await api('/api/buddy/install', { method: 'POST' }); BD.job = { msg: 'Getting the desktop orb (about 100 MB, once)…' }; render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'buddy-on') { try { await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); } catch (e) { toast(e.message); } }
     else if (a === 'voice-try') speakHere('Hi, I’m ' + sysName() + '. This is how I’ll sound when I talk to you.');
     else if (a === 'mg') { if (d.step === 'project' && !confirm('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
     else if (a === 'mg-more-done') { MG.more = ''; render(true); }
@@ -1713,8 +1754,9 @@ document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
     if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
+    if (k === 'tts-voice') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ttsVoice: el.value } } }); S.user = r.user; speakHere('Hi, this is how I sound.'); return; }
     if (k === 'voice-name') { voiceSave({ name: el.value }); speakHere('Hi, this is how I sound.'); return; }
-    if (k === 'voice-rate') { voiceSave({ rate: Number(el.value) }); const o = document.getElementById('vRateV'); if (o) o.textContent = Number(el.value).toFixed(2) + '×'; return; }
+    if (k === 'voice-rate') { voiceSave({ rate: Number(el.value) }); api('/api/profile', { method: 'POST', body: { prefs: { ttsSpeed: Number(el.value) } } }).catch(() => {}); const o = document.getElementById('vRateV'); if (o) o.textContent = Number(el.value).toFixed(2) + '×'; return; }
     if (k === 'new-engine') { setNewEngine(el.value); toast(`New chats use ${ENG[el.value] || el.value}.`); return; }
     if (k === 'cmd-engine') { setNewEngine(el.value); return; }
     if (k === 'chat-engine') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { engine: el.value } }); render(true); }

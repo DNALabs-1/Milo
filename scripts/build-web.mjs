@@ -51,7 +51,7 @@ const walk = (rel) => {
   }
 };
 for (const top of ['server.js', 'package.json', 'README.md', 'start-mac.command', 'start-windows.bat', 'LICENSE']) if (fs.existsSync(path.join(ROOT, top))) files.push(top);
-walk('lib'); walk('public');
+walk('lib'); walk('public'); walk('desktop');
 
 const local = []; const central = []; let offset = 0;
 const dosTime = (() => { const d = new Date(); return { t: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), d: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() }; })();

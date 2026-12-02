@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src data: blob:; style-src 'self'; script-src 'self'">
+<title>Milo</title>
+<link rel="stylesheet" href="orb.css">
+</head>
+<body>
+<div id="app" class="s-idle">
+  <section id="bubble" class="bubble" hidden aria-live="polite">
+    <div class="top"><b>Milo</b><span id="state" class="state">Here if you need me</span><button id="close" class="x" aria-label="Close">×</button></div>
+    <div id="msgs" class="msgs"></div>
+    <div class="quick">
+      <button data-q="look">What's on my screen?</button>
+      <button data-q="watch" id="watchBtn">Watch this</button>
+      <button data-q="talk" id="talkBtn" title="Or press Ctrl+Shift+Space from anywhere">Talk</button>
+    </div>
+    <form id="ask" class="ask" autocomplete="off"><input id="q" placeholder="Ask Milo anything…" aria-label="Ask Milo"><button aria-label="Send">↑</button></form>
+  </section>
+  <button id="orb" class="orb" aria-label="Milo. Click to talk, drag to move, right-click for options.">
+    <span class="o1"></span><span class="o2"></span><span class="o3"></span><span class="oc"></span>
+    <span id="badge" class="badge" hidden></span>
+  </button>
+</div>
+<script src="orb.js"></script>
+</body>
+</html>
