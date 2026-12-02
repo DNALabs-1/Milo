@@ -31,3 +31,5 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .ask{display:flex;gap:6px}.ask input{flex:1;min-width:0;height:36px;border-radius:10px;border:1px solid rgba(92,255,224,.3);background:rgba(0,0,0,.3);color:var(--ink);padding:0 10px;font:inherit}
 .ask button{width:36px;height:36px;border-radius:10px;border:0;background:var(--a);color:#04130f;font-weight:700;cursor:pointer}
 .ask input:focus{outline:none;border-color:var(--a)}
+.m .go.yes{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
+.go.hist{align-self:center;border:0!important;opacity:.7;font-size:11px!important}

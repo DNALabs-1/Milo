@@ -100,7 +100,7 @@ async function boot() {
 const UP = { s: null, hide: '', loaded: false };
 // Milo on top (the always-on-top pop-out window)
 const EVX = {};
-const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done) });
+const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done), open: (hash) => { location.hash = hash; } });
 function overlayOpen() { OVL.open().catch((e) => toast(e.message)); }
 try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
 async function updLoad() {

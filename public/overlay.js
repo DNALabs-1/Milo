@@ -133,6 +133,7 @@ export function makeOverlay(ctx) {
       <div class="ov-state mono">${esc(LABEL[OV.state] || '')}${OV.state === 'watching' ? ` · ${Math.round((Date.now() - OV.watchStart) / 1000)}s · ${OV.frames.length} shots` : ''}</div>
       ${OV.heard && OV.state !== 'idle' ? `<div class="ov-heard">“${esc(OV.heard)}”</div>` : ''}
       ${OV.reply ? `<div class="ov-reply">${esc(OV.reply)}</div>` : ''}
+      ${OV.action ? `<button class="ov-allow" data-ov="act">Yes: ${esc(OV.action.label)}</button>` : ''}
       <form class="ov-ask" data-ov-form><input name="q" placeholder="Ask about your screen…" aria-label="Ask Milo" autocomplete="off"><button aria-label="Send">↑</button></form>
       <div class="ov-row">
         <button data-ov="mic" class="${OV.wake ? 'on' : ''}" title="${OV.wake ? 'Listening for “Hey Milo”. Click to stop.' : 'Listen for “Hey Milo”'}">${OV.wake ? 'Mic on' : 'Mic off'}</button>
@@ -157,6 +158,7 @@ export function makeOverlay(ctx) {
       if (a === 'share') { if (OV.stream && !OV.needShare) unshare(); else share(); }
       else if (a === 'orb') { try { w.resizeTo(Math.max(w.outerWidth, 320), Math.max(w.outerHeight, 420)); } catch {} setTimeout(() => { paint(); const i = d.querySelector('.ov-ask input'); if (i) i.focus(); }, 80); }
       else if (a === 'mic') { if (OV.wake) quiet(); else { OV.wake = true; listen(); paint(); } }
+      else if (a === 'act' && OV.action) { const ac = OV.action; OV.action = null; paint(); api('/api/orb/act', { method: 'POST', body: { id: ac.id } }).then((r) => { set('idle', { reply: r.say || 'Done.' }); say(r.say || 'Done.'); if (r.open && ctx.open) ctx.open(r.open); }).catch((e) => { set('idle', { reply: e.message }); }); }
       else if (a === 'watch') { if (OV.state === 'watching') stopWatch(true); else startWatch(); }
     });
     d.body.addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value; e.target.reset(); command(q); });
@@ -168,7 +170,7 @@ export function makeOverlay(ctx) {
   // Answers come back as 'look' events.
   onEvent('look', (d) => {
     if (!OV.win) return;
-    if (d.state === 'reply') { set('speaking', { reply: d.text }); say(d.text, () => { if (OV.state === 'speaking') set('idle'); }); }
+    if (d.state === 'reply') { OV.action = d.action && d.action.confirm ? d.action : null; if (d.action && !d.action.confirm && d.action.open) ctx.open && ctx.open(d.action.open); set('speaking', { reply: d.text }); say(d.text + (OV.action ? ' Want me to go ahead?' : ''), () => { if (OV.state === 'speaking') set('idle'); }); }
   });
 
   return { open, isOpen: () => !!OV.win };

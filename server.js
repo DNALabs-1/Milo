@@ -323,6 +323,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/tts' && m === 'POST') { r = await tts.speak(user.id, b.text, b.voice); if (r.error === 'browser') return ok(res, { browser: true }); if (r.error) return bad(res, r.error); return ok(res, { audio: r.audio.toString('base64'), type: r.type }); }
   if (p === '/api/stt' && m === 'POST') { const buf = Buffer.from(String(b.pcm || ''), 'base64'); if (buf.length < 3200 || buf.length % 4) return bad(res, 'No sound came through.'); r = await tts.hear(new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length))).catch((e) => ({ error: e.message })); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
+  if (p === '/api/orb/act' && m === 'POST') { r = look.act(user.id, String(b.id || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' });
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
   if (p === '/api/perms' && m === 'POST') { web.setPerms(user.id, b); return ok(res, { perms: web.perms(user.id) }); }
@@ -492,7 +493,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       // The desktop orb signs its requests with its own private key.
       const bkey = req.headers['x-milo-buddy'];
-      if (bkey) { const bu = buddy.userFor(bkey); if (!bu) return send(res, 403, { error: 'Unknown desktop orb.' }); if (!/^\/api\/(look|tts|stt|events|voice|levels|state|helper)$/.test(url.pathname)) return send(res, 403, { error: 'The desktop orb can’t do that.' }); req.buddy = true; return await api(req, res, url, bu, ''); }
+      if (bkey) { const bu = buddy.userFor(bkey); if (!bu) return send(res, 403, { error: 'Unknown desktop orb.' }); if (!/^\/api\/(look|tts|stt|events|voice|levels|state|helper|orb\/act)$/.test(url.pathname)) return send(res, 403, { error: 'The desktop orb can’t do that.' }); req.buddy = true; return await api(req, res, url, bu, ''); }
       if (req.method !== 'GET' && req.headers['x-milo'] !== '1') return send(res, 403, { error: 'Bad request origin.' });
       const token = cookies(req).jsid;
       const user = auth.userFromToken(token);

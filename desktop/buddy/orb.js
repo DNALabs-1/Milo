@@ -9,11 +9,13 @@ const STOPWATCH = /\b(stop watching|done|that'?s it|explain|what did (you|it) (s
 const LABEL = { idle: 'Here if you need me', listening: 'Listening… press again to send', thinking: 'Thinking…', watching: 'Watching', speaking: 'Speaking', offline: 'Milo isn’t running' };
 
 function set(state) { S.state = state; $('app').className = 's-' + state + ($('app').classList.contains('dragging') ? ' dragging' : ''); $('state').textContent = LABEL[state] || ''; $('watchBtn').classList.toggle('on', S.watching); $('watchBtn').textContent = S.watching ? 'Explain what you saw' : 'Watch this'; $('talkBtn').classList.toggle('on', !!S.rec); }
-function add(role, text, go) { S.msgs.push({ role, text, go }); S.msgs = S.msgs.slice(-12); draw(); }
+function add(role, text, go, action) { S.msgs.push({ role, text, go, action }); S.msgs = S.msgs.slice(-12); draw(); }
 function draw() {
   const box = $('msgs'); box.innerHTML = '';
   if (!S.msgs.length) { const d = document.createElement('div'); d.className = 'm milo'; d.textContent = 'Hi! Ask me anything, or ask what’s on your screen. I can watch a video with you and explain how to do it.'; box.appendChild(d); }
-  for (const m of S.msgs) { const d = document.createElement('div'); d.className = 'm ' + m.role; d.textContent = m.text; if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } box.appendChild(d); }
+  for (const m of S.msgs) { const d = document.createElement('div'); d.className = 'm ' + m.role; d.textContent = m.text; if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } if (m.action && m.action.confirm && !m.action.done) { const b = document.createElement('button'); b.className = 'go yes'; b.textContent = 'Yes: ' + m.action.label; b.onclick = async () => { b.disabled = true; try { const r = await window.orb.api('POST', '/api/orb/act', { id: m.action.id }); m.action.done = true; add('milo', r.say || 'Done.', r.open); speak(r.say || 'Done.'); } catch (e) { add('milo', e.message); } }; d.appendChild(document.createElement('br')); d.appendChild(b); }
+    box.appendChild(d); }
+  if (S.chat) { const l = document.createElement('button'); l.className = 'go hist'; l.textContent = 'See this conversation in Milo'; l.onclick = () => window.orb.openMilo(S.chat); box.appendChild(l); }
   box.scrollTop = box.scrollHeight;
 }
 async function open(on) { S.open = on; if (on) { await window.orb.big(true); $('bubble').hidden = false; $('badge').hidden = true; draw(); setTimeout(() => $('q').focus(), 50); } else { $('bubble').hidden = true; await window.orb.big(false); } }
@@ -82,7 +84,7 @@ async function stopTalk() {
 window.orb.on('event', ({ type, data }) => {
   if (type === 'offline') { set('offline'); return; }
   if (S.state === 'offline') set('idle');
-  if (type === 'look' && data.state === 'reply') { S.pending = false; add('milo', data.text); if (!S.open) open(true); speak(data.text); }
+  if (type === 'look' && data.state === 'reply') { S.pending = false; S.chat = data.chat || S.chat; add('milo', data.text, '', data.action); if (!S.open) open(true); speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
   else if (type === 'notice' && data.text) pop(data.text);
   else if (type === 'run' && data && data.taskId && ['done', 'failed'].includes(data.status) && !SEEN.has(data.id)) { SEEN.add(data.id); pop(`${data.title}: ${data.status === 'done' ? 'finished' : data.status === 'failed' ? 'didn’t finish' : 'needs your check'}.`, data.projectId ? `#/project/${data.projectId}` : ''); }
 });
