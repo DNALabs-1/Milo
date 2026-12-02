@@ -18,6 +18,8 @@ export const CHAPTERS: Chapter[] = [
     cards: [
       { t: "Bring the AIs you already pay for", d: "Claude Code, Codex, Gemini, Antigravity, ChatGPT and Grok sign in with your own accounts. No second subscription, no middleman marking up your usage." },
       { t: "Free AI on your own machine", d: "Local models run right on your computer at no cost. They're great for bulk work, private files and first drafts." },
+      { t: "High-end AI, one click", d: "Milo scans your computer and lists the local models it can run, from small starter brains to high-end models close to the paid AIs. Each one shows how well it will run on your machine. Download with one click." },
+      { t: "Free swarms on your own computer", d: "With a strong graphics card or a big Mac, Milo suggests a local team: one strong model leads, several small copies do the pieces at the same time, and the lead checks their work. A whole swarm, at no cost per use." },
       { t: "Works before you connect anything", d: "No AI yet? Milo's built-in guide still answers setup questions and walks you through each sign-in. One click adds a starter brain: a small free AI that runs on your computer, so Milo can chat and talk right away. Bigger work goes to the big AIs once you connect them." },
       { t: "The right engine for each job", d: "Writing, code, images, video, research and bulk work each go to the engine best at it. You can always pick a different one." },
       { t: "Add any engine", d: "Got an API key or another command-line AI? Add it as a custom engine and it works everywhere in Milo." },

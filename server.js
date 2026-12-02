@@ -213,8 +213,20 @@ async function api(req, res, url, user, token, preBody) {
   if (p.match(/^\/api\/vault\/[^/]+\/refresh$/) && m === 'POST') { r = await vault.refresh(user.id, p.split('/')[3]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p.match(/^\/api\/vault\/[^/]+\/model$/) && m === 'POST') { vault.toggleModel(user.id, p.split('/')[3], b.model); return ok(res); }
   if (p === '/api/vault/providers' && m === 'GET') return ok(res, { providers: Object.entries(vault.PROVIDERS).map(([k, v]) => ({ id: k, name: v.name, keyUrl: v.keyUrl || '' })) });
-  if (p === '/api/local' && m === 'GET') { const st = await local.status(); const g = sys.gpu(); return ok(res, { ...st, gpu: g, sizes: local.SIZES, recommend: local.recommend(g.vramGB) }); }
-  if (p === '/api/local/pull' && m === 'POST') { const size = local.SIZES.find((s) => s.model === b.model); if (!size) return bad(res, 'Unknown model.'); r = await local.pull(user.id, b.model); if (r.error) return bad(res, r.error); return ok(res); }
+  if (p === '/api/local' && m === 'GET') { const st = await local.status(); const hw = starter.hardware(); const sc = starter.scan(); const pr = (store.get().profiles[user.id] || {}).prefs || {}; return ok(res, { ...st, computer: sc.computer, gpu: hw, catalog: local.catalog(hw), tiers: local.TIERS, teams: local.teams(hw), job: starter.state(), team: pr.localTeam || null }); }
+  if (p === '/api/local/pull' && m === 'POST') { const c = local.CATALOG.find((x) => x.model === b.model); if (!c) return bad(res, 'Unknown model.'); r = starter.install(user.id, [c.model], c.name, () => refreshLocal(true)); if (r.error) return bad(res, r.error); return ok(res); }
+  if (p === '/api/local/team' && m === 'POST') {
+    const tm = local.teams(starter.hardware()).find((x) => x.id === b.id); if (!tm) return bad(res, 'That setup doesn’t fit this computer any more.');
+    const uid = user.id;
+    r = starter.install(uid, [tm.lead, tm.helper].filter(Boolean), tm.name, async () => {
+      await refreshLocal(true);
+      const prof = store.get().profiles[uid]; prof.prefs = prof.prefs || {};
+      prof.prefs.localTeam = { name: tm.name, lead: 'ollama:' + tm.lead, helper: tm.helper ? 'ollama:' + tm.helper : '', helpers: tm.helpers };
+      if (!prof.prefs.defaultEngine || !engines.valid(prof.prefs.defaultEngine, uid)) prof.prefs.defaultEngine = 'ollama:' + tm.lead;
+      store.save();
+    }, tm.helper ? `${tm.name} ready. Turn on “Run as a swarm” on any step and pick “Use my local team”.` : `${tm.name} ready.`);
+    if (r.error) return bad(res, r.error); return ok(res);
+  }
 
   // ---- folders ----
   if (p === '/api/folders' && m === 'GET') return ok(res, { folders: db.folders.filter((f) => f.userId === user.id), home: os.homedir(), sep: path.sep });
@@ -431,7 +443,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {

@@ -351,4 +351,16 @@ body.picking,body.picking *{cursor:crosshair!important}
 .brain:hover:not(:disabled){border-color:color-mix(in srgb,var(--a) 40%,transparent)}
 .brain.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 9%,transparent);box-shadow:0 0 0 1px var(--a) inset}
 .brain:disabled{opacity:.45;cursor:not-allowed}
-.starter svg{width:16px;height:16px;vertical-align:-3px}
+.scan-ico{display:inline-flex;vertical-align:-3px}.scan-ico svg{width:16px;height:16px}
+/* Local AI catalog and team setups */
+.lteams,.lmodels{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.lteam,.lmodel{gap:8px}
+.lteam.swarm{border-color:color-mix(in srgb,var(--a) 35%,transparent)}
+.lmodel.dim{opacity:.55}
+.lt-diagram{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--a) 6%,transparent);flex-wrap:wrap}
+.lt-lead,.lt-helpers{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.lt-diagram em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--mut)}
+.lt-arrow{color:var(--a)}
+.lt-helpers{flex-direction:column}.lt-helpers{display:grid;grid-template-columns:repeat(6,10px);gap:4px;align-items:center}
+.lt-helpers i{width:10px;height:10px;border-radius:50%;background:var(--a);opacity:.8}
+.lt-helpers em{grid-column:1/-1}

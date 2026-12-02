@@ -129,7 +129,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
-  S_es.addEventListener('starter', (e) => { ST.job = JSON.parse(e.data); starterPaint(); if (ST.job.done && !ST.job.error) { toast('Starter brain ready. Milo can talk now.'); S.cache.eng = null; S.cache.engAt = 0; setTimeout(() => softRefresh(), 400); } });
+  S_es.addEventListener('starter', (e) => { ST.job = JSON.parse(e.data); starterPaint(); if (ST.job.done && !ST.job.error) { toast(ST.job.msg || 'Ready.'); S.cache.eng = null; S.cache.engAt = 0; setTimeout(() => softRefresh(), 400); } });
   S_es.addEventListener('talk', (e) => talkEvent(JSON.parse(e.data)));
   S_es.addEventListener('routine', (e) => { const d = JSON.parse(e.data); toast(`${d.project}: routine “${d.routine}” ${d.result === 'started' ? 'started' : d.result === 'skipped' ? 'skipped' : 'couldn\u2019t start'}. ${d.note || ''}`); });
   S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error && !ST.job) { toast(d.model + ' installed.'); softRefresh(); } });
@@ -514,7 +514,7 @@ async function vProject(id, tab) {
   const tabs = [['flow', 'Workflow'], ['tasks', 'Steps list'], ['reports', 'Reports'], ['routines', 'Routines'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['github', 'GitHub'], ['sync', 'Sync']];
   let body = '';
   if (tab === 'flow') {
-    body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, pref: prefEngine(eng), runs });
+    body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, pref: prefEngine(eng), runs, team: (() => { const tm = (S.user.prefs || {}).localTeam; return tm && tm.helper && installed.some((x) => x.id === tm.lead) && installed.some((x) => x.id === tm.helper) ? tm : null; })() });
   } else if (tab === 'tasks') {
     body = `<section class="pn col"><div class="spread"><span class="lb">TASK BOARD</span><span style="display:flex;align-items:center;gap:10px"><span class="small">Start the next task automatically when a handoff arrives</span>${sw(p.auto, `data-act="proj-auto" data-id="${p.id}" data-v="${p.auto ? 0 : 1}" aria-label="Auto-start next tasks"`)}</span></div>
     ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr data-step="${t.id}"><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.swarm && t.swarm.on ? ` <span class="tag" style="color:var(--a)">SWARM ×${t.swarm.helpers}</span>` : ''}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}${t.control ? ' <span class="tag" style="color:var(--red)">CONTROLS PC</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
@@ -714,15 +714,20 @@ function starterCard() {
   const pick = sc ? sc.list.find((b) => b.id === ST.pick) || sc.list[0] : null;
   const opt = (b) => `<button type="button" class="brain${b.id === ST.pick ? ' on' : ''}" data-act="starter-pick" data-v="${b.id}" ${b.fit === 'no' || busy ? 'disabled' : ''}><span class="spread"><b>${h(b.name)}</b>${b.id === sc.recommend ? '<span class="tag" style="color:var(--a)">BEST FOR YOU</span>' : ''}</span><span class="muted small">${h(b.good)}</span><span class="mono small"><span class="${FIT[b.fit][1]}" style="${FIT[b.fit][1] ? '' : 'color:var(--amber)'}">${FIT[b.fit][0]}</span> · ${b.gb} GB</span></button>`;
   return `<div class="card starter" id="starterBox" style="gap:12px"><div><b>Starter brain</b> <span class="tag" style="color:var(--a)">FREE</span><br><span class="muted small">A small AI that runs on this computer. Private, no account, works offline. Good for questions, chats and talk mode. Big project work still needs one of the options below.</span></div>
-    ${sc ? `<span class="small">${svg('M4 5h16v11H4zM8 20h8M12 16v4')} <b>Scanned:</b> ${h(sc.computer)}</span><div class="brains">${sc.list.map(opt).join('')}</div>` : ''}
+    ${sc ? `<span class="small"><span class="scan-ico">${svg('M4 5h16v11H4zM8 20h8M12 16v4')}</span> <b>Scanned:</b> ${h(sc.computer)}</span><div class="brains">${sc.list.map(opt).join('')}</div>` : ''}
     ${busy ? '' : `<div><button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : `Set up ${pick ? h(pick.name) + ' brain (' + pick.gb + ' GB)' : 'the starter brain'}`}</button></div>`}
     ${j ? `<div class="col" style="gap:6px"><span class="small ${j.error ? '' : 'okc'}" style="${j.error ? 'color:var(--amber)' : ''}" id="starterMsg">${h(j.msg || '')}</span>${busy && j.step === 'download' ? `<div class="pbar"><i id="starterBar" style="width:${j.pct || 0}%"></i></div>` : ''}</div>` : ''}</div>`;
+}
+function localJobHtml() {
+  const j = ST.job; if (!j) return '';
+  return `<div class="col" style="gap:6px"><span class="small ${j.error ? '' : 'okc'}" style="${j.error ? 'color:var(--amber)' : ''}">${h(j.msg || '')}</span>${!j.done && j.step === 'download' ? `<div class="pbar"><i style="width:${j.pct || 0}%"></i></div>` : ''}</div>`;
 }
 async function starterGo() {
   try { await api('/api/starter', { method: 'POST', body: { brain: ST.pick } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; starterPaint(); } catch (e) { toast(e.message); }
 }
 function starterPaint() {
   const box = document.getElementById('starterBox'); if (box) box.outerHTML = starterCard();
+  const lj = document.getElementById('localJob'); if (lj) { lj.innerHTML = localJobHtml(); if (ST.job && ST.job.done && route()[1] === 'local') softRefresh(); }
   const m = document.querySelector('[data-hp-starter]'); if (m) m.textContent = ST.job ? ST.job.msg : '';
 }
 
@@ -937,14 +942,26 @@ async function vSettings(tab) {
     <div class="spread"><span><b>GitHub CLI</b><br><span class="muted small">${e.git.gh ? (e.git.ghUser ? `Signed in as ${h(e.git.ghUser)}.` : 'Installed, not signed in yet.') : 'Signs this computer in to GitHub so pushing and your repo list just work.'} <a href="#/settings/repos">GitHub repos</a></span></span>${e.git.gh ? (e.git.ghUser ? '<span class="mono small okc">\u2713 READY</span>' : (REMOTE ? '' : '<button class="btn sm" data-act="tool-login" data-v="gh">Sign in to GitHub</button>')) : toolBtn(inst, 'gh')}</div>${toolLog(inst, 'gh')}
     <div class="spread"><span><b>Computer control</b><br><span class="muted small">Lets Claude Code, Codex and Gemini CLI use the screen, mouse and keyboard when a task allows it.</span></span>${e.control.enabled && e.control.ready ? '<span class="mono small okc">✓ ON</span>' : S.user.role === 'admin' && !REMOTE ? '<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/settings/control">Set up</a>' : '<span class="mono small" style="color:var(--mut)">OFF</span>'}</div></section>`;
   } else if (tab === 'local') {
-    const l = await api('/api/local');
-    const rec = l.recommend;
-    body = `<section class="pn col" style="gap:8px"><span class="lb okc">FREE MODELS ON THIS COMPUTER</span><span class="muted small">Local models run through Ollama, a free app. They cost nothing per use and keep private data on your machine.</span>
-    <span class="small" style="color:#9FD8E8">${l.gpu.name ? `Detected: ${h(l.gpu.name)}${l.gpu.vramGB ? ` · about ${l.gpu.vramGB} GB ${l.gpu.shared ? 'shared memory' : 'of graphics memory'}` : ''}` : 'Couldn’t read the graphics card.'} · ${l.gpu.ramGB} GB system memory</span>
-    <span class="small">Ollama: ${l.running ? '<span class="okc">✓ running</span>' : l.installed ? '<span style="color:var(--amber)">installed but not open. Open the Ollama app.</span>' : `<span style="color:var(--amber)">not installed.</span> ${canInstall() ? '<button class="btn sm" data-act="tool-install" data-v="ollama">Install Ollama</button>' : `<a href="${l.download}" target="_blank" rel="noopener noreferrer">Download Ollama \u2197</a>`} Then open the Ollama app once.`}</span>${REMOTE ? '' : await (async () => { try { return toolLog(await api('/api/install'), 'ollama'); } catch { return ''; } })()}</section>
-    <div class="grid">${l.sizes.map((s) => { const have = l.models.some((m) => m.name === s.model || m.name.startsWith(s.model)); return `<section class="pn col" style="gap:8px;${s.id === rec ? 'border-color:color-mix(in srgb,var(--a) 50%,transparent)' : ''}"><div class="spread"><span class="tag okc">${s.label.toUpperCase()}</span><span class="mono small" style="color:var(--mut)">${s.gb} GB DOWNLOAD</span></div>${s.id === rec ? '<span class="tag" style="align-self:flex-start;color:#03201C;background:var(--a);border-color:var(--a)">BEST FIT FOR THIS COMPUTER</span>' : ''}<span class="hd" style="font-size:19px">${h(s.name)}</span><span class="muted small">${h(s.good)}</span><span class="mono small" style="color:#9FD8E8">Needs about ${s.needs} GB of graphics memory</span>
-      ${have ? '<span class="mono small okc">✓ INSTALLED</span>' : `<button class="btn sm" data-act="pull" data-v="${h(s.model)}" ${l.running ? '' : 'disabled'}>Install</button><span class="mono small" id="pull-${s.model.replace(/[^\w]/g, '_')}" style="color:var(--mut)">${l.running ? '' : 'Open Ollama first'}</span>`}</section>`; }).join('')}</div>
-    ${l.models.length ? `<section class="pn col"><span class="lb">INSTALLED MODELS</span>${l.models.map((m) => `<div class="spread small"><span class="mono">${h(m.name)}</span><span class="mono" style="color:var(--mut)">${m.sizeGB} GB</span></div>`).join('')}</section>` : ''}`;
+    const l = await api('/api/local'); ST.job = l.job && !(l.job.done && !l.job.error) ? l.job : ST.job;
+    const have = (m) => l.models.some((x) => x.name === m || x.name === m + ':latest');
+    const busy = ST.job && !ST.job.done;
+    const FITL = { great: ['Runs great here', 'okc'], ok: ['Runs fine here', 'okc'], slow: ['Works here, but slowly', 'amb'], no: ['Too big for this computer', 'amb'] };
+    const fitTag = (f) => `<span class="mono small ${FITL[f][1] === 'okc' ? 'okc' : ''}" style="${FITL[f][1] === 'amb' ? 'color:var(--amber)' : ''}">${FITL[f][0]}</span>`;
+    const name = (m) => (l.catalog.find((c) => c.model === m) || { name: m }).name;
+    const teamCard = (tm) => { const got = have(tm.lead) && (!tm.helper || have(tm.helper)); const mine = l.team && l.team.lead === 'ollama:' + tm.lead && l.team.helper === (tm.helper ? 'ollama:' + tm.helper : '');
+      return `<div class="card lteam${tm.helper ? ' swarm' : ''}"><span class="spread"><b>${h(tm.name)}</b>${fitTag(tm.fit)}</span>
+      <div class="lt-diagram">${tm.helper ? `<span class="lt-lead">${h(name(tm.lead))}<em>leads</em></span><span class="lt-arrow">→</span><span class="lt-helpers">${Array.from({ length: tm.helpers }, () => '<i></i>').join('')}<em>${tm.helpers} × ${h(name(tm.helper))}</em></span>` : `<span class="lt-lead">${h(name(tm.lead))}<em>does it all</em></span>`}</div>
+      <span class="muted small">${h(tm.note)}</span><span class="mono small" style="color:var(--mut)">${tm.gb} GB total download</span>
+      ${mine && got ? '<span class="mono small okc">✓ SET UP</span>' : got && !tm.helper ? '<span class="mono small okc">✓ INSTALLED</span>' : `<div><button class="btn sm" data-act="local-team" data-v="${tm.id}" ${busy || REMOTE ? 'disabled' : ''}>${got ? 'Use this team' : 'Download and set up'}</button></div>`}</div>`; };
+    const modelCard = (c) => `<div class="card lmodel${c.fit === 'no' ? ' dim' : ''}"><span class="spread"><b>${h(c.name)}</b><span class="mono small" style="color:var(--mut)">${c.gb} GB</span></span><span class="mono small" style="color:var(--mut)">${h(c.maker)}${c.moe ? ' · light on memory' : ''}</span><span class="muted small">${h(c.good)}</span>${fitTag(c.fit)}
+      ${have(c.model) ? '<span class="mono small okc">✓ INSTALLED</span>' : `<div><button class="btn2 sm" data-act="local-pull" data-v="${h(c.model)}" ${busy || REMOTE || c.fit === 'no' ? 'disabled' : ''}>Download</button></div>`}</div>`;
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">FREE AI ON THIS COMPUTER</span><span class="muted small">These run on your own computer through Ollama, a free app ${h(sysName())} sets up for you. No account, no per-use cost, and private files never leave your machine. Big paid AIs are still better at hard work. These cover the rest for free.</span>
+      <span class="small"><span class="scan-ico">${svg('M4 5h16v11H4zM8 20h8M12 16v4')}</span> <b>Scanned:</b> ${h(l.computer)}${l.gpu.shared ? ' (memory shared with the graphics)' : ''} · Ollama ${l.running ? '<span class="okc">running</span>' : l.installed ? '<span style="color:var(--amber)">installed, not running</span>' : '<span class="muted">not installed yet: the first download installs it</span>'}</span>
+      <div id="localJob">${localJobHtml()}</div></section>
+    ${l.teams.length ? `<section class="col" style="gap:10px"><span class="lb">SUGGESTED FOR THIS COMPUTER</span><div class="lteams">${l.teams.map(teamCard).join('')}</div>
+      <span class="muted small">A swarm team runs one strong model as the lead and several small copies as helpers, all on this computer. The lead plans and checks, the helpers do the pieces at the same time. Use it on any workflow step: turn on <b>Run as a swarm</b> and press <b>Use my local team</b>.</span></section>` : ''}
+    ${l.tiers.map(([k, label, sub]) => { const list = l.catalog.filter((c) => c.tier === k); return list.length ? `<section class="col" style="gap:10px"><span class="spread"><span class="lb">${h(label.toUpperCase())}</span><span class="muted small">${h(sub)}</span></span><div class="lmodels">${list.map(modelCard).join('')}</div></section>` : ''; }).join('')}
+    ${l.models.length ? `<section class="pn col"><span class="lb">INSTALLED</span>${l.models.map((m) => `<div class="spread small"><span class="mono">${h(m.name)}</span><span class="mono" style="color:var(--mut)">${m.sizeGB} GB</span></div>`).join('')}</section>` : ''}`;
   } else if (tab === 'files') {
     const f = await api('/api/folders');
     body = `<section class="pn col"><span class="lb okc">FOLDERS ${h(sysName().toUpperCase())} CAN USE</span><span class="muted small">${h(sysName())} only sees folders you add here. Projects can only be created inside a read & write folder.</span>
@@ -1374,6 +1391,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
     else if (a === 'starter-go') starterGo();
+    else if (a === 'local-pull' || a === 'local-team') { b.disabled = true; try { await api(a === 'local-pull' ? '/api/local/pull' : '/api/local/team', { method: 'POST', body: a === 'local-pull' ? { model: d.v } : { id: d.v } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; render(true); } catch (e) { toast(e.message); b.disabled = false; } }
     else if (a === 'starter-pick') { ST.pick = d.v; starterPaint(); }
     else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
