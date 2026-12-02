@@ -1,0 +1,143 @@
+// Milo on top: a small always-on-top Milo window (Chrome and Edge "picture-in-picture" windows) that floats
+// over every app. Say "Hey Milo…" or press the mic. Share your screen with it and it can answer
+// "what am I looking at?", or watch a video with you and explain how to do what it shows.
+// Milo only sees your screen while you share it (the browser shows that it's shared), and only sends
+// screenshots to your AI when you ask something.
+const WAKE = /\b(hey|hi|okay|ok|yo)?\s*,?\s*(milo|mylo|my low|mi lo)\b[\s,.:!?]*/i;
+const WATCH = /\b(watch|keep an eye|follow along|look at this video|watch this)\b/i;
+const STOPWATCH = /\b(stop watching|done|that'?s it|explain|what did (you|it) (see|show)|how do (i|you) do (this|that)|summari[sz]e)\b/i;
+const SCREEN = /\b(look|looking|see|screen|this|that|here|page|video|read|explain|error|window|picture|image)\b/i;
+
+export function makeOverlay(ctx) {
+  const { api, toast, orbHtml, appCss, classicCss, onEvent } = ctx;
+  const OV = { win: null, stream: null, video: null, state: 'idle', reply: '', heard: '', frames: [], watchStart: 0, timer: 0, rec: null, wake: true, awaiting: false, voice: true };
+
+  const say = (text, done) => {
+    if (!OV.voice || !('speechSynthesis' in window)) { if (done) done(); return; }
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.04; u.onend = () => done && done(); u.onerror = () => done && done(); speechSynthesis.speak(u); setTimeout(() => done && done(), Math.min(20000, 1500 + text.length * 70)); } catch { if (done) done(); }
+  };
+  const set = (state, extra = {}) => { Object.assign(OV, extra); OV.state = state; paint(); };
+
+  // ---- screen ----
+  async function share() {
+    try {
+      OV.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 2 }, audio: false });
+      OV.video = document.createElement('video'); OV.video.muted = true; OV.video.playsInline = true; OV.video.srcObject = OV.stream; await OV.video.play();
+      OV.stream.getVideoTracks()[0].addEventListener('ended', () => { stopWatch(false); OV.stream = null; OV.video = null; paint(); });
+      paint(); say('I can see your screen now.');
+    } catch { toast('Screen sharing was cancelled.'); }
+  }
+  function unshare() { if (OV.stream) OV.stream.getTracks().forEach((t) => t.stop()); OV.stream = null; OV.video = null; stopWatch(false); paint(); }
+  function frame() {
+    const v = OV.video; if (!v || !v.videoWidth) return '';
+    const scale = Math.min(1, 1280 / v.videoWidth); const c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.62);
+  }
+
+  // ---- watching ----
+  function startWatch() {
+    if (!OV.stream) { say('Share your screen with me first, then I can watch.'); set('idle', { reply: 'Press Share screen, then ask me to watch.' }); return; }
+    OV.frames = []; OV.watchStart = Date.now();
+    clearInterval(OV.timer);
+    OV.timer = setInterval(() => { const f = frame(); if (f) { OV.frames.push({ at: Date.now(), f }); if (OV.frames.length > 60) OV.frames.splice(0, OV.frames.length - 60); } if (Date.now() - OV.watchStart > 10 * 60000) stopWatch(true, 'Explain what happened and how to do it.'); }, 4000);
+    set('watching', { reply: '' }); say('Yes, watching.');
+  }
+  function stopWatch(ask, question) {
+    if (!OV.timer) return;
+    clearInterval(OV.timer); OV.timer = 0;
+    if (!ask) { set('idle'); return; }
+    const fr = OV.frames; const pickN = Math.min(8, fr.length);
+    const chosen = pickN ? Array.from({ length: pickN }, (_, i) => fr[Math.round(i * (fr.length - 1) / Math.max(1, pickN - 1))].f) : [];
+    const last = frame(); if (last && chosen.length < 8) chosen.push(last);
+    send(question || 'Explain what you watched, and how I do it step by step.', chosen, 'watch', (Date.now() - OV.watchStart) / 1000);
+  }
+
+  // ---- asking ----
+  async function send(question, images, mode = 'look', seconds = 0) {
+    set('thinking', { heard: question, reply: '' });
+    if (mode !== 'watch') say('Yes, thinking.');
+    try { await api('/api/look', { method: 'POST', body: { question, images, mode, seconds } }); }
+    catch (e) { set('idle', { reply: e.message }); say(e.message); }
+  }
+  function command(text) {
+    const t = text.trim(); if (!t) return;
+    if (OV.state === 'watching') { if (STOPWATCH.test(t) || t.length > 12) stopWatch(true, t); return; }
+    if (OV.state === 'thinking') { say('Yes, still thinking.'); return; }
+    if (WATCH.test(t)) { startWatch(); return; }
+    const img = OV.stream && SCREEN.test(t) ? frame() : '';
+    if (!OV.stream && /\b(what am i looking at|my screen|on screen|this video|this page)\b/i.test(t)) { set('idle', { reply: 'Press Share screen so I can see it.' }); say('Share your screen with me first, then ask again.'); return; }
+    send(t, img ? [img] : []);
+  }
+
+  // ---- voice: "Hey Milo…" ----
+  function listen() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Voice needs Chrome or Edge. You can still type.'); return; }
+    if (OV.rec) return;
+    const rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i]; const txt = r[0].transcript;
+        if (!r.isFinal) { if (OV.awaiting || WAKE.test(txt)) { OV.heard = txt.replace(WAKE, ''); paint(); } continue; }
+        if (OV.awaiting) { OV.awaiting = false; command(txt); continue; }
+        const m = txt.match(WAKE);
+        if (m) { const rest = txt.slice(m.index + m[0].length).trim(); if (rest.length > 2) command(rest); else { OV.awaiting = true; set(OV.state === 'idle' ? 'listening' : OV.state); say('Yes?'); setTimeout(() => { if (OV.awaiting) { OV.awaiting = false; if (OV.state === 'listening') set('idle'); } }, 8000); } }
+      }
+    };
+    rec.onend = () => { OV.rec = null; if (OV.win && OV.wake) setTimeout(listen, 400); };
+    rec.onerror = (e) => { if (e.error === 'not-allowed') { OV.wake = false; toast('Milo needs microphone access to hear “Hey Milo”.'); paint(); } };
+    try { rec.start(); OV.rec = rec; } catch {}
+  }
+  function quiet() { OV.wake = false; if (OV.rec) { try { OV.rec.stop(); } catch {} OV.rec = null; } paint(); }
+
+  // ---- the floating window ----
+  const LABEL = { idle: 'Say “Hey Milo”', listening: 'Listening…', watching: 'Watching', thinking: 'Thinking…', speaking: 'Speaking' };
+  function paint() {
+    const w = OV.win; if (!w) return; const d = w.document;
+    const root = d.getElementById('ov'); if (!root) return;
+    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    root.className = 'ov s-' + OV.state;
+    root.innerHTML = `<div class="ov-orb">${orbHtml(OV.state === 'idle' ? 92 : 104)}</div>
+      <div class="ov-state mono">${esc(LABEL[OV.state] || '')}${OV.state === 'watching' ? ` · ${Math.round((Date.now() - OV.watchStart) / 1000)}s` : ''}</div>
+      ${OV.heard && OV.state !== 'idle' ? `<div class="ov-heard">“${esc(OV.heard)}”</div>` : ''}
+      ${OV.reply ? `<div class="ov-reply">${esc(OV.reply)}</div>` : ''}
+      <form class="ov-ask" data-ov-form><input name="q" placeholder="Ask about your screen…" aria-label="Ask Milo" autocomplete="off"><button aria-label="Send">↑</button></form>
+      <div class="ov-row">
+        <button data-ov="mic" class="${OV.wake ? 'on' : ''}" title="${OV.wake ? 'Listening for “Hey Milo”. Click to stop.' : 'Listen for “Hey Milo”'}">${OV.wake ? 'Mic on' : 'Mic off'}</button>
+        <button data-ov="share" class="${OV.stream ? 'on' : ''}">${OV.stream ? 'Stop sharing' : 'Share screen'}</button>
+        <button data-ov="watch" ${OV.stream ? '' : 'disabled'}>${OV.state === 'watching' ? 'Explain' : 'Watch'}</button>
+      </div>`;
+  }
+
+  async function open() {
+    if (!('documentPictureInPicture' in window)) { toast('Milo on top needs Chrome or Edge on a computer.'); return; }
+    if (OV.win) { OV.win.focus(); return; }
+    const w = await documentPictureInPicture.requestWindow({ width: 300, height: 400 });
+    OV.win = w;
+    const d = w.document; d.title = 'Milo';
+    for (const href of [appCss, classicCss]) { const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = href; d.head.appendChild(l); }
+    d.documentElement.className = document.documentElement.className; d.body.className = 'ovbody';
+    d.body.innerHTML = '<main id="ov" class="ov"></main>';
+    d.body.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ov]'); if (!b) return;
+      const a = b.dataset.ov;
+      if (a === 'share') { if (OV.stream) unshare(); else share(); }
+      else if (a === 'mic') { if (OV.wake) quiet(); else { OV.wake = true; listen(); paint(); } }
+      else if (a === 'watch') { if (OV.state === 'watching') stopWatch(true); else startWatch(); }
+    });
+    d.body.addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value; e.target.reset(); command(q); });
+    w.addEventListener('pagehide', () => { quiet(); unshare(); OV.win = null; OV.state = 'idle'; OV.wake = true; });
+    setInterval(() => { if (OV.state === 'watching') paint(); }, 1000);
+    OV.wake = true; listen(); paint();
+  }
+
+  // Answers come back as 'look' events.
+  onEvent('look', (d) => {
+    if (!OV.win) return;
+    if (d.state === 'reply') { set('speaking', { reply: d.text }); say(d.text, () => { if (OV.state === 'speaking') set('idle'); }); }
+  });
+
+  return { open, isOpen: () => !!OV.win };
+}

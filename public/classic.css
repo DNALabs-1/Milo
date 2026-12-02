@@ -111,3 +111,8 @@ html.classic .mgprompt { border-color: var(--line); }
 html.classic .mgdrop { border-color: var(--line); }
 html.classic .mgdrop svg { color: var(--ink); }
 html.classic .mgdrop:hover, html.classic .mgdrop.over { background: rgba(127,127,127,0.07); border-color: var(--ink); }
+html.classic .mh-tab { background: var(--surf); border-color: var(--line); }
+html.classic .ovbody { background: var(--bg); }
+html.classic .ov-state { color: var(--ink); }
+html.classic .ov-ask input, html.classic .ov-ask button, html.classic .ov-row button { border-color: var(--line); }
+html.classic .ov-row button.on { background: rgba(127,127,127,0.12); border-color: var(--ink); }

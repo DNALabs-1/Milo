@@ -33,6 +33,7 @@ import * as cloud from './lib/cloud.js';
 import * as web from './lib/web.js';
 import * as home from './lib/home.js';
 import * as migrate from './lib/migrate.js';
+import * as look from './lib/look.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -58,10 +59,10 @@ const ok = (res, body = { ok: true }) => send(res, 200, body);
 const bad = (res, msg, extra = {}) => send(res, 400, { error: msg, ...extra });
 function cookies(req) { const o = {}; (req.headers.cookie || '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1)); }); return o; }
 function setSession(res, token) { res.setHeader('Set-Cookie', `jsid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}`); }
-function body(req) {
+function body(req, max = 2e6) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > 2e6) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
+    req.on('data', (c) => { size += c.length; if (size > max) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}); } catch { resolve({}); } });
     req.on('error', reject);
   });
@@ -135,7 +136,7 @@ async function api(req, res, url, user, token, preBody) {
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
   const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
-  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req);
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' ? 24e6 : 2e6);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -299,6 +300,7 @@ async function api(req, res, url, user, token, preBody) {
     else if (act === 'ask') r = migrate.askOldChat(user.id, mid);
     else if (act === 'handoff') r = migrate.pasteHandoff(user.id, mid, b.text);
     else if (act === 'find') r = migrate.findPack(user.id, mid);
+    else if (act === 'gather') r = migrate.gather(user.id, mid);
     else if (act === 'plan') r = migrate.plan(user.id, mid);
     else if (act === 'drive') r = await migrate.drive(user.id, mid, !!b.skip);
     else if (act === 'github') r = migrate.github(user.id, mid, b);
@@ -309,6 +311,8 @@ async function api(req, res, url, user, token, preBody) {
   }
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/github$/)) && m === 'GET') return ok(res, migrate.githubInfo(user.id, mm[1]));
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)$/)) && m === 'DELETE') { migrate.remove(user.id, mm[1]); return ok(res); }
+  if (p === '/api/look' && m === 'POST') { r = look.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), pick: ((store.get().profiles[user.id] || {}).prefs || {}).visionEngine || '' });
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
   if (p === '/api/perms' && m === 'POST') { web.setPerms(user.id, b); return ok(res, { perms: web.perms(user.id) }); }
   if (p === '/api/milo-folder' && m === 'POST') { r = home.setup(user.id, b.path); if (r.error) return bad(res, r.error); return ok(res, r); }
@@ -489,7 +493,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
@@ -549,6 +553,7 @@ server.listen(PORT, HOST, () => {
 });
 updater.start();
 cloud.startIdleWatch();
+migrate.watchInbox();
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE' && (process.env.MILO_RESTART || UPDATED) && (listenTries = (listenTries || 0) + 1) < 40) { setTimeout(() => server.listen(PORT, HOST), 500); return; } // the old copy is still closing
   if (e.code === 'EADDRINUSE') { console.log(`\n  Milo is already running. Opening it...\n`); if (process.argv.includes('--open')) sys.openUrl(`http://localhost:${PORT}`); setTimeout(() => process.exit(0), 1500); }

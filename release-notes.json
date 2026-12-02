@@ -10,5 +10,12 @@
     "Bring projects in from web chats: Milo asks ChatGPT, Claude or Gemini to pack the whole project into one zip with an index, then files every file into the right folder.",
     "Projects spread across several chats: drop one zip per chat into the same project.",
     "Shows what still needs downloading by hand, and leaves out anything that looks like a password or key."
+  ],
+  "1.2.0": [
+    "Milo on top: a small Milo window that floats over every app. Say \u201cHey Milo\u201d, share your screen and ask what you\u2019re looking at, or have it watch a video and explain the steps.",
+    "Pick the AI for every chat: a menu on New chat, in each chat and in the top bar.",
+    "Move the Milo orb anywhere by dragging it, or hide it.",
+    "Bring projects in: Claude Code can gather every file of a project from anywhere on your computer into one folder, and Milo files it. Anything named milo-export in Milo/Inbox is filed by itself.",
+    "More AIs: Meta Muse (API key and the open Muse Glimmer model), Kimi K3, GLM-5.3 and DeepSeek V4 Pro through Ollama, and Qwen3.5 122B."
   ]
 }

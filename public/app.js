@@ -3,6 +3,7 @@
 // phone web app (talking to the computer through the encrypted relay).
 import { Relay } from './relay-client.js';
 import { flowHtml, mountFlow, flowBusy } from './flow.js';
+import { makeOverlay } from './overlay.js';
 const REMOTE = !!window.MILO_REMOTE;
 const $app = document.getElementById('app');
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem('milo.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('milo.' + k) : localStorage.setItem('milo.' + k, JSON.stringify(v)); } catch {} } };
@@ -32,6 +33,9 @@ function engOptions(list, sel) {
   for (const e of list) (groups[e.kind] = groups[e.kind] || []).push(e);
   return Object.keys(KIND).filter((k) => groups[k]).map((k) => `<optgroup label="${h(KIND[k])}">${groups[k].map((e) => `<option value="${h(e.id)}" ${e.id === sel ? 'selected' : ''}>${h(e.name)}</option>`).join('')}</optgroup>`).join('');
 }
+// The engine new chats start with: the last one picked in a New chat menu, else the default.
+function newEngine(eng) { let v = ''; try { v = localStorage.getItem('milo-new-engine') || ''; } catch {} const l = eng.list || []; return l.some((e) => e.id === v) ? v : prefEngine(eng); }
+function setNewEngine(v) { try { localStorage.setItem('milo-new-engine', v); } catch {} }
 function prefEngine(eng) { const pref = (S.user.prefs || {}).defaultEngine; const l = eng.list || []; return (l.find((e) => e.id === pref) || l[0] || {}).id || ''; }
 
 // ---------- helpers ----------
@@ -94,6 +98,10 @@ async function boot() {
 
 // ---------- updates ----------
 const UP = { s: null, hide: '', loaded: false };
+// Milo on top (the always-on-top pop-out window)
+const EVX = {};
+const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); } });
+function overlayOpen() { OVL.open().catch((e) => toast(e.message)); }
 try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
 async function updLoad() {
   UP.loaded = true;
@@ -117,7 +125,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -151,6 +159,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
+  S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
   S_es.addEventListener('permission', (e) => permAsk(JSON.parse(e.data)));
   S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); toast(d.text, 12000); });
@@ -252,6 +261,7 @@ function shell(view, inner) {
     ${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Switch computer"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}<span class="mono" style="font-size:11px;letter-spacing:.18em;color:var(--a)">${S.mic ? 'LISTENING' : 'READY'}</span>
     <label for="cmdIn" class="sr">Talk to ${h(sysName())}</label>
     <input id="cmdIn" name="text" placeholder="Talk to ${h(sysName())}: ask anything, or start a chat">
+    ${S.lastEng && (S.lastEng.list || []).length > 1 ? `<label class="sr" for="cmdE">Engine</label><select id="cmdE" name="engine" class="engsel cmdeng" data-change="cmd-engine" title="Which AI answers">${engOptions(S.lastEng.list, newEngine(S.lastEng))}</select>` : ''}
     <button type="button" class="mic${S.mic ? ' live' : ''}" data-act="mic" aria-label="${S.mic ? 'Stop listening' : 'Speak'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </form>
   ${inner}
@@ -404,23 +414,23 @@ async function vHome() {
 }
 
 // ---------- chats ----------
-async function engineChoices() { if (!S.cache.eng || Date.now() - S.cache.engAt > 60000) { S.cache.eng = await api('/api/engines'); S.cache.engAt = Date.now(); } return S.cache.eng; }
+async function engineChoices() { if (!S.cache.eng || Date.now() - S.cache.engAt > 60000) { S.cache.eng = await api('/api/engines'); S.cache.engAt = Date.now(); S.lastEng = S.cache.eng; } return S.cache.eng; }
 async function vChats(id) {
   const [{ chats }, eng, prj] = await Promise.all([api('/api/chats'), engineChoices(), api('/api/projects')]);
   const installed = eng.list || [];
   let chat = null;
   if (id) { try { chat = (await api('/api/chats/' + id)).chat; } catch {} }
-  const list = `<section class="pn col" style="flex:1 1 240px;min-width:0;gap:8px"><button class="btn" data-act="chat-new" style="border-radius:10px" ${installed.length ? '' : 'disabled'}>New chat</button><span class="lb" style="margin-top:6px">CHATS</span>
+  const list = `<section class="pn col" style="flex:1 1 240px;min-width:0;gap:8px"><div class="newchat"><button class="btn" data-act="chat-new" style="border-radius:10px" ${installed.length ? '' : 'disabled'}>New chat</button>${installed.length ? `<label class="sr" for="chNewE">Engine for new chats</label><select id="chNewE" class="inp engsel" data-change="new-engine" title="Engine for new chats">${engOptions(installed, newEngine(eng))}</select>` : ''}</div><span class="lb" style="margin-top:6px">CHATS</span>
     ${chats.length ? chats.map((c) => `<a href="#/chats/${c.id}" class="card" style="text-decoration:none;color:var(--ink);${chat && chat.id === c.id ? 'border-color:color-mix(in srgb,var(--a) 55%,transparent)' : ''}"><span style="font-weight:500">${h(c.title)}</span><span class="mono" style="font-size:10px;color:var(--mut)">${h(ENG[c.engine])}${c.saved ? ' · SAVED' : ''} · ${ago(c.updatedAt)}</span></a>`).join('') : '<span class="muted small">No chats yet.</span>'}</section>`;
   if (!installed.length) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">No engine connected yet</span><span class="muted small">Connect any engine: Claude Code, Codex or Gemini CLI on this computer, a local model, or an API key (Grok, Gemini, ChatGPT and more).</span><a href="#/settings/engines" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Connect an engine</a></div></section></div>`;
   if (!chat) return `<div class="row">${list}<section class="pn" style="flex:3 1 480px"><div class="empty"><span class="hd" style="font-size:18px">Start a chat</span><span class="muted small">Pick a chat on the left, press New chat, or just type in the bar at the top.</span></div></section></div>`;
   const pending = chat.messages.find((m) => m.pending);
   return `<div class="row">${list}<section class="pn col" style="flex:3 1 480px;min-width:0;gap:12px">
   <div class="spread"><span class="hd" style="font-size:20px">${h(chat.title)}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="tt-from-chat" data-id="${chat.id}" title="Send this conversation to several AIs to pressure-test it">Think Tank</button><button class="btn2 sm" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="btn-danger" data-act="chat-del" data-id="${chat.id}">Delete</button></div></div>
-  <div class="row" style="gap:10px"><div class="field" style="flex:1 1 200px"><label class="lb" for="chE">ENGINE</label><select id="chE" class="inp" data-change="chat-engine" data-id="${chat.id}">${engOptions(installed, chat.engine)}</select></div>
-  <div class="field" style="flex:1 1 200px"><label class="lb" for="chP">PROJECT KNOWLEDGE</label><select id="chP" class="inp" data-change="chat-project" data-id="${chat.id}"><option value="">Not in a project</option>${prj.projects.map((p) => `<option value="${p.id}" ${chat.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div>
+  <div class="row" style="gap:10px"><div class="field" style="flex:1 1 200px"><label class="lb" for="chP">PROJECT KNOWLEDGE</label><select id="chP" class="inp" data-change="chat-project" data-id="${chat.id}"><option value="">Not in a project</option>${prj.projects.map((p) => `<option value="${p.id}" ${chat.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></div></div>
   <div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai"><span class="typing" id="typing-${m.runId}">${h(ENG[m.engine] || '')} is working…</span></div>` : `<div class="msg ${m.role}" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${h(m.text)}</div>`).join('') : `<span class="muted small">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine])} and shows the reply here.</span>`}</div>
-  <form data-form="chat-send" data-id="${chat.id}" style="display:flex;gap:10px;align-items:flex-end"><label for="chIn" class="sr">Message</label><textarea id="chIn" name="text" rows="2" class="inp" style="min-height:52px" placeholder="Message ${h(ENG[chat.engine])}" ${pending ? 'disabled' : ''}></textarea><button class="btn" style="border-radius:12px" ${pending ? 'disabled' : ''}>Send</button></form>
+  <form data-form="chat-send" data-id="${chat.id}" class="composer"><label for="chIn" class="sr">Message</label><textarea id="chIn" name="text" rows="2" class="inp" style="min-height:52px" placeholder="Message ${h(ENG[chat.engine] || chat.engine)}" ${pending ? 'disabled' : ''}></textarea>
+    <div class="composer-bar"><label class="sr" for="chE">Engine for this chat</label><select id="chE" class="inp engsel" data-change="chat-engine" data-id="${chat.id}" title="Switch the AI for this chat">${installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`}${engOptions(installed, chat.engine)}</select><button class="btn" style="border-radius:12px" ${pending ? 'disabled' : ''}>Send</button></div></form>
   </section></div>`;
 }
 
@@ -560,8 +570,9 @@ async function vMigrate() {
       : `<p>${h(sysName())} makes a new project folder for <b>${h(m.name)}</b>. Next you’ll ask your ${h(m.source.app)} chat for a handoff.</p><div><button class="btn" data-act="mg" data-step="project" data-id="${m.id}">Make the project</button></div>`;
     else if (k === 'handoff' && m.source.kind === 'local') {
       const auto = !!m.source.tool;
-      x = `${auto ? `<p><b>Easiest:</b> ${h(sysName())} asks ${h(m.source.app)} for the handoff in the original folder${m.source.tool === 'claude' ? ', continuing your last conversation there, so it remembers what you did' : ''}. It runs read-only: it can’t change anything there.</p>
-        <div>${m.asking ? '<span class="okc small">Asking… this can take a few minutes. You can leave this page.</span>' : `<button class="btn" data-act="mg" data-step="ask" data-id="${m.id}">Ask ${h(m.source.app)} for the handoff</button>`}</div><p class="muted small">Or do it by hand: paste this into that chat yourself, then paste its answer below.</p>` : '<p>Paste this into the AI that worked on it, then paste its answer below.</p>'}
+      x = `${auto ? `${m.asking ? '<p class="okc small">Working on it… this can take a few minutes. You can leave this page.</p>' : `<div class="mgopts">
+          <div class="card col" style="gap:8px"><b>Gather everything</b><span class="muted small">${h(m.source.app)} copies every file of this project, wherever it is on your computer, into one folder in Milo/Inbox, with an index and a handoff. ${h(sysName())} then files it all into the project. Best when files are spread around. Nothing is moved or deleted.</span><div><button class="btn" data-act="mg" data-step="gather" data-id="${m.id}">Gather everything</button></div></div>
+          <div class="card col" style="gap:8px"><b>Just the handoff</b><span class="muted small">${h(m.source.app)} writes the handoff only${m.source.tool === 'claude' ? ', continuing your last conversation there, so it remembers what you did' : ''}. Read-only: it can’t change anything. Best when everything is already in that folder.</span><div><button class="btn2" data-act="mg" data-step="ask" data-id="${m.id}">Get the handoff</button></div></div></div>`}<p class="muted small">Or do it by hand: paste this into that chat yourself, then paste its answer below.</p>` : '<p>Paste this into the AI that worked on it, then paste its answer below.</p>'}
         <div class="mgprompt"><pre class="mono small">${h(m.prompt || '')}</pre><button class="btn2 sm" data-act="mg-copy" data-id="${m.id}">Copy the message</button></div>
         <form class="col" data-form="mg-handoff" data-id="${m.id}" style="gap:8px"><label class="lb" for="mgh-${m.id}">ITS ANSWER</label><textarea id="mgh-${m.id}" name="text" rows="6" class="inp" placeholder="Paste the whole handoff here">${h(MG.paste[m.id] || '')}</textarea><div><button class="btn2">Save the handoff</button></div></form>`;
     }
@@ -573,7 +584,7 @@ async function vMigrate() {
         <li>Download the zip, then drop it in the box below${REMOTE ? ' on your computer' : ''}. ${h(sysName())} reads the index and files everything into the right folders.</li></ol>
         <div class="mgprompt"><pre class="mono small">${h(m.prompt || '')}</pre><button class="btn2 sm" data-act="mg-copy" data-id="${m.id}">Copy the message</button></div>
         ${REMOTE ? '<p class="muted small">Dropping the zip works on your computer.</p>' : `<label class="mgdrop" data-mg-drop="${m.id}"><input type="file" accept=".zip,application/zip" data-mg-file="${m.id}" hidden>${svg('M12 16V4M7 9l5-5 5 5M5 20h14')}<span><b>Drop the zip here</b> or click to pick it</span><span class="muted small">${h(m.pack)}</span></label>
-        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="mg" data-step="find" data-id="${m.id}">Look in my Downloads for it</button></div>`}
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="mg" data-step="find" data-id="${m.id}">Look in my Downloads for it</button></div><span class="muted small">Or move the zip (or the unzipped folder) into your Milo/Inbox folder and ${h(sysName())} files it by itself within a minute.</span>`}
         <details${MG.pasteOpen === m.id ? ' open' : ''}><summary class="small">The chat couldn’t make a zip? Paste its answer instead</summary>
         <form class="col" data-form="mg-handoff" data-id="${m.id}" style="gap:8px;margin-top:10px"><textarea name="text" rows="6" class="inp" aria-label="The chat’s answer" placeholder="Paste everything it sent, including the === FILE: … === parts">${h(MG.paste[m.id] || '')}</textarea><div><button class="btn2">File it</button></div></form></details>
         ${packs.length ? `<div class="card col" style="gap:6px"><span class="lb okc">CAME IN</span>${packs.map((pk, i) => `<span class="small">Pack ${i + 1}: ${pk.files} files filed${pk.indexed ? ' using its index' : ''}${pk.skipped ? ` · ${pk.skipped} left out` : ''}</span>`).join('')}
@@ -719,7 +730,31 @@ async function projReportsHtml(p, sel) {
 }
 
 // ---------- Milo, the helper in the corner of every page ----------
-const HP = { open: false, msgs: [], change: true, sending: false, picking: false, target: null };
+const HP = { open: false, msgs: [], change: true, sending: false, picking: false, target: null, hidden: false, pos: null, dragged: false };
+try { HP.hidden = localStorage.getItem('milo-orb-hidden') === '1'; HP.pos = JSON.parse(localStorage.getItem('milo-orb-pos') || 'null'); } catch {}
+// Where the orb sits. It can be dragged anywhere; the panel opens on whichever side has room.
+function orbPlace(el) {
+  const p = HP.pos; if (!p) { el.style.right = el.style.bottom = el.style.left = el.style.top = ''; el.classList.remove('flip', 'lefty'); return; }
+  const W = innerWidth, H = innerHeight;
+  const x = Math.min(Math.max(p.x, 8), W - 72), y = Math.min(Math.max(p.y, 8), H - 72);
+  el.style.left = el.style.top = '';
+  el.style.right = (W - x - 64) + 'px'; el.style.bottom = (H - y - 64) + 'px';
+  el.classList.toggle('flip', y < H * 0.45); el.classList.toggle('lefty', x < W / 2);
+  if (el.classList.contains('lefty')) { el.style.right = 'auto'; el.style.left = x + 'px'; }
+  if (el.classList.contains('flip')) { el.style.bottom = 'auto'; el.style.top = y + 'px'; }
+}
+addEventListener('resize', () => { const el = document.getElementById('miloHelper'); if (el) orbPlace(el); });
+document.addEventListener('pointerdown', (e) => {
+  const o = e.target.closest && e.target.closest('.mh-orb'); if (!o || e.button) return;
+  const r = o.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY, ox = sx - r.left, oy = sy - r.top; let moving = false;
+  const move = (ev) => {
+    if (!moving && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+    moving = true; HP.open = false; const el = document.getElementById('miloHelper');
+    HP.pos = { x: ev.clientX - ox, y: ev.clientY - oy }; const pan = el.querySelector('.mh-panel'); if (pan) pan.remove(); orbPlace(el); o.classList.add('dragging');
+  };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); o.classList.remove('dragging'); if (moving) { HP.dragged = true; setTimeout(() => { HP.dragged = false; }, 300); try { localStorage.setItem('milo-orb-pos', JSON.stringify(HP.pos)); } catch {} } };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+});
 function pageLabel() {
   const r = route(); const h1 = document.querySelector('main .h1'); const t = h1 ? h1.textContent.trim() : '';
   const names = { home: 'Home', chats: 'Chats', projects: 'Projects', project: 'Project', thinktank: 'Think Tank', workers: 'Workers', run: 'A run’s log', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', settings: 'Settings', help: 'How to use', tab: 'Your tab', talk: 'Talk mode' };
@@ -741,9 +776,11 @@ function helperDraw() {
   const msg = (m) => m.role === 'you' ? `<div class="mh-you">${m.target ? `<span class="mh-tgt sm">◎ ${h(tgtName(m.target))}</span>` : ''}${h(m.text)}</div>`
     : `<div class="mh-milo${m.error ? ' err' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
       ${m.proposal.applied ? `<span class="okc small">✓ Applied${m.proposal.result && m.proposal.result.errs.length ? ` · ${m.proposal.result.errs.length} couldn’t be done` : ''}</span>` : m.proposal.changes.length ? `<div style="display:flex;gap:8px"><button class="btn sm" data-hp="apply" data-id="${m.proposal.id}">Apply</button>${m.proposal.projectId !== pid ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${m.proposal.projectId}">Open project</a>` : ''}</div>` : ''}</div>` : ''}</div>`;
-  el.innerHTML = `<button class="mh-orb${HP.open ? ' open' : ''}${busy ? ' busy' : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : 'Ask Milo about this page'}" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
+  orbPlace(el);
+  if (HP.hidden) { el.innerHTML = `<button class="mh-tab" data-hp="show" aria-label="Show Milo" title="Show Milo">${orb(22, 'mini')}</button>`; return; }
+  el.innerHTML = `<button class="mh-orb${HP.open ? ' open' : ''}${busy ? ' busy' : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
-    <div class="spread"><span><b>Milo</b><br><span class="mono small" style="color:var(--mut)">ON: ${h(pageLabel().toUpperCase())}</span></span><span style="display:flex;gap:6px">${HP.msgs.length ? '<button class="btn2 sm" data-hp="clear">Clear</button>' : ''}<button class="btn2 sm" data-hp="toggle" aria-label="Close">×</button></span></div>
+    <div class="spread"><span><b>Milo</b><br><span class="mono small" style="color:var(--mut)">ON: ${h(pageLabel().toUpperCase())}</span></span><span style="display:flex;gap:6px">${HP.msgs.length ? '<button class="btn2 sm" data-hp="clear">Clear</button>' : ''}${'documentPictureInPicture' in window && !REMOTE ? '<button class="btn2 sm" data-hp="popout" title="Keep Milo on top of every app, and let it see your screen when you ask">Pop out</button>' : ''}<button class="btn2 sm" data-hp="hide" title="Hide the orb. Bring it back from the tab at the edge of the screen.">Hide</button><button class="btn2 sm" data-hp="toggle" aria-label="Close">×</button></span></div>
     <div class="mh-msgs" id="mhMsgs">${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">Hi${S.user.name ? ' ' + h(S.user.name.split(' ')[0]) : ''}. I can see this page. Ask me anything about it${pid ? ', or tell me how to change this workflow: add steps, rename boxes, give a step to another AI, turn on a swarm' : ''}.</div><div class="mh-sugg">${sugg.map((x) => `<button class="chip" data-hp="sugg" data-v="${h(x)}">${h(x)}</button>`).join('')}</div>`}</div>
     <form class="mh-form" data-hp-form="1">${pid && !(HP.target && HP.target.step) ? `<label class="mh-mode"><input type="checkbox" name="change" ${HP.change ? 'checked' : ''}> Change this project’s workflow</label>` : ''}
       ${HP.target ? `<div class="mh-tgt"><span>◎ Editing: <b>${h(tgtName(HP.target))}</b></span><button type="button" class="link" data-hp="untarget" aria-label="Stop pointing">×</button></div>` : ''}
@@ -764,6 +801,10 @@ async function helperSend(text, change) {
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-hp]'); if (!b) return;
   const a = b.dataset.hp;
+  if (a === 'hide') { HP.hidden = true; HP.open = false; try { localStorage.setItem('milo-orb-hidden', '1'); } catch {} helperDraw(); toast('Milo is hidden. Click the small orb at the edge to bring it back.'); return; }
+  if (a === 'show') { HP.hidden = false; try { localStorage.removeItem('milo-orb-hidden'); } catch {} helperDraw(); return; }
+  if (a === 'popout') { HP.open = false; helperDraw(); overlayOpen(); return; }
+  if (a === 'toggle' && HP.dragged) { HP.dragged = false; return; }
   if (a === 'toggle') { HP.open = !HP.open; helperDraw(); if (HP.open) setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus(); }, 30); }
   else if (a === 'sugg') { const r = route(); helperSend(b.dataset.v, r[0] === 'project' && /step|rename|swarm|add/i.test(b.dataset.v)); }
   else if (a === 'clear') { await api('/api/helper', { method: 'DELETE' }); HP.msgs = []; helperDraw(); }
@@ -1082,7 +1123,7 @@ async function vSettings(tab) {
     const l = await api('/api/local'); ST.job = l.job && !(l.job.done && !l.job.error) ? l.job : ST.job;
     const have = (m) => l.models.some((x) => x.name === m || x.name === m + ':latest');
     const busy = ST.job && !ST.job.done;
-    const FITL = { great: ['Runs great here', 'okc'], ok: ['Runs fine here', 'okc'], slow: ['Works here, but slowly', 'amb'], no: ['Too big for this computer', 'amb'] };
+    const FITL = { great: ['Runs great here', 'okc'], ok: ['Runs fine here', 'okc'], slow: ['Works here, but slowly', 'amb'], no: ['Too big for this computer', 'amb'], cloud: ['Runs on Ollama’s servers', 'okc'] };
     const fitTag = (f) => `<span class="mono small ${FITL[f][1] === 'okc' ? 'okc' : ''}" style="${FITL[f][1] === 'amb' ? 'color:var(--amber)' : ''}">${FITL[f][0]}</span>`;
     const name = (m) => (l.catalog.find((c) => c.model === m) || { name: m }).name;
     const teamCard = (tm) => { const got = have(tm.lead) && (!tm.helper || have(tm.helper)); const mine = l.team && l.team.lead === 'ollama:' + tm.lead && l.team.helper === (tm.helper ? 'ollama:' + tm.helper : '');
@@ -1090,18 +1131,21 @@ async function vSettings(tab) {
       <div class="lt-diagram">${tm.helper ? `<span class="lt-lead">${h(name(tm.lead))}<em>leads</em></span><span class="lt-arrow">→</span><span class="lt-helpers">${Array.from({ length: tm.helpers }, () => '<i></i>').join('')}<em>${tm.helpers} × ${h(name(tm.helper))}</em></span>` : `<span class="lt-lead">${h(name(tm.lead))}<em>does it all</em></span>`}</div>
       <span class="muted small">${h(tm.note)}</span><span class="mono small" style="color:var(--mut)">${tm.gb} GB total download</span>
       ${mine && got ? '<span class="mono small okc">✓ SET UP</span>' : got && !tm.helper ? '<span class="mono small okc">✓ INSTALLED</span>' : `<div><button class="btn sm" data-act="local-team" data-v="${tm.id}" ${busy || REMOTE ? 'disabled' : ''}>${got ? 'Use this team' : 'Download and set up'}</button></div>`}</div>`; };
-    const modelCard = (c) => `<div class="card lmodel${c.fit === 'no' ? ' dim' : ''}"><span class="spread"><b>${h(c.name)}</b><span class="mono small" style="color:var(--mut)">${c.gb} GB</span></span><span class="mono small" style="color:var(--mut)">${h(c.maker)}${c.moe ? ' · light on memory' : ''}</span><span class="muted small">${h(c.good)}</span>${fitTag(c.fit)}
-      ${have(c.model) ? '<span class="mono small okc">✓ INSTALLED</span>' : `<div><button class="btn2 sm" data-act="local-pull" data-v="${h(c.model)}" ${busy || REMOTE || c.fit === 'no' ? 'disabled' : ''}>Download</button></div>`}</div>`;
+    const modelCard = (c) => `<div class="card lmodel${c.fit === 'no' ? ' dim' : ''}"><span class="spread"><b>${h(c.name)}</b><span class="mono small" style="color:var(--mut)">${c.cloud ? 'no download' : c.gb + ' GB'}</span></span><span class="mono small" style="color:var(--mut)">${h(c.maker)}${c.moe ? ' · light on memory' : ''}</span><span class="muted small">${h(c.good)}</span>${fitTag(c.fit)}
+      ${have(c.model) ? `<span class="mono small okc">✓ ${c.cloud ? 'ADDED' : 'INSTALLED'}</span>` : `<div><button class="btn2 sm" data-act="local-pull" data-v="${h(c.model)}" ${busy || REMOTE || c.fit === 'no' ? 'disabled' : ''}>${c.cloud ? 'Add to Milo' : 'Download'}</button></div>`}</div>`;
     body = `<section class="pn col" style="gap:10px"><span class="lb okc">FREE AI ON THIS COMPUTER</span><span class="muted small">These run on your own computer through Ollama, a free app ${h(sysName())} sets up for you. No account, no per-use cost, and private files never leave your machine. Big paid AIs are still better at hard work. These cover the rest for free.</span>
       <span class="small"><span class="scan-ico">${svg('M4 5h16v11H4zM8 20h8M12 16v4')}</span> <b>Scanned:</b> ${h(l.computer)}${l.gpu.shared ? ' (memory shared with the graphics)' : ''} · Ollama ${l.running ? '<span class="okc">running</span>' : l.installed ? '<span style="color:var(--amber)">installed, not running</span>' : '<span class="muted">not installed yet: the first download installs it</span>'}</span>
       <div id="localJob">${localJobHtml()}</div></section>
     ${l.teams.length ? `<section class="col" style="gap:10px"><span class="lb">SUGGESTED FOR THIS COMPUTER</span><div class="lteams">${l.teams.map(teamCard).join('')}</div>
       <span class="muted small">A swarm team runs one strong model as the lead and several small copies as helpers, all on this computer. The lead plans and checks, the helpers do the pieces at the same time. Use it on any workflow step: turn on <b>Run as a swarm</b> and press <b>Use my local team</b>.</span></section>` : ''}
-    ${l.tiers.map(([k, label, sub]) => { const list = l.catalog.filter((c) => c.tier === k); return list.length ? `<section class="col" style="gap:10px"><span class="spread"><span class="lb">${h(label.toUpperCase())}</span><span class="muted small">${h(sub)}</span></span><div class="lmodels">${list.map(modelCard).join('')}</div></section>` : ''; }).join('')}
+    ${l.tiers.map(([k, label, sub]) => { const list = l.catalog.filter((c) => c.tier === k); return list.length ? `<section class="col" style="gap:10px"><span class="spread" style="flex-wrap:wrap;gap:8px"><span class="lb">${h(label.toUpperCase())}</span><span class="muted small">${h(sub)}${k === 'cloud' && !REMOTE ? ' <button class="link" data-act="tool-login" data-v="ollama">Sign in to Ollama</button>' : ''}</span></span><div class="lmodels">${list.map(modelCard).join('')}</div></section>` : ''; }).join('')}
     ${l.models.length ? `<section class="pn col"><span class="lb">INSTALLED</span>${l.models.map((m) => `<div class="spread small"><span class="mono">${h(m.name)}</span><span class="mono" style="color:var(--mut)">${m.sizeGB} GB</span></div>`).join('')}</section>` : ''}`;
   } else if (tab === 'web') {
-    const pr = await api('/api/perms');
-    body = `<section class="pn col" style="gap:16px"><span class="lb okc">PERMISSIONS</span>${permsForm({ perms: pr.perms, parts: pr.parts, home: pr.home, suggest: pr.suggest }, false)}
+    const [pr, lk] = await Promise.all([api('/api/perms'), api('/api/look').catch(() => ({ engines: [] }))]);
+    const onTop = `<section class="pn col" style="gap:10px"><span class="lb okc">MILO ON TOP</span><span class="muted small">A small Milo window that stays on top of every app (Chrome and Edge). Say “Hey Milo” and ask about anything. Share your screen with it and ask “what am I looking at?”, or say “watch this” on a video and then “explain” to get the steps. Milo only sees your screen while you share it, and only sends screenshots to your AI when you ask.</span>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">${'documentPictureInPicture' in window ? '<button class="btn sm" data-hp="popout">Open Milo on top</button>' : '<span class="small" style="color:var(--amber)">Open Milo in Chrome or Edge on a computer to use this.</span>'}
+      <div class="field" style="flex:1 1 260px"><label class="lb" for="visE">AI THAT LOOKS AT YOUR SCREEN</label><select id="visE" class="inp" data-change="vision-engine">${lk.engines.length ? `<option value="">Best available</option>${lk.engines.map((e) => `<option value="${h(e.id)}" ${lk.pick === e.id ? 'selected' : ''}>${h(e.name)}</option>`).join('')}` : '<option value="">None of your AIs can see pictures yet</option>'}</select></div></div></section>`;
+    body = `${onTop}<section class="pn col" style="gap:16px"><span class="lb okc">PERMISSIONS</span>${permsForm({ perms: pr.perms, parts: pr.parts, home: pr.home, suggest: pr.suggest }, false)}
       <span class="muted small">Projects can only be created in folders you add under Files & folders. AIs only work inside their project’s folder.</span></section>`;
   } else if (tab === 'cloud') {
     const c = await api('/api/cloud');
@@ -1422,7 +1466,7 @@ document.addEventListener('submit', async (ev) => {
       S.user = r.user; setTheme((S.user.prefs || {}).theme || S.meta.theme); applyPrefsLook(S.user.prefs); connect(); location.hash = '/home'; render();
     } else if (kind === 'cmd') {
       const text = (v.text || '').trim(); if (!text) return;
-      const eng = await engineChoices(); const engine = prefEngine(eng);
+      const eng = await engineChoices(); const engine = (eng.list || []).some((e) => e.id === v.engine) ? v.engine : newEngine(eng);
       if (!engine) { toast('Connect an engine first.'); go('settings/engines'); return; }
       const r = await api('/api/chats', { method: 'POST', body: { engine, text } }); go('chats/' + r.id);
     } else if (kind === 'chat-send') {
@@ -1535,7 +1579,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tour-start') { S.tour = 0; go('home'); render(); }
     else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; if (REMOTE) LS.set(tokKey(), null); if (S.es) S.es.close(); location.hash = '/'; render(); }
     else if (a === 'mic') toggleMic();
-    else if (a === 'chat-new') { const eng = await engineChoices(); const engine = prefEngine(eng); if (!engine) { toast('Connect an engine first.'); go('settings/engines'); return; } const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
+    else if (a === 'chat-new') { const eng = await engineChoices(); const engine = newEngine(eng); if (!engine) { toast('Connect an engine first.'); go('settings/engines'); return; } const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
     else if (a === 'talk-tap') { if (!TK.voiceOk && 'speechSynthesis' in window) { try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); TK.voiceOk = true; } catch {} } talkListen(); }
@@ -1640,6 +1684,9 @@ document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.
 document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
+    if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { visionEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
+    if (k === 'new-engine') { setNewEngine(el.value); toast(`New chats use ${ENG[el.value] || el.value}.`); return; }
+    if (k === 'cmd-engine') { setNewEngine(el.value); return; }
     if (k === 'chat-engine') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { engine: el.value } }); render(true); }
     else if (k === 'chat-project') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { projectId: el.value } }); render(true); }
     else if (k === 'folder-access') { await api('/api/folders/' + el.dataset.id, { method: 'PATCH', body: { access: el.value } }); toast('Access updated.'); }
