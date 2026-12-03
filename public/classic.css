@@ -65,7 +65,7 @@ html.classic .msg.you { background: var(--surf2); color: var(--ink); }
 html.classic .msg.ai { background: transparent; border-color: transparent; padding-left: 0; }
 
 /* the HUD orb becomes a calm dot */
-html.classic .orb .o1, html.classic .orb .o2, html.classic .orb .o3, html.classic .radar, html.classic .ticks, html.classic .scanline, html.classic .gridfx { display: none !important; }
+html.classic .radar, html.classic .ticks, html.classic .scanline, html.classic .gridfx { display: none !important; }
 html.classic .oc { inset: 30% !important; background: radial-gradient(circle at 40% 35%, #fff, var(--ta, #5cffe0) 40%, var(--tb, #4cc9f0) 85%) !important; box-shadow: none !important; animation: none !important; }
 html.classic .grad { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--ink); }
 html.classic .bootlog { color: var(--mut); }
@@ -86,7 +86,7 @@ html.classic .wf-edge .ln { stroke: color-mix(in srgb, var(--ink) 30%, transpare
 html.classic .wf-swarm i, html.classic .wf-piece i { background: var(--line); }
 html.classic .sp-passed { background: var(--good) !important; }
 html.classic .sp-running { background: var(--run) !important; box-shadow: none; }
-html.classic .mh-orb { background: var(--surf); border-color: var(--line); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); }
+html.classic .mh-orb { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); }
 html.classic .mh-panel { background: var(--surf); border-color: var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
 html.classic .mh-you { background: var(--surf2); }
 html.classic .mh-milo { background: transparent; border-color: transparent; padding-left: 0; }

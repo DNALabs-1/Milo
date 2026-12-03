@@ -765,3 +765,6 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 .ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .opcard{display:flex;flex-direction:column;gap:3px;padding:12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--a) 15%,transparent);cursor:pointer}
 .opcard input{position:absolute;opacity:0;pointer-events:none}.opcard:has(input:checked){border-color:var(--a);background:color-mix(in srgb,var(--a) 8%,transparent)}
+/* the orb is Milo: it looks the same in every theme (themes only change the interface around it) */
+.orb,.mh-orb,.mh-tab,.talk-orb,.ov-orb{--a:#5CFFE0;--b:#4CC9F0}
+.mh-orb,.mh-tab{background:rgba(4,8,11,.88)}
