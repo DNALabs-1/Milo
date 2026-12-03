@@ -11,6 +11,8 @@ import * as vault from './lib/vault.js';
 import * as sys from './lib/system.js';
 import * as scan from './lib/scan.js';
 import * as brand from './lib/brand.js';
+import * as team from './lib/team.js';
+import * as automations from './lib/automations.js';
 import * as engines from './lib/engines.js';
 import * as local from './lib/local.js';
 import * as projects from './lib/projects.js';
@@ -193,7 +195,7 @@ async function api(req, res, url, user, token, preBody) {
     store.save(); return ok(res, { user: auth.publicUser(user) });
   }
   if (p === '/api/home' && m === 'GET') {
-    const mine = projects.list(user.id);
+    const mine = projects.list(user.id).filter((x) => x.kind !== 'automation');
     const runs = db.runs.filter((x) => x.userId === user.id);
     return ok(res, { name: prof.name, tourDone: !!prof.tourDone, checklist: setupChecklist(user), projects: mine.map((x) => ({ id: x.id, name: x.name, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, waiting: x.tasks.filter((t) => t.status === 'needs-check' || t.status === 'failed').length, running: x.tasks.filter((t) => t.status === 'running' || t.status === 'queued').length })), active: runs.filter((x) => x.status === 'running' || x.status === 'queued').length, recent: runs.filter((x) => x.endedAt).slice(0, 5) });
   }
@@ -303,6 +305,12 @@ async function api(req, res, url, user, token, preBody) {
   }
 
   // ---- projects ----
+  // ---- the AI team on a project, and automations ----
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/team$/)) && m === 'GET') { r = team.forProject(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/team/budget' && m === 'POST') { const v = db.vault.find((x) => 'key:' + x.id === b.engine && x.userId === user.id); if (!v) return bad(res, 'Only API keys have a budget.'); v.budget = Math.max(0, Math.min(100000, Number(b.budget) || 0)); store.save(); return ok(res, team.health(user.id, b.engine)); }
+  if (p === '/api/automations' && m === 'GET') return ok(res, { automations: automations.list(user.id).map((x) => ({ id: x.id, name: x.name, about: x.about || '', trigger: x.trigger || { type: 'manual', label: 'Only when you press Run' }, lastRun: x.lastRun || null, steps: x.tasks.length, running: x.tasks.some((t) => ['running', 'queued'].includes(t.status)), waiting: x.tasks.some((t) => t.status === 'needs-check'), brand: brand.summary(x) })), starters: Object.entries(automations.STARTERS).map(([k, v]) => ({ k, name: v.name, what: v.what })) });
+  if (p === '/api/automations' && m === 'POST') { r = automations.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/automations\/([^/]+)\/(trigger|run)$/)) && m === 'POST') { r = mm[2] === 'run' ? automations.runNow(user.id, mm[1]) : automations.setTrigger(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- a project's brand kit and marketing pieces ----
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/brand(?:\/([a-z]+)(?:\/([a-z]+))?)?$/))) {
     const [, pid, sub, k] = mm;
@@ -314,12 +322,12 @@ async function api(req, res, url, user, token, preBody) {
     if (sub === 'doc' && k && m === 'GET') { r = brand.readDoc(user.id, pid, k); if (r.error) return bad(res, r.error); return ok(res, { name: r.name, text: r.text }); }
     if (sub === 'open' && m === 'POST') { if (req.remote) return bad(res, 'Open it on the computer.'); r = b.k === 'folder' ? { file: (brand.get(user.id, pid) || {}).folder } : brand.readDoc(user.id, pid, b.k); if (!r || r.error || !r.file) return bad(res, (r && r.error) || 'Not found.'); sys.openPath(r.file); return ok(res); }
   }
-  if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, brand: brand.summary(x), dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length, pinned: !!x.pinned, updatedAt: x.updatedAt || x.createdAt })) });
+  if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, kind: x.kind || '', brand: brand.summary(x), dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length, pinned: !!x.pinned, updatedAt: x.updatedAt || x.createdAt })) });
   if (p === '/api/projects' && m === 'POST') { r = b.adopt ? projects.adopt(user.id, b.path) : projects.create(user.id, b.name, b.parent); if (r.error) return bad(res, r.error); return ok(res, { id: r.project.id }); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)$/))) {
     const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
     if (m === 'GET') return ok(res, { project: pr, handoffs: projects.handoffs(user.id, pr.id), runs: db.runs.filter((x) => x.projectId === pr.id).slice(0, 50) });
-    if (m === 'PATCH') { if ('pinned' in b) { pr.pinned = !!b.pinned; store.save(); } if (typeof b.name === 'string' && b.name.trim()) { pr.name = b.name.trim().slice(0, 80); store.save(); } if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); if ('mode' in b || 'maxHelpers' in b || 'maxSpend' in b) projects.setMode(user.id, pr.id, b); return ok(res); }
+    if (m === 'PATCH') { if ('pinned' in b) { pr.pinned = !!b.pinned; store.save(); } if (typeof b.name === 'string' && b.name.trim()) { pr.name = b.name.trim().slice(0, 80); store.save(); } if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); if ('mode' in b || 'maxHelpers' in b || 'maxSpend' in b) projects.setMode(user.id, pr.id, b); if (Array.isArray(b.develop)) { pr.develop = [...new Set(b.develop.map(String).filter((x) => /^[a-z-]{2,20}$/.test(x)))].slice(0, 30); store.save(); } return ok(res); }
     if (m === 'DELETE') { projects.archive(user.id, pr.id); return ok(res); }
   }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/git(\/link|\/push)?$/))) {
@@ -747,6 +755,7 @@ problems.start((id) => engines.readLog(id));
 integrity.start();
 watchers.start(ai);
 minis.start();
+automations.start();
 push.briefingStart(ai);
 transfer.miloId();
 feedback.start().then(() => feedback.watch());

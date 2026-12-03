@@ -252,5 +252,14 @@
     "“Hey Milo”: turn it on in Settings › Milo’s voice (or during setup), then say “Hey Milo” and what you need. Works on your computer and your phone.",
     "Finding AIs on your computer carries on in the background on big computers, and the orb tells you when it's done. Extra copies of the same AI (like one bundled with Visual Studio) are labelled and left unticked.",
     "“Less” now sits under the extra sidebar items."
+  ],
+  "1.14.0": [
+    "Automations in the sidebar: pick a starter (morning news, file sorter, weekly posts, lead follow-ups, competitor watch) or start blank. Each one is a team of AIs on its own board that runs on a schedule, when files land in a folder, or when you press Run.",
+    "Audit loops: add a checker AI to any step. It reads the work and sends it back with fixes, up to the number of rounds you pick.",
+    "The workflow board shows which AI does each card, and which steps have a checker.",
+    "Project pages are reworked: a header in the project's brand, the AI team on the project, and tabs for Workflow, Develop, Chats & Minis and More.",
+    "AI team: every AI on a project (local models too), what it does there, and a bar for how much room it has left. Plans: Milo learns your limit the first time you hit it. API keys: spend against a monthly budget you can set.",
+    "Develop: optional extras you add when you want them: brand kit, logo, marketing plan, pitch deck, content, Minis for the project, things on a schedule and ready-made AI teams.",
+    "Setup has a new “How Milo works” step, and the first time you open a project a short tour shows you around."
   ]
 }

@@ -295,6 +295,7 @@ async function render(soft) {
     else if (view === 'suggestions') html = await vSuggestions();
     else if (view === 'studio') html = await vStudio(r[1] || 'powers', r[2]);
     else if (view === 'minis') html = await vMinis(r[1]);
+    else if (view === 'automations') html = await vAutomations();
     else if (view === 'tool') html = await vTool(r[1]);
     else if (view === 'settings') html = await vSettings(r[1] || 'account');
     else if (view === 'help') html = vHelp();
@@ -314,7 +315,7 @@ async function render(soft) {
   const lg = document.querySelector('.log'); if (lg) lg.scrollTop = lg.scrollHeight;
   const ms = document.querySelector('.msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
   const af = document.querySelector('[data-autofocus]'); if (af && !soft && !matchMedia('(pointer:coarse)').matches && !document.getElementById('srch')) af.focus();
-  deskTheme(); brandTheme(); if (wakeWanted() !== WK.on) wakeSync();
+  deskTheme(); brandTheme(); if (route()[0] === 'project' && !TR.on && !LS.get('tourProject') && document.querySelector('.pteam')) { LS.set('tourProject', 1); setTimeout(() => tourStart('project'), 700); } if (wakeWanted() !== WK.on) wakeSync();
   if (TR.on) setTimeout(() => { const st = TOURS[TR.name][TR.i]; if (st && document.getElementById('tourx')) tourPlace(tourEl(st)); }, 50);
   helperMount();
 }
@@ -392,9 +393,10 @@ function bellHtml() {
 }
 function bellPaint() { const b = document.getElementById('bellSlot'); if (b) b.innerHTML = bellHtml(); }
 document.addEventListener('click', (e) => { if (S.bellOpen && !e.target.closest('#bellSlot')) { S.bellOpen = false; bellPaint(); } }, true);
-const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
+const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
 const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];
-const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', tool: 'Tool', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
+const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', tool: 'Tool', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
+ICON.automations = 'M13 3L4 14h7l-1 7 9-11h-7z';
 ICON.search = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4';
 ICON.newtab = 'M3 6h18v14H3zM3 10h18M12 13v4M10 15h4';
 ICON.globe = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z';
@@ -410,13 +412,13 @@ function ctxHtml(view) {
       <button type="button" class="ctxproj" data-act="sm-project" data-k="chat" data-id="${c.id}" title="${pj ? 'Move to another project' : 'Add this chat to a project'}">${pj && projLogo(pj.id, 15) || svg(ICON.projects)}<span>${pj ? h(pj.name) : 'Add to project'}</span></button>
       <button type="button" class="ctxproj" data-act="tt-from-chat" data-id="${c.id}" title="Send this conversation to Think Tank: several AIs pressure-test it">${svg(ICON.thinktank)}<span>Send to Think Tank</span></button></span>`;
   }
-  if (c && c.k === 'project') return `<span class="ctx"><a href="#/projects" class="ctxsec">Projects</a><span class="ctxsl">/</span>${projLogo(c.id, 22)}<b class="ctxname" title="${h(c.name)}">${h(c.name)}</b>${ib('sm-rename', ICON.pencil, 'Rename this project', `data-k="project" data-id="${c.id}"`)}
+  if (c && c.k === 'project') return `<span class="ctx">${(SB.projects.find((x) => x.id === c.id) || {}).kind === 'automation' ? '<a href="#/automations" class="ctxsec">Automations</a>' : '<a href="#/projects" class="ctxsec">Projects</a>'}<span class="ctxsl">/</span>${projLogo(c.id, 22)}<b class="ctxname" title="${h(c.name)}">${h(c.name)}</b>${ib('sm-rename', ICON.pencil, 'Rename this project', `data-k="project" data-id="${c.id}"`)}
       <button type="button" class="ctxproj" data-act="tt-from-project" data-id="${c.id}" title="Start a Think Tank session about this project">${svg(ICON.thinktank)}<span>Think Tank session</span></button></span>`;
   const nm = view === 'settings' ? 'Settings' : view === 'tab' ? ((S.boards || []).find((b) => b.id === route()[1]) || {}).name || 'Board' : NAV_NAMES[view] || h(sysName());
   return `<span class="ctx"><span class="ctxico">${view === 'minis' ? orb(18, 'mini') : svg(ICON[view === 'project' ? 'projects' : view === 'run' ? 'workers' : view] || ICON.home)}</span><b class="ctxname">${h(nm)}</b>${c && c.sub ? `<span class="ctxsl">/</span><span class="ctxsub">${h(c.sub)}</span>` : ''}</span>`;
 }
 function shell(view, inner) {
-  const cur = view === 'project' ? 'projects' : view === 'run' ? 'workers' : view;
+  const cur = view === 'project' ? ((SB.projects.find((x) => x.id === route()[1]) || {}).kind === 'automation' ? 'automations' : 'projects') : view === 'run' ? 'workers' : view;
   const col = SB.collapsed && !REMOTE;
   const more = NAV_MORE(); const moreOpen = SB.more || more.some(([k]) => k === cur);
   const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
@@ -533,7 +535,7 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['ai', 'Connect an AI'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
 const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
   ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
@@ -542,6 +544,7 @@ const SU_INFO = {
   accounts: ['Connect your accounts', 'The most popular ones. 100+ more are in Settings › Connectors.', 'connectors'],
   phone: ['Milo on your phone', 'Use Milo from your phone, anywhere. Optional.', 'phone'],
   voice: ['Milo’s voice', 'How Milo sounds, and how much it says out loud.', 'voice'],
+  how: ['How Milo works', 'Your AIs, working together. Here’s the idea in 30 seconds.', ''],
   orb: ['Put the Milo orb on your computer', 'A small orb that floats over every app. Ask it anything, any time.', ''],
   bring: ['Bring your work from other AIs', 'Projects you started in ChatGPT, Claude or Gemini can move into Milo. Optional.', '']
 };
@@ -657,6 +660,17 @@ async function suOrbHtml() {
     <div class="row" style="gap:10px;align-items:center">${bd.running ? '<span class="tag okc">✓ THE ORB IS ON</span><button class="btn2 sm" data-act="buddy-on" data-v="0">Turn it off</button>' : '<button class="btn" data-act="buddy-on" data-v="1">Put the orb on my computer</button>'}<span class="muted small">You can turn it off any time in Settings › Orb.</span></div>
     <label class="spread su-hey" style="cursor:pointer"><span><b>Wake it by saying “Hey Milo”</b><br><span class="muted small">Then say what you need. Only “Hey Milo” does anything; nothing is recorded or kept.</span></span><input type="checkbox" class="su-switch" data-act="hey-toggle" ${(S.user.prefs || {}).heyMilo ? 'checked' : ''} aria-label="Hey Milo"></label></section>`;
 }
+function suHowHtml() {
+  const c = (i, t, x) => `<div class="su-how"><span class="su-howi">${i}</span><b>${t}</b><span class="muted small">${x}</span></div>`;
+  return `<div class="su-hows">
+    ${c('🗂️', 'Projects', 'A folder for a piece of work, with a board. Each step goes to the AI that’s best at it: Claude for code, ChatGPT for images, a free local model for drafts. Mix them however you like.')}
+    ${c('↻', 'Audit loops', 'Add a checker AI to any step. It reads the work and sends it back with fixes until it’s right, before you ever see it.')}
+    ${c('◎', 'Swarms', 'One AI leads, several helpers work on pieces at the same time, the lead checks and merges. Big jobs, done fast.')}
+    ${c('⚡', 'Automations', 'The same idea on autopilot: every morning, every week, or when files land in a folder.')}
+    ${c('🧩', 'Develop', 'Optional extras per project: brand kit, logo, marketing plan, pitch deck, content, Minis and schedules.')}
+    ${c('📊', 'Your AI team', 'Every project shows which AIs work on it and how much room each has left.')}
+  </div><p class="muted small">You’ll get a short tour of all this after setup. Ask the orb about any of it, any time.</p>`;
+}
 function suBringHtml() {
   return `<section class="pn su-explain"><ul>
     <li><b>From ChatGPT, Claude or Gemini:</b> Milo asks that AI to pack up the whole project for you, then files everything into a Milo project.</li>
@@ -693,7 +707,7 @@ async function renderSetup(key) {
     try {
       if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
       if (key !== 'ai') S.suFound = '';
-      body = key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : await vSettings(SU_INFO[key][2], true);
+      body = key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : await vSettings(SU_INFO[key][2], true);
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
   }
@@ -1066,7 +1080,7 @@ async function vMigrate() {
 }
 
 async function vProjects() {
-  const { projects } = await api('/api/projects');
+  const projects = (await api('/api/projects')).projects.filter((p) => p.kind !== 'automation');
   return `<div class="spread"><h1 class="h1">Projects</h1><span class="row" style="gap:8px"><a href="#/migrate" class="btn2" style="display:inline-flex;align-items:center;text-decoration:none">Bring projects in</a><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a></span></div>
   ${projects.length ? `<div class="grid">${projects.map((p) => `<a href="#/project/${p.id}" class="pn" style="text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:10px;min-height:150px"><span class="hd" style="font-size:22px">${h(p.name)}</span><span class="mono" style="font-size:11px;color:var(--mut);word-break:break-all">${h(p.dir)}</span><span class="mono small" style="margin-top:auto">${p.done}/${p.tasks} TASKS DONE${p.running ? ' · <span style="color:var(--b)">' + p.running + ' RUNNING</span>' : ''}${p.attention ? ' · <span style="color:var(--amber)">' + p.attention + ' NEED A LOOK</span>' : ''}</span></a>`).join('')}</div>`
     : `<div class="empty"><span class="hd" style="font-size:20px">No projects yet</span><span class="muted small" style="max-width:520px">Create a new one, or turn a folder you already have (like an app’s code) into a project and ask an engine to write its handbook.</span><a href="#/projects/new" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">New project</a></div>`}`;
@@ -1106,12 +1120,17 @@ async function vProject(id, tab) {
   const [{ project: p, handoffs, runs }, eng] = await Promise.all([api('/api/projects/' + id), engineChoices()]);
   const installed = eng.list || [];
   const canCtl = eng.control && eng.control.enabled && eng.control.ready;
+  const brandOn = (p.develop || []).includes('brand') || !!(p.brand && (p.brand.logo || (p.brand.colors || []).length));
   const tabs = [['flow', 'Workflow'], ['brand', 'Brand & marketing'], ['tasks', 'Steps list'], ['reports', 'Reports'], ['routines', 'Routines'], ['handoffs', 'Handoffs'], ['runs', 'Runs'], ['live', 'Live numbers'], ['github', 'GitHub'], ['sync', 'Sync']];
   let body = '';
   if (tab === 'flow') {
     body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, pref: prefEngine(eng), runs, team: (() => { const tm = (S.user.prefs || {}).localTeam; return tm && tm.helper && installed.some((x) => x.id === tm.lead) && installed.some((x) => x.id === tm.helper) ? tm : null; })() });
   } else if (tab === 'brand') {
     body = await brandHtml(p);
+  } else if (tab === 'develop') {
+    body = await developHtml(p, installed);
+  } else if (tab === 'together') {
+    body = '';
   } else if (tab === 'tasks') {
     body = `<section class="pn col"><div class="spread"><span class="lb">TASK BOARD</span><span style="display:flex;align-items:center;gap:10px"><span class="small">Start the next task automatically when a handoff arrives</span>${sw(p.auto, `data-act="proj-auto" data-id="${p.id}" data-v="${p.auto ? 0 : 1}" aria-label="Auto-start next tasks"`)}</span></div>
     ${p.tasks.length ? `<div class="tablewrap"><table><thead><tr><th>TASK</th><th>ENGINE</th><th>WAITS FOR</th><th>STATUS</th><th></th></tr></thead><tbody>${p.tasks.map((t) => `<tr data-step="${t.id}"><td><span class="mono small" style="color:var(--mut)">${t.id}</span> ${h(t.title)}${t.swarm && t.swarm.on ? ` <span class="tag" style="color:var(--a)">SWARM ×${t.swarm.helpers}</span>` : ''}${t.pilot ? ' <span class="tag" style="color:var(--amber)">PILOT</span>' : ''}${t.control ? ' <span class="tag" style="color:var(--red)">CONTROLS PC</span>' : ''}</td><td>${h(ENG[t.engine])}</td><td class="mono small">${t.dependsOn.join(', ') || '—'}</td><td>${statusTag(t.status)}</td>
@@ -1172,17 +1191,76 @@ async function vProject(id, tab) {
     body = runs.length ? `<section class="pn tablewrap"><table><thead><tr><th>RUN</th><th>ENGINE</th><th>STATUS</th><th>TIME</th><th></th></tr></thead><tbody>${runs.map((r) => `<tr><td>${h(r.title)}</td><td>${h(ENG[r.engine])}</td><td>${statusTag(r.status)}</td><td class="mono small">${dur(r.durationMs)} · ${ago(r.createdAt)}</td><td><a href="#/run/${r.id}">Open</a></td></tr>`).join('')}</tbody></table></section>` : `<div class="empty"><span class="muted">No runs yet.</span></div>`;
   }
   S.ctx = { k: 'project', id: p.id, name: p.name };
+  const auto = p.kind === 'automation';
   const pChats = SB.chats.filter((c) => c.projectId === p.id);
   let pMinis = []; try { pMinis = (await api('/api/minis')).minis.filter((x) => x.projectId === p.id); } catch {}
-  const together = `<section class="pn col pwith" style="gap:8px"><div class="spread"><span class="lb">CHATS AND MINIS IN THIS PROJECT</span><span style="display:flex;gap:6px;flex-wrap:wrap"><a href="#/chats/new/${p.id}" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">New chat here</a><button class="btn2 sm" data-act="mini-for-project" data-id="${p.id}">New Mini for it</button><button class="btn sm" data-act="tt-from-project" data-id="${p.id}">${svg(ICON.thinktank)} Think Tank session</button></span></div>
-    ${pChats.length || pMinis.length ? `<div class="pwlist">${pMinis.map((x) => `<a href="#/minis/${x.id}" class="hrow"><span class="hrt">${h(x.icon)} ${h(x.name)}</span><span class="hrm">Mini${x.schedule && x.schedule.on ? ' · runs on its own' : ''}</span></a>`).join('')}${pChats.slice(0, 8).map((c) => `<a href="#/chats/${c.id}" class="hrow"><span class="hrt">${h(c.title)}</span><span class="hrm">${ago(c.updatedAt)}</span></a>`).join('')}</div>` : `<span class="muted small">Chats and Minis you put in this project use its brief and files as background. Add one with the buttons, or use <b>Add to project</b> at the top of any chat.</span>`}</section>`;
-  return `<div><a href="#/projects" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← All projects</a></div>
-  <section class="pn spread" style="padding:22px 24px"><div style="min-width:0;flex:1 1 300px"><h1 class="h1" style="font-size:30px">${h(p.name)}</h1><span class="mono small" style="color:var(--mut);word-break:break-all">${h(p.dir)}</span></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="sm-rename" data-k="project" data-id="${p.id}">Rename</button><button class="btn2 sm" data-act="open-folder" data-path="${h(p.dir)}">Open folder</button><button class="btn-danger" data-act="proj-archive" data-id="${p.id}">Remove from ${h(sysName())}</button></div></section>
+  let tm = { team: [], tools: [] }; try { tm = await api(`/api/projects/${p.id}/team`); } catch {}
+  const together = `<section class="pn col pwith" style="gap:8px"><div class="spread"><span class="lb">CHATS AND MINIS IN THIS ${auto ? 'AUTOMATION' : 'PROJECT'}</span><span style="display:flex;gap:6px;flex-wrap:wrap"><a href="#/chats/new/${p.id}" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">New chat here</a><button class="btn2 sm" data-act="mini-for-project" data-id="${p.id}">New Mini for it</button></span></div>
+    ${pChats.length || pMinis.length ? `<div class="pwlist">${pMinis.map((x) => `<a href="#/minis/${x.id}" class="hrow"><span class="hrt">${h(x.icon)} ${h(x.name)}</span><span class="hrm">Mini${x.schedule && x.schedule.on ? ' · runs on its own' : ''}</span></a>`).join('')}${pChats.map((c) => `<a href="#/chats/${c.id}" class="hrow"><span class="hrt">${h(c.title)}</span><span class="hrm">${ago(c.updatedAt)}</span></a>`).join('')}</div>` : `<span class="muted small">Chats and Minis you put in here use its brief and files as background. Add one with the buttons, or use <b>Add to project</b> at the top of any chat.</span>`}</section>`;
+  if (tab === 'together') body = together;
+  const br = p.brand || {};
+  const MAIN = [['flow', 'Workflow'], ['develop', 'Develop'], ['together', 'Chats & Minis' + (pChats.length + pMinis.length ? ' · ' + (pChats.length + pMinis.length) : '')], ...(brandOn ? [['brand', 'Brand & marketing']] : [])];
+  const MORE = tabs.filter(([k]) => !['flow', 'brand'].includes(k));
+  const inMore = MORE.some(([k]) => k === tab);
+  const done = p.tasks.filter((t) => t.status === 'done').length, live = p.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, asks = p.tasks.filter((t) => t.status === 'needs-check' || t.status === 'failed').length;
+  return `<div><a href="#/${auto ? 'automations' : 'projects'}" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← All ${auto ? 'automations' : 'projects'}</a></div>
+  <section class="phero">
+    <div class="phero-id">${br.logo && !REMOTE ? `<img class="phero-logo" src="${logoUrl(p.id, br.at)}" alt="">` : `<span class="phero-mark">${svg(auto ? ICON.automations : ICON.projects)}</span>`}
+      <div style="min-width:0"><h1 class="h1 phero-name">${h(br.name || p.name)}</h1><span class="phero-sub">${h(br.tagline || p.about || (auto ? 'Automation' : 'Project'))}</span></div></div>
+    <div class="phero-stats"><span><b>${done}</b>/${p.tasks.length} steps done</span>${live ? `<span class="okc"><b>${live}</b> working</span>` : ''}${asks ? `<span style="color:var(--amber)"><b>${asks}</b> need${asks === 1 ? 's' : ''} you</span>` : ''}</div>
+    <div class="phero-act"><button class="btn2 sm" data-act="sm-rename" data-k="project" data-id="${p.id}">Rename</button>${REMOTE ? '' : `<button class="btn2 sm" data-act="open-folder" data-path="${h(p.dir)}">Open folder</button>`}<button class="btn2 sm" data-act="tt-from-project" data-id="${p.id}">${svg(ICON.thinktank)} Think Tank</button><button class="btn-danger" data-act="proj-archive" data-id="${p.id}" title="Remove from ${h(sysName())}">Remove</button></div>
+  </section>
+  ${auto ? triggerHtml(p) : ''}
+  ${teamHtml(p, tm)}
   ${syncBanner(p)}
-  ${together}
-  <div class="tabs" role="group" aria-label="Project view">${tabs.map(([k, l]) => `<a href="#/project/${p.id}/${k}" class="chip${tab === k ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${l}${k === 'handoffs' && handoffs.length ? ' · ' + handoffs.length : ''}</a>`).join('')}</div>
+  <div class="ptabs" role="tablist" aria-label="${auto ? 'Automation' : 'Project'} view">${MAIN.map(([k, l]) => `<a href="#/project/${p.id}/${k}" role="tab" aria-selected="${tab === k}" class="ptab${tab === k ? ' on' : ''}">${l}</a>`).join('')}
+    <span class="ptab-more"><select class="ptabsel${inMore ? ' on' : ''}" data-change="ptab" data-id="${p.id}" aria-label="More views"><option value="">${inMore ? h((MORE.find(([k]) => k === tab) || [])[1]) : 'More…'}</option>${MORE.filter(([k]) => k !== tab).map(([k, l]) => `<option value="${k}">${l}${k === 'handoffs' && handoffs.length ? ' · ' + handoffs.length : ''}</option>`).join('')}</select></span></div>
   ${body}`;
+}
+
+// The AI team on a project: who does what, and how much room each one has left.
+function teamHtml(p, tm) {
+  const KIND = { plan: 'Your plan', key: 'API key', local: 'On this computer', cli: 'Command-line AI' };
+  const card = (m) => { const hl = m.health || {}; const pct = hl.pct == null ? null : hl.pct;
+    return `<div class="tmc${m.connected ? '' : ' off'}" title="${h(m.roles.join(' · ') || 'Used here before')}"><span class="tmav k-${m.kind}">${h((m.name || '?').replace(/^(Local · |key:)/, '').slice(0, 1).toUpperCase())}</span>
+      <span class="tmt"><b>${h(m.name)}</b><span class="tmk">${KIND[m.kind] || ''}${m.connected ? '' : ' · not connected'}${m.runs ? ` · ${m.runs} run${m.runs === 1 ? '' : 's'}` : ''}</span>
+      <span class="tmr">${h(m.roles.slice(0, 2).join(', ') || 'Used here before')}${m.roles.length > 2 ? ` +${m.roles.length - 2}` : ''}</span>
+      <span class="tmbar t-${hl.tone || 'ok'}${pct == null ? ' unknown' : ''}"><i style="width:${pct == null ? 100 : Math.max(3, pct)}%"></i></span><span class="tmh">${h(hl.label || '')}</span></span>
+      ${m.kind === 'key' ? `<button class="tmset" data-act="team-budget" data-v="${h(m.id)}" title="Set a monthly budget for this key">$</button>` : ''}</div>`; };
+  const learn = tm.team.some((m) => m.health && m.health.learning && m.kind === 'plan');
+  return `<section class="pteam"><div class="spread"><span class="lb">AI TEAM ON THIS ${p.kind === 'automation' ? 'AUTOMATION' : 'PROJECT'}${learn ? ' <span class="tminfo" tabindex="0" title="Plans like Claude and ChatGPT don’t tell other apps what’s left, so Milo watches. The first time one says it hit its limit, Milo learns how much room that plan has.">ⓘ</span>' : ''}</span><a class="small" href="#/settings/engines">Add an AI</a></div>
+    ${tm.team.length ? `<div class="tmrow">${tm.team.map(card).join('')}</div>` : `<span class="muted small">No AIs on this yet. Add a step to the workflow and pick which AI does it, or start a chat in here.</span>`}
+    ${tm.tools.length ? `<span class="small muted">Tools your AIs can use here: ${tm.tools.map((x) => `<span class="chip sm" style="cursor:default">${h(x)}</span>`).join(' ')}</span>` : ''}
+</section>`;
+}
+
+// When an automation runs.
+function triggerHtml(p) {
+  const tr = p.trigger || { type: 'manual' }; const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  return `<section class="pn ptrig"><form data-form="trigger" data-id="${p.id}" class="row" data-t="${tr.type}" data-e="${tr.every || 'day'}" style="gap:10px;align-items:flex-end">
+    <div class="field" style="flex:0 0 auto"><span class="lb okc">WHEN IT RUNS</span><span class="small">${h(tr.label || 'Only when you press Run')}${p.lastRun ? ` · last ran ${ago(p.lastRun.at)}` : ''}</span></div>
+    <div class="field" style="flex:1 1 170px"><label class="lb" for="trT">TRIGGER</label><select id="trT" name="type" class="inp" data-change="trig-ui"><option value="schedule" ${tr.type === 'schedule' ? 'selected' : ''}>On a schedule</option><option value="folder" ${tr.type === 'folder' ? 'selected' : ''}>When files land in a folder</option><option value="manual" ${tr.type === 'manual' ? 'selected' : ''}>Only when I press Run</option></select></div>
+    <div class="field tr-s" style="flex:1 1 150px"><label class="lb" for="trE">HOW OFTEN</label><select id="trE" name="every" class="inp" data-change="trig-ui">${[['hour', 'Every hour'], ['day', 'Every day'], ['weekdays', 'Every weekday'], ['week', 'Once a week']].map(([k, l]) => `<option value="${k}" ${tr.every === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field tr-s tr-w" style="flex:1 1 130px"><label class="lb" for="trD">ON</label><select id="trD" name="day" class="inp">${DAYS.map((d, i) => `<option value="${i}" ${(tr.day ?? 1) == i ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+    <div class="field tr-s" style="flex:0 0 120px"><label class="lb" for="trM">AT</label><input id="trM" name="time" type="time" class="inp" value="${h(tr.time || '09:00')}"></div>
+    <div class="field tr-f" style="flex:2 1 220px"><label class="lb" for="trF">FOLDER TO WATCH</label><input id="trF" name="folder" class="inp mono" value="${h(tr.folder || '')}" placeholder="A folder you’ve added"></div>
+    <button class="btn2">Save</button><button type="button" class="btn" data-act="auto-run" data-id="${p.id}">▶ Run now</button></form></section>`;
+}
+
+// Develop: optional power-ups you add to a project when you want them.
+async function developHtml(p, installed) {
+  const on = new Set(p.develop || []); const add = (k, label) => on.has(k) ? '<span class="tag okc">✓ ADDED</span>' : `<button class="btn sm" data-act="dev-add" data-id="${p.id}" data-k="${k}">${label || 'Add'}</button>`;
+  const card = (k, icon, name, what, btn) => `<div class="dvc${on.has(k) ? ' on' : ''}"><span class="dvi">${icon}</span><span class="dvt"><b>${name}</b><span class="muted small">${what}</span></span><span class="dva">${btn || add(k)}</span></div>`;
+  const BRAND = [['brand', '🎨', 'Brand kit', 'Logo, colours, fonts, tagline and voice. The project page wears it.'], ['logo', '✳️', 'Logo', 'Upload yours or have AI make options.'], ['plan', '🗺️', 'Marketing plan', 'A 90-day plan: audience, channels, a weekly calendar, budget, what to measure.'], ['deck', '📊', 'Pitch deck', 'A 10–12 slide deck in your brand.'], ['social', '📣', 'Social posts', '30 ready-to-post posts with hashtags and image ideas.'], ['emails', '✉️', 'Email sequence', 'A 5-email welcome or sales sequence.'], ['ads', '🎯', 'Ad copy', 'Google, Meta and short-video ads.'], ['website', '🌐', 'Website copy', 'Homepage and About page words.'], ['onepager', '📄', 'One-pager', 'One page for customers or investors.']];
+  const MINIS = [['m-follow', '🤝', 'Follow-up writer', 'Drafts friendly follow-ups for leads and customers.'], ['m-content', '✍️', 'Content creator', 'Posts, captions and blog drafts in your voice.'], ['m-support', '💬', 'Customer replies', 'Drafts answers to customer questions.'], ['m-research', '🔎', 'Researcher', 'Looks things up and brings back sources.']];
+  const SCHED = [['s-run', '🔁', 'Run this workflow on a schedule', 'Every day, weekday or week, the whole workflow runs again.'], ['s-report', '📈', 'Weekly progress report', 'Every Friday, a Mini writes what got done and what’s next.'], ['s-post', '🗓️', 'A social post every weekday', 'A Mini writes one post each morning for you to approve.'], ['s-watch', '👀', 'Competitor check every week', 'A Mini checks competitors and tells you what changed.']];
+  const BUILD = [['simple', '🧩', 'Research → write → check', 'A three-step team with a checker.'], ['youtube', '🎬', 'YouTube channel', 'Ideas, scripts, thumbnails and uploads.'], ['store', '🛒', 'Online store', 'Products, listings, photos and launch.'], ['business', '📬', 'Business follow-ups', 'Leads in, replies out, you approve.']];
+  return `<section class="pn col dev" style="gap:16px"><div><span class="lb okc">DEVELOP</span><p class="muted small" style="margin:4px 0 0">Add only what this ${p.kind === 'automation' ? 'automation' : 'project'} needs. Each one is optional, and you can make it again any time.</p></div>
+    <div class="dvg"><span class="lb">BRAND & MARKETING</span>${BRAND.map(([k, i, n, w]) => card(k, i, n, w, k === 'brand' ? (on.has('brand') ? `<a class="btn2 sm" href="#/project/${p.id}/brand" style="text-decoration:none;display:inline-flex;align-items:center">Open</a>` : add('brand')) : `<button class="btn${on.has(k) ? '2' : ''} sm" data-act="dev-make" data-id="${p.id}" data-k="${k}">${on.has(k) ? 'Make again' : 'Make it'}</button>`)).join('')}</div>
+    <div class="dvg"><span class="lb">MILO MINIS FOR THIS PROJECT</span>${MINIS.map(([k, i, n, w]) => card(k, i, n, w, `<button class="btn${on.has(k) ? '2' : ''} sm" data-act="dev-mini" data-id="${p.id}" data-k="${k}">${on.has(k) ? 'Add another' : 'Add'}</button>`)).join('')}</div>
+    <div class="dvg"><span class="lb">ON A SCHEDULE</span>${SCHED.map(([k, i, n, w]) => card(k, i, n, w, `<button class="btn${on.has(k) ? '2' : ''} sm" data-act="dev-sched" data-id="${p.id}" data-k="${k}">${on.has(k) ? 'Change' : 'Set it up'}</button>`)).join('')}</div>
+    <div class="dvg"><span class="lb">BUILD A TEAM OF AIS</span>${BUILD.map(([k, i, n, w]) => card('t-' + k, i, n, w, `<button class="btn2 sm" data-act="dev-tpl" data-id="${p.id}" data-k="${k}" ${installed.length ? '' : 'disabled'}>Add to workflow</button>`)).join('')}</div>
+  </section>`;
 }
 
 // ---------- a project's brand kit and marketing ----------
@@ -1234,6 +1312,44 @@ function brandTheme() {
   if (need.length && !REMOTE) { need.forEach((f) => BRAND_FONTS.add(f)); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?' + need.map((f) => 'family=' + encodeURIComponent(f) + ':wght@400;600').join('&') + '&display=swap'; document.head.appendChild(l); }
   m.style.setProperty('--bhead', b.heading ? `'${b.heading}'` : 'inherit'); m.style.setProperty('--bbody', b.body ? `'${b.body}'` : 'inherit');
   m.classList.add('branded');
+}
+
+// ---------- Automations: a small team of AIs that does a job on its own ----------
+async function vAutomations() {
+  const { automations: list, starters } = await api('/api/automations');
+  const ICO = { news: '📰', inbox: '📥', social: '📣', leads: '🤝', watch: '👀', blank: '➕' };
+  return `<div class="spread"><h1 class="h1">Automations</h1><button class="btn" data-act="auto-new" data-k="blank">${svg('M12 5v14M5 12h14')} New automation</button></div>
+  <section class="pn auhow"><div class="auflow"><span class="aust"><b>1</b>When it runs<small>a schedule, new files, or a button</small></span><span class="auarr">→</span><span class="aust"><b>2</b>AIs do the steps<small>each step on the AI you pick</small></span><span class="auarr">→</span><span class="aust"><b>3</b>A checker AI audits<small>sends it back until it’s right</small></span><span class="auarr">→</span><span class="aust"><b>4</b>You get the result<small>the orb taps you</small></span></div></section>
+  ${list.length ? `<section class="col" style="gap:10px"><span class="lb">YOUR AUTOMATIONS</span><div class="grid">${list.map((x) => `<div class="pn col aucard" style="gap:8px"><div class="spread"><a href="#/project/${x.id}" class="hd" style="font-size:18px;text-decoration:none;color:var(--ink)">${h(x.name)}</a>${x.running ? '<span class="tag" style="color:var(--b)">RUNNING</span>' : x.waiting ? '<span class="tag" style="color:var(--amber)">NEEDS YOU</span>' : ''}</div>
+    <span class="small">⏱ ${h(x.trigger.label || 'Only when you press Run')}</span><span class="muted small">${x.steps} step${x.steps === 1 ? '' : 's'}${x.lastRun ? ' · last ran ' + ago(x.lastRun.at) : ' · hasn’t run yet'}</span>
+    <div style="display:flex;gap:6px;margin-top:auto"><a class="btn2 sm" href="#/project/${x.id}" style="text-decoration:none;display:inline-flex;align-items:center">Open the board</a><button class="btn sm" data-act="auto-run" data-id="${x.id}" ${x.running ? 'disabled' : ''}>▶ Run now</button></div></div>`).join('')}</div></section>` : ''}
+  <section class="col" style="gap:10px"><span class="lb">START FROM ONE OF THESE</span><div class="grid">${starters.map((x) => `<button class="card austart" data-act="auto-new" data-k="${x.k}"><b>${ICO[x.k] || '⚡'} ${h(x.name)}</b><span class="muted small">${h(x.what)}</span></button>`).join('')}</div></section>`;
+}
+async function autoNew(k) {
+  const { starters } = await api('/api/automations'); const st = starters.find((x) => x.k === k) || starters[starters.length - 1];
+  const name = await askText(`Name your automation`, st.name); if (!name) return;
+  const about = k === 'blank' ? '' : await askText('What should it focus on? (topics, competitors, the folder or list to use — optional)', '');
+  try { const r = await api('/api/automations', { method: 'POST', body: { starter: k, name, about: about || '' } }); await sideRefresh(); toast('Automation made. Check the steps and when it runs, then press Run now to try it.'); go('project/' + r.id); } catch (e) { toast(e.message); }
+}
+
+// ---------- Develop: optional power-ups for a project ----------
+const DEV_MINIS = {
+  'm-follow': { name: 'Follow-up writer', icon: '🤝', instructions: 'You draft short, friendly follow-ups for leads and customers of this project. Never send anything yourself; write drafts for the owner to approve. Match the project’s brand voice.' },
+  'm-content': { name: 'Content creator', icon: '✍️', instructions: 'You write social posts, captions and blog drafts for this project in its brand voice. Give 2–3 options when it helps.' },
+  'm-support': { name: 'Customer replies', icon: '💬', instructions: 'You draft clear, kind answers to customer questions about this project’s products or services. If you’re not sure of a fact, say what to check.' },
+  'm-research': { name: 'Researcher', icon: '🔎', instructions: 'You look things up for this project and always bring back sources with links, then a short plain-words summary.' },
+  's-report': { name: 'Weekly progress report', icon: '📈', instructions: 'Every week you write a short progress report for this project: what got done, what’s next, anything blocked. Read the project’s handoffs and reports to find out.', sched: { schedOn: 'on', schedEvery: 'week', schedDay: 5, schedTime: '16:00', schedTask: 'Write this week’s progress report.' } },
+  's-post': { name: 'Daily social post', icon: '🗓️', instructions: 'Each weekday you write one social post for this project in its brand voice, with an image idea and hashtags, for the owner to approve.', sched: { schedOn: 'on', schedEvery: 'weekdays', schedTime: '08:00', schedTask: 'Write today’s social post.' } },
+  's-watch': { name: 'Competitor check', icon: '👀', instructions: 'Every week you check this project’s competitors (from the project brief) and report what changed: prices, offers, new products, reviews, with links.', sched: { schedOn: 'on', schedEvery: 'week', schedDay: 1, schedTime: '09:00', schedTask: 'Check the competitors and tell me what changed this week.' } }
+};
+async function devMark(pid, k) {
+  const pr = (await api('/api/projects/' + pid)).project; const dv = [...new Set([...(pr.develop || []), k])];
+  await api('/api/projects/' + pid, { method: 'PATCH', body: { develop: dv } });
+}
+async function devMini(pid, k) {
+  const m = DEV_MINIS[k]; if (!m) return;
+  const r = await api('/api/minis', { method: 'POST', body: { name: m.name, icon: m.icon, instructions: m.instructions, projectId: pid, ...(m.sched || {}) } });
+  await devMark(pid, k); toast(`${m.name} added${m.sched ? ' and scheduled' : ''}. Change anything on its page.`); go('minis/' + r.id);
 }
 
 // ---------- a project's own reports ----------
@@ -2539,7 +2655,7 @@ function vHelp() {
     ['Admin', 'The first account is the admin. Admins manage users, sign-ups, invite codes, branding, phone access and guardrails in Settings.'],
     ['Phone and other devices', `Admins can turn on Settings, Phone and scan the QR code with a phone. ${n} then works from the phone anywhere, as long as this computer is on with ${n} running. Messages are encrypted end to end.`]
   ];
-  return `<div class="spread"><h1 class="h1">How to use ${h(n)}</h1><span class="row" style="gap:8px"><button class="btn2" data-act="tour-start">Replay the tour</button><button class="btn2" data-act="tour-settings">Tour of Settings</button></span></div>
+  return `<div class="spread"><h1 class="h1">How to use ${h(n)}</h1><span class="row" style="gap:8px"><button class="btn2" data-act="tour-start">Replay the tour</button><button class="btn2" data-act="tour-settings">Tour of Settings</button><button class="btn2" data-act="tour-project">Tour of a project</button></span></div>
   <div class="col" style="gap:8px">${items.map(([t, b]) => `<details class="pn"><summary class="hd" style="cursor:pointer;font-size:16px">${h(t)}</summary><p class="muted" style="margin:12px 0 0">${h(b)}</p></details>`).join('')}</div>`;
 }
 
@@ -2562,6 +2678,7 @@ document.addEventListener('submit', async (ev) => {
     if (kind === 'meet-proj') { const r = await api(`/api/studio/meetings/${f.dataset.id}/project`, { method: 'POST', body: v }); toast(`Added ${r.added} steps.`); return; }
     if (kind === 'tool') { const r = await api('/api/studio/tools', { method: 'POST', body: { ...v, id: f.dataset.id || undefined } }); closeModal(); toast(f.dataset.id ? 'Changing it. It updates in a minute.' : 'Building your tool. It shows up in your tabs when it’s ready.'); SB.at = 0; if (!f.dataset.id) go('studio/tools'); return; }
     if (kind === 'watcher') { await api('/api/watchers', { method: 'POST', body: v }); f.reset(); toast('Watching.'); render(true); return; }
+    if (kind === 'trigger') { try { await api(`/api/automations/${f.dataset.id}/trigger`, { method: 'POST', body: { type: v.type, every: v.every, day: Number(v.day), time: v.time, folder: v.folder } }); toast('Saved.'); render(true); } catch (e) { toast(e.message); } return; }
     if (kind === 'brand') { const colors = [0, 1, 2, 3, 4].map((i) => v['c' + i]).filter(Boolean); await api(`/api/projects/${f.dataset.id}/brand`, { method: 'POST', body: { name: v.name, tagline: v.tagline, about: v.about, audience: v.audience, voice: v.voice, heading: v.heading, body: v.body, colors } }); toast('Brand saved.'); await sideRefresh(); render(true); return; }
     if (kind === 'mini') { const r = await api(f.dataset.id ? '/api/minis/' + f.dataset.id : '/api/minis', { method: f.dataset.id ? 'PATCH' : 'POST', body: v }); toast('Saved.'); const back = S.miniProject; S.miniProject = null; go(back && v.projectId === back ? 'project/' + back : 'minis'); return; }
     if (kind === 'mini-chat') { const r = await api(`/api/minis/${f.dataset.id}/chat`, { method: 'POST', body: { text: v.text } }); go('chats/' + r.id); return; }
@@ -2848,6 +2965,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tour-skip') tourGo(99);
     else if (a === 'tour-start') tourStart('app');
     else if (a === 'tour-settings') tourStart('settings');
+    else if (a === 'tour-project') { const pr = SB.projects.find((x) => x.kind !== 'automation'); if (!pr) { toast('Make a project first, then the tour shows you around it.'); return; } go('project/' + pr.id); setTimeout(() => tourStart('project'), 1200); }
     else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; if (REMOTE) LS.set(tokKey(), null); if (S.es) S.es.close(); location.hash = '/'; render(); }
     else if (a === 'mic') toggleMic();
     else if (a === 'chat-new') { S.clip = null; if (route()[0] === 'chats' && route()[1] === 'new') { const t = document.getElementById('cbIn'); if (t) t.focus(); } else go('chats/new'); }
@@ -2863,6 +2981,14 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'br-open') { try { await api(`/api/projects/${d.id}/brand/open`, { method: 'POST', body: { k: d.k } }); } catch (e) { toast(e.message); } }
     else if (a === 'br-uselogo') { await api(`/api/projects/${d.id}/brand`, { method: 'POST', body: { logo: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'quit') quitMilo();
+    else if (a === 'dev-add') { await devMark(d.id, d.k); if (d.k === 'brand') go(`project/${d.id}/brand`); else render(true); }
+    else if (a === 'dev-make') { try { if (d.k === 'logo') { await devMark(d.id, 'brand'); await devMark(d.id, 'logo'); go(`project/${d.id}/brand`); return; } await api(`/api/projects/${d.id}/brand/make`, { method: 'POST', body: { what: d.k } }); await devMark(d.id, d.k); await devMark(d.id, 'brand'); toast('Writing it now. Milo taps you when it’s ready. It’s saved in the Brand & marketing tab.'); render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'dev-mini' || (a === 'dev-sched' && d.k !== 's-run')) { try { await devMini(d.id, d.k); } catch (e) { toast(e.message); } }
+    else if (a === 'dev-sched' && d.k === 's-run') { const pick = await askText('When should the whole workflow run again?', '', ['Every weekday at 8:00', 'Every day at 8:00', 'Every Monday at 8:00', 'Every hour']); if (!pick) return; const body = pick.startsWith('Every weekday') ? { every: 'weekdays', time: '08:00' } : pick.startsWith('Every day') ? { every: 'day', time: '08:00' } : pick.startsWith('Every Monday') ? { every: 'week', day: 1, time: '08:00' } : { every: 'hour', time: '08:00' }; try { await api(`/api/projects/${d.id}/routines`, { method: 'POST', body }); await devMark(d.id, 's-run'); toast('Scheduled. Change it under More › Routines.'); render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'dev-tpl') { b.disabled = true; try { const eng = await engineChoices(); await api(`/api/projects/${d.id}/workflow/template`, { method: 'POST', body: { template: d.k, engine: prefEngine(eng) } }); toast('Added to the workflow. Click any step to change it.'); go(`project/${d.id}/flow`); } catch (e) { toast(e.message); b.disabled = false; } }
+    else if (a === 'auto-new') autoNew(d.k);
+    else if (a === 'auto-run') { try { const r = await api(`/api/automations/${d.id}/run`, { method: 'POST' }); toast(`Started ${r.started} step${r.started === 1 ? '' : 's'}.`); render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'team-budget') { const v = await askText('Monthly budget for this key, in dollars (0 for none)', ''); if (v === null) return; try { await api('/api/team/budget', { method: 'POST', body: { engine: d.v, budget: Number(String(v).replace(/[^\d.]/g, '')) || 0 } }); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'hey-toggle') { const on = b.checked; try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { heyMilo: on } } }); S.user = r.user; } catch (e) { toast(e.message); } wakeSync(); setTimeout(() => render(true), 900); if (on) toast('Say “Hey Milo” any time Milo is open.'); }
     else if (a === 'clip-x') { S.clip = null; render(true); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
@@ -2991,6 +3117,8 @@ document.addEventListener('change', async (ev) => {
     if (k === 'lang') { OBL = ''; LANGS = LANGS; const r = await api('/api/profile', { method: 'POST', body: { prefs: { lang: el.value } } }); S.user = r.user; I18N.set(el.value); if (S.ob && !S.user.onboarded) renderOnboarding(); else render(true); toast(el.value === 'en' ? 'Language: English' : 'Milo is switching language. The first time takes a moment.'); return; }
     if (k === 'new-engine') { setNewEngine(el.value); toast(`New chats use ${ENG[el.value] || el.value}.`); return; }
     if (k === 'cmd-engine') { setNewEngine(el.value); return; }
+    if (k === 'trig-ui') { const f = el.form; f.dataset.t = f.type.value; f.dataset.e = f.every.value; return; }
+    if (k === 'ptab') { if (el.value) go(`project/${el.dataset.id}/${el.value}`); return; }
     if (k === 'br-upload') { const file = el.files && el.files[0]; if (!file) return; const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); }); try { await api(`/api/projects/${el.dataset.id}/brand/logo`, { method: 'POST', body: { data } }); toast('Logo added.'); await sideRefresh(); render(true); } catch (e) { toast(e.message); } return; }
     if (k === 'chat-engine') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { engine: el.value } }); render(true); }
     else if (k === 'chat-project') { await api('/api/chats/' + el.dataset.id, { method: 'PATCH', body: { projectId: el.value } }); render(true); }
@@ -3050,7 +3178,8 @@ const TOURS = {
   app: [
     { title: 'A one-minute tour', text: 'Here’s everything in Milo. Skip any time, and ask the orb about anything later.' },
     { sel: '.sbnew .sbchat', route: 'home', title: 'Chats', text: 'Talk to any of your AIs. Pick which one in the message box. Every chat is kept in the sidebar.' },
-    { sel: '.navlist a[href="#/projects"]', title: 'Projects', text: 'A project is a folder on your computer. Give it steps, give each step an AI, and Milo runs them in order. Bring projects in from ChatGPT, Claude or Gemini from here too.' },
+    { sel: '.navlist a[href="#/projects"]', title: 'Projects', text: 'A project is a folder on your computer with its own board. Drag out steps, give each step an AI, add a checker that sends work back until it’s right, and Milo runs it all. Bring projects in from ChatGPT, Claude or Gemini from here too.' },
+    { sel: '.navlist a[href="#/automations"]', title: 'Automations', text: 'A small team of AIs that does a job on its own: on a schedule, when files land in a folder, or when you press Run. Pick a starter, check the steps, done.' },
     { sel: '.navlist a[href="#/minis"]', title: 'Milo Minis', text: 'Little Milos for one job, each with its own instructions and files. They can run on a schedule and belong to a project.' },
     { sel: '.navlist a[href="#/studio"]', title: 'Studio', text: 'Deep research, hand-off jobs, photo finder, meeting notes, photo and video tools.' },
     { sel: '.navlist a[href="#/thinktank"]', title: 'Think Tank', text: 'Send an idea, a chat or a whole project to several AIs at once. They pressure-test it and you get one clear report.' },
@@ -3062,6 +3191,13 @@ const TOURS = {
     { sel: '.topbar [data-act=browser]', title: 'Web browser', text: 'A browser inside Milo. Press “Ask Milo about this page”, or “Let Milo do it” to hand over a job.' },
     { sel: '#miloHelper .mh-orb', title: 'Your Milo orb', text: 'Ask it anything about Milo, any time. It can go back over any of this, or set things up for you. It also taps you when something needs you.' },
     { sel: '.sbfoot .sbset', title: 'Settings', text: 'Want a 20-second look at Settings?', end: true }
+  ],
+  project: [
+    { sel: '.phero', title: 'Your project', text: 'Everything about this project in one place. It takes on the project’s brand once you add one.' },
+    { sel: '.pteam', title: 'The AI team', text: 'Every AI working on this project and what it does. The bar shows how much room each has left: local models have no limit, plans fill up, API keys show money spent.' },
+    { sel: '#wf', title: 'The workflow board', text: 'Each card is a step done by one AI. Drag from a card’s dot to the next card to connect them. Click a card to pick its AI, turn on a swarm, or add an audit loop: a checker AI that sends it back until it’s right.' },
+    { sel: '.ptab[href$="/develop"]', title: 'Develop', text: 'Optional extras when you want them: a brand kit, logo, marketing plan, pitch deck, content, Minis for this project, things on a schedule, and ready-made AI teams.' },
+    { sel: '.ptab-more', title: 'More', text: 'The steps as a list, reports, schedules, handoffs, runs, GitHub and sync. Ask the orb about any of it.' }
   ],
   settings: [
     { sel: '.setgrp', idx: 0, route: 'settings/account', title: 'General', text: 'Your name, the look, the orb’s sound, Milo’s voice, notifications and memory (what Milo knows about you).' },
@@ -3076,7 +3212,7 @@ const TR = { on: false, name: '', i: 0 };
 function tourStart(name) { TR.on = true; TR.name = name; TR.i = 0; HP.open = false; AL.open = false; try { helperDraw(); } catch {} tourShow(); }
 function tourEnd() {
   TR.on = false; const el = document.getElementById('tourx'); if (el) el.remove();
-  api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {});
+  if (TR.name !== 'project') api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {});
 }
 const tourEl = (st) => { if (!st.sel) return null; const all = [...document.querySelectorAll(st.sel)].filter((x) => x.offsetParent || x.getClientRects().length); const e = all[st.idx || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? e : null; };
 async function tourShow(dir = 1) {
@@ -3088,6 +3224,7 @@ async function tourShow(dir = 1) {
   if (st.sel === '.nmorebtn' || st.sel === '.sbboards' || st.sel === '#sbChats') { if (SB.collapsed) { SB.collapsed = false; LS.set('sbCollapsed', null); render(true); } }
   let el = null; for (let k = 0; k < 25 && st.sel && !(el = tourEl(st)); k++) await new Promise((r) => setTimeout(r, 120));
   if (st.sel && !el) { TR.i += dir; return tourShow(dir); } // not on this screen (phone, or the browser outside the Milo app)
+  if (el) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { el.scrollIntoView({ block: 'center' }); await new Promise((z) => setTimeout(z, 250)); } }
   tourDraw(el);
 }
 function tourDraw(el) {
