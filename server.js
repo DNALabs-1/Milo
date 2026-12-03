@@ -42,6 +42,8 @@ import * as i18n from './lib/i18n.js';
 import * as insights from './lib/insights.js';
 import * as problems from './lib/problems.js';
 import * as feedback from './lib/feedback.js';
+import * as transfer from './lib/transfer.js';
+import * as integrity from './lib/integrity.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -121,6 +123,8 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/state' && m === 'GET') {
     return ok(res, { version: VERSION, owner: feedback.isOwner(), hasUsers: db.users.length > 0, registration: db.settings.registration, sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
   }
+  // ---- bring a Milo over from another computer (only on a fresh, empty Milo) ----
+  if (p === '/api/transfer/bring' && m === 'POST') { if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); r = transfer.bring(b); if (r.error) return bad(res, r.error); store.log('', 'devices', `Brought this Milo over from ${r.from}`); return ok(res, r); }
   // ---- auth ----
   if (p === '/api/auth/register' && m === 'POST') {
     r = auth.register(b.email, b.password, b.invite); if (r.error) return bad(res, r.error, { needInvite: r.needInvite });
@@ -173,6 +177,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/repos' && m === 'POST') { r = await repos.add(user.id, b.repo); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/repos/install' && m === 'POST') { const uid = user.id; r = repos.install(user.id, String(b.full || ''), (x) => events.emit(uid, 'repo', x)); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/repos/uninstall' && m === 'POST') { r = repos.uninstall(user.id, String(b.full || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/repos/on' && m === 'POST') { r = repos.setOn(user.id, String(b.full || ''), !!b.on); if (r.error) return bad(res, r.error); return ok(res); }
   if (p === '/api/repos/forget' && m === 'POST') { repos.uninstall(user.id, String(b.full || '')); repos.forget(user.id, String(b.full || '')); return ok(res); }
   if (p === '/api/repos/open' && m === 'POST') { const d = path.join(repos.DIR, String(b.full || '').replace('/', '__')); if (fs.existsSync(d)) sys.openPath(d); return ok(res); }
   if (p === '/api/repos/mine' && m === 'GET') return ok(res, await repos.mine(user.id));
@@ -373,6 +378,13 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/usage' && m === 'GET') return ok(res, insights.usage(user.id, { chatId: url.searchParams.get('chat') || '', projectId: url.searchParams.get('project') || '', days: url.searchParams.get('days') }));
   if (p === '/api/playbook' && m === 'GET') return ok(res, insights.playbook(user.id));
   if ((mm = p.match(/^\/api\/cloud\/([^/]+)\/stop$/)) && m === 'POST') { r = cloud.stop(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res); }
+  // ---- your Milo on other computers ----
+  if (p === '/api/transfer/places' && m === 'GET') { if (!needAdmin()) return; return ok(res, { places: transfer.places() }); }
+  if (p === '/api/transfer' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = transfer.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/transfer/remove' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = transfer.removeHere(b.confirm); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/integrity' && m === 'GET') return ok(res, integrity.status());
+  if (p === '/api/integrity/check' && m === 'POST') { if (!needAdmin()) return; return ok(res, await integrity.check()); }
+  if (p === '/api/integrity/repair' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = await updater.apply(() => store.saveNow(), true); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- problems ----
   if (p === '/api/problems' && m === 'GET') return ok(res, { problems: problems.list(user.id) });
   if (p === '/api/problems/clear' && m === 'POST') return ok(res, problems.clear(user.id));
@@ -382,7 +394,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/suggestions' && m === 'POST') { r = await feedback.send(user.id, { ...b, version: VERSION, name: b.anonymous ? '' : (prof.name || '') }); if (r.error) return bad(res, r.error); return ok(res); }
   if ((mm = p.match(/^\/api\/suggestions\/(\d+)$/)) && m === 'POST') { if (!needAdmin()) return; try { r = await feedback.mark(mm[1], b.status); } catch (e) { return bad(res, e.message); } if (r.error) return bad(res, r.error); return ok(res); }
   // ---- devices & connectors overview ----
-  if (p === '/api/devices' && m === 'GET') { const rs = relay.status(); return ok(res, { me: { ...sync.device(), kind: sync.kind(), platform: process.platform }, computers: sync.computers(user.id), syncOn: !!sync.status(user.id).root, phoneOn: rs.enabled, phones: user.role === 'admin' ? rs.devices : [], orb: (() => { try { return buddy.status(user.id); } catch { return null; } })() }); }
+  if (p === '/api/devices' && m === 'GET') { const rs = relay.status(); return ok(res, { miloId: transfer.miloId(), owner: feedback.isOwner(), me: { ...sync.device(), kind: sync.kind(), platform: process.platform }, computers: sync.computers(user.id), syncOn: !!sync.status(user.id).root, phoneOn: rs.enabled, phones: user.role === 'admin' ? rs.devices : [], orb: (() => { try { return buddy.status(user.id); } catch { return null; } })() }); }
 
   // ---- chats ----
   // ---- connections (MCP servers) ----
@@ -507,7 +519,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/voice\/install$/, /^\/api\/buddy/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/transfer/, /^\/api\/integrity\/repair/, /^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/voice\/install$/, /^\/api\/buddy/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {
@@ -568,6 +580,8 @@ server.listen(PORT, HOST, () => {
 updater.start();
 cloud.startIdleWatch();
 problems.start((id) => engines.readLog(id));
+integrity.start();
+transfer.miloId();
 feedback.start().then(() => feedback.watch());
 migrate.watchInbox();
 buddy.autostart(PORT);

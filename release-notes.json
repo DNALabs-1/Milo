@@ -52,5 +52,10 @@
     "Playbook rebuilt: the best AI for each kind of job, a report card per AI, and one-click suggestions.",
     "Settings: a Connectors page (GitHub, Google Drive, Vercel, Supabase, Stripe, Figma, Linear and more), a full permissions overview, every AI with free tiers marked, and a devices list.",
     "New AIs by key: Mistral, DeepSeek, Cerebras and Together AI."
+  ],
+  "1.5.1": [
+    "One Milo on every computer: your Milo ID, Add a computer, and Move to a new computer (sealed with a one-time code), plus Remove Milo from this computer for one you're selling.",
+    "Genuine check: Milo compares its own files with the official ones every day, tells you if anything was changed, and Repair puts them back.",
+    "GitHub repos: Our repos and Downloaded repos tabs. Turn each downloaded repo on or off for your AIs, update it, improve your own copy, or remove it."
   ]
 }

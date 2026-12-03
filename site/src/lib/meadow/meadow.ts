@@ -51,7 +51,7 @@ export const BEATS = {
 } as const;
 
 /** "Watch Demo": the stage scrolls by itself */
-export const DEMO = { duration: 10000, holdFraction: 0.06 } as const;
+export const DEMO = { duration: 4200, holdFraction: 0 } as const;
 
 export type MeadowElements = {
   canvas: HTMLCanvasElement;
@@ -241,9 +241,9 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
     auto = run;
     const step = (now: number) => {
       const t = clamp((now - t0) / DEMO.duration);
-      // hold on the hero for the first 6%, then ease through the whole stage
+      // moves right away, then settles gently on the app
       const e = t < DEMO.holdFraction ? 0 : (t - DEMO.holdFraction) / (1 - DEMO.holdFraction);
-      scrollTo({ top: top + (end - top) * (e * e * (3 - 2 * e)), behavior: "instant" });
+      scrollTo({ top: top + (end - top) * (1 - Math.pow(1 - e, 3)), behavior: "instant" });
       if (t < 1 && auto) run.raf = requestAnimationFrame(step);
       else {
         auto = null;

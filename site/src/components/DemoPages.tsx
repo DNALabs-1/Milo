@@ -483,10 +483,16 @@ function Suggestions() {
 const LANGS = ["English", "Español", "Français", "Deutsch", "Português", "Italiano", "Nederlands", "Polski", "Türkçe", "Русский", "Українська", "العربية", "हिन्दी", "বাংলা", "中文", "日本語", "한국어", "Tiếng Việt", "Bahasa Indonesia", "Tagalog", "ไทย", "עברית", "Kiswahili"];
 
 function Settings() {
-  const [tab, setTab] = useState(3);
+  const [tab, setTab] = useState(2);
   const [lang, setLang] = useState(0);
   const [fixed, setFixed] = useState(false);
-  const tabs = ["Engines", "Connectors", "Permissions", "Sync & devices", fixed ? "Problems" : "Problems (1)", "Language", "Appearance"];
+  const tabs = ["Engines", "Connectors", "GitHub repos", "Permissions", "Sync & devices", fixed ? "Problems" : "Problems (1)", "Language", "Appearance"];
+  const [repoTab, setRepoTab] = useState(0);
+  const [repos, setRepos] = useState<[string, string, boolean | null][]>([
+    ["remotion-dev/remotion", "Make videos with code", true],
+    ["openai/whisper", "Turn speech into text", true],
+    ["you/booking-widget", "Added by you", false],
+  ]);
   const ais: [string, Pay, boolean][] = [
     ["Claude Code", "plan", true], ["Codex", "plan", true], ["Gemini CLI", "free", true], ["Antigravity", "free", true], ["Local · Qwen 3.5", "local", true], ["Groq", "free", true],
     ["Grok", "paid", true], ["Kimi K2", "paid", true], ["DeepSeek", "paid", true], ["Cerebras", "free", false], ["Mistral", "free", false], ["OpenRouter", "free", false],
@@ -542,6 +548,55 @@ function Settings() {
       )}
       {tab === 2 && (
         <div className={s.report}>
+          <div className={s.tabs}>
+            {["Our repos", "Downloaded repos"].map((x, i) => (
+              <button key={x} type="button" className={i === repoTab ? `${s.tab} ${s.on}` : s.tab} onClick={() => setRepoTab(i)}>
+                {x}
+              </button>
+            ))}
+          </div>
+          {repoTab === 0 ? (
+            <div className={s.aiGrid}>
+              {(
+                [
+                  ["remotion-dev/remotion", "Make videos with code", true],
+                  ["openai/whisper", "Turn speech into text", true],
+                  ["ollama/ollama", "Run AI on your computer", false],
+                  ["microsoft/markitdown", "Read any document", false],
+                  ["browser-use/browser-use", "Let AI use websites", false],
+                  ["ComfyUI", "Make images on your GPU", false],
+                ] as const
+              ).map(([n, w, got]) => (
+                <div key={n} className={got ? `${s.aiCard} ${s.aiOn}` : s.aiCard}>
+                  <b>{n}</b>
+                  <small className={s.sub}>{w}</small>
+                  <span className={got ? `${s.payTag} ${s.pay_local}` : s.addSm}>{got ? "✓ DOWNLOADED" : "Download"}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            repos.map(([n, w, on], i) => (
+              <div key={n} className={s.tr}>
+                <span>
+                  {n} <small className={s.sub}>{w}</small>
+                </span>
+                <span className={s.row2}>
+                  <button type="button" className={s.btn2} onClick={() => setRepos((l) => l.map((x, j) => (j === i ? [x[0], x[1], !x[2]] : x)))}>
+                    {on ? "On" : "Off"}
+                  </button>
+                  <span className={s.btn2}>Improve</span>
+                  <span className={s.btn2}>Update</span>
+                </span>
+                <button type="button" className={s.btn2} onClick={() => setRepos((l) => l.filter((_, j) => j !== i))}>
+                  Remove
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+      {tab === 3 && (
+        <div className={s.report}>
           {(
             [
               ["Search and read the web", "ASKS EACH TIME", "ok"],
@@ -564,9 +619,9 @@ function Settings() {
           ))}
         </div>
       )}
-      {tab === 3 && (
+      {tab === 4 && (
         <div className={s.report}>
-          <Lb>YOUR DEVICES</Lb>
+          <Lb>YOUR MILO · M-4F2A9C01 · SAME MILO ON EVERY DEVICE</Lb>
           {(
             [
               ["M3 5h18v11H3zM8 20h8M12 16v4", "Studio PC", "Windows · this computer", "Your AIs run here", "THIS COMPUTER"],
@@ -593,7 +648,7 @@ function Settings() {
           <p className={s.mono}>✓ SYNCING TO My Drive/Milo Sync · one computer drives each project</p>
         </div>
       )}
-      {tab === 4 && (
+      {tab === 5 && (
         <div className={s.report}>
           <div className={fixed ? s.prob : `${s.prob} ${s.probOpen}`}>
             <div className={s.uHead}>
@@ -626,7 +681,7 @@ function Settings() {
           </div>
         </div>
       )}
-      {tab === 5 && (
+      {tab === 6 && (
         <div className={s.report}>
           <Lb>MILO TALKS, LISTENS AND SHOWS ITS SCREENS IN</Lb>
           <div className={s.langs}>
@@ -638,7 +693,7 @@ function Settings() {
           </div>
         </div>
       )}
-      {tab === 6 && (
+      {tab === 7 && (
         <div className={s.report}>
           <Lb>STYLE</Lb>
           <p>Milo (the operator look) or Classic (clean, like ChatGPT and Claude), with Day and Night mode.</p>

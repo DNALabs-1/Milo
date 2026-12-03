@@ -98,5 +98,11 @@ fs.writeFileSync(path.join(OUT, 'download/milo.zip'), zipBuf);
     feed.sig = crypto.sign(null, Buffer.from(`${version}|${sha256}`), key).toString('base64');
   }
   fs.writeFileSync(path.join(OUT, 'download/version.json'), JSON.stringify(feed, null, 2));
+  // Fingerprint of every file in this version, so installed copies can check they're genuine.
+  const crypto = await import('node:crypto');
+  const fp = {}; for (const rel of files) fp[rel] = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
+  // fingerprints of earlier versions stay published too (releases/), so copies that haven't updated can still check
+  const rel = path.join(ROOT, 'releases'); if (fs.existsSync(rel)) for (const f of fs.readdirSync(rel)) if (/^files-[\d.]+\.json$/.test(f)) fs.copyFileSync(path.join(rel, f), path.join(OUT, 'download', f));
+  fs.writeFileSync(path.join(OUT, `download/files-${version}.json`), JSON.stringify({ version, files: fp }));
 }
 console.log(`Built dist/ (${SITE ? 'new' : 'old'} landing page, ${files.length} files in the download).`);

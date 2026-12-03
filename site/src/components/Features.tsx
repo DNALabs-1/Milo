@@ -31,7 +31,7 @@ export function Features() {
         <div className={styles.langs} id="languages">
           <div className={styles.langHead}>
             <h3>Speaks your language.</h3>
-            <p>Milo answers, talks, listens and shows every screen in {LANGUAGES.length} languages. Pick yours on the first screen or in Settings.</p>
+            <p>Milo talks, listens and works in {LANGUAGES.length} languages.</p>
           </div>
           <ul className={styles.langList} aria-label={`${LANGUAGES.length} languages`}>
             {LANGUAGES.map((l) => (
