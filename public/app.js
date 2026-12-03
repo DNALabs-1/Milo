@@ -86,6 +86,8 @@ const ICON = {
   workers: 'M4 6h16M4 12h16M4 18h10', reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', usage: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   playbook: 'M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5v3h7v-3c1-1 2.5-2.5 2.5-5a6 6 0 0 0-6-6zM9.5 21h5', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4',
   suggestions: 'M4 5h16v11h-7l-5 4v-4H4zM9 9h6M9 12h4',
+  minis: 'M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.3l5-.7z',
+  studio: 'M4 20h16M6 16l3-9 3 6 2-4 4 7M15 5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01'
 };
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -154,7 +156,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem', 'studio']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -194,6 +196,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
   S_es.addEventListener('permission', (e) => permAsk(JSON.parse(e.data)));
   S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); toast(d.text, 12000); if (d.go === 'suggestions' && route()[0] === 'suggestions') softRefresh(); });
+  S_es.addEventListener('studio', (e) => { const d = JSON.parse(e.data); if (route()[0] === 'studio') softRefresh(); if (d.kind === 'tool' && d.done) { SB.at = 0; sideRefresh(); if (route()[0] === 'tool') render(true); } });
   S_es.addEventListener('problem', (e) => { const d = JSON.parse(e.data); problemCard(d); sideRefresh(); if (route()[1] === 'problems') softRefresh(); });
   S_es.addEventListener('cloud-pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('cpull-' + d.id); if (el) el.textContent = d.error ? d.error : d.done ? `${d.model} is on the server. Pick it in any AI menu.` : `Downloading ${d.model}${d.pct != null ? ' · ' + d.pct + '%' : '…'}`; if (d.done && !d.error) { S.cache.eng = null; setTimeout(() => render(true), 600); } });
   S_es.addEventListener('update', (e) => { UP.s = { ...(UP.s || {}), ...JSON.parse(e.data) }; updPaint(); if (UP.s.busy && UP.s.step === 'Restarting…') setTimeout(updWaitBack, 1500); });
@@ -257,6 +260,9 @@ async function render(soft) {
     else if (view === 'usage') html = await vUsage();
     else if (view === 'playbook') html = await vPlaybook();
     else if (view === 'suggestions') html = await vSuggestions();
+    else if (view === 'studio') html = await vStudio(r[1] || 'research', r[2]);
+    else if (view === 'minis') html = await vMinis(r[1]);
+    else if (view === 'tool') html = await vTool(r[1]);
     else if (view === 'settings') html = await vSettings(r[1] || 'account');
     else if (view === 'help') html = vHelp();
     else if (view === 'tab') html = await vTab(r[1]);
@@ -282,7 +288,7 @@ async function render(soft) {
 const SB = { collapsed: !!LS.get('sbCollapsed'), chats: [], projects: [], at: 0, problems: 0, menu: null };
 async function sideLoad(force) {
   if (!force && Date.now() - SB.at < 8000) return;
-  try { const [c, p, pb] = await Promise.all([api('/api/chats'), api('/api/projects'), api('/api/problems').catch(() => ({ problems: [] }))]); SB.chats = c.chats || []; SB.projects = p.projects || []; SB.problems = (pb.problems || []).filter((x) => x.status === 'open').length; SB.at = Date.now(); } catch {}
+  try { const [c, p, pb, stx] = await Promise.all([api('/api/chats'), api('/api/projects'), api('/api/problems').catch(() => ({ problems: [] })), api('/api/studio').catch(() => ({ tools: [] }))]); SB.tools = stx.tools || []; SB.chats = c.chats || []; SB.projects = p.projects || []; SB.problems = (pb.problems || []).filter((x) => x.status === 'open').length; SB.at = Date.now(); } catch {}
 }
 function sideListHtml() {
   const r = route(); const curChat = r[0] === 'chats' ? r[1] : ''; const curProj = r[0] === 'project' ? r[1] : '';
@@ -325,7 +331,7 @@ async function usageModal(k, id) {
 }
 
 function shell(view, inner) {
-  const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['thinktank', 'Think Tank'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions'], ['settings', 'Settings']];
+  const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions'], ['settings', 'Settings']];
   const cur = view === 'project' ? 'projects' : view === 'run' ? 'workers' : view;
   const col = SB.collapsed && !REMOTE;
   const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
@@ -334,7 +340,7 @@ function shell(view, inner) {
   <div class="brand">${orb(col ? 30 : 40, true)}<div class="brandtx"><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.meta && S.meta.owner && S.user.role === 'admin' ? 'OWNER · ADMIN' : S.user.role === 'admin' ? 'ADMIN' : 'AI DASHBOARD'}</div></div><button type="button" class="sbtog" data-act="side-toggle" aria-label="${col ? 'Expand the sidebar' : 'Hide the sidebar'}" title="${col ? 'Expand sidebar' : 'Hide sidebar'}">${svg('M4 4h16v16H4zM9 4v16' + (col ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'))}</button></div>
   <div class="sbnew"><button type="button" data-act="chat-new" class="btn sm" title="New chat">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><a href="#/projects/new" class="btn2 sm" title="New project">${svg(ICON.projects)}<span>New project</span></a></div>
   <div class="navlist">${items.map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`).join('')}
-  <span class="navsec lb">MY TABS</span>${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<a href="#" data-act="tab-new" class="mytab add" title="New tab"><span class="tabico" aria-hidden="true">+</span><span>New tab</span></a></div>
+  <span class="navsec lb">MY TABS</span>${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}${(SB.tools || []).filter((t) => t.status !== 'failed').map((t) => `<a href="#/tool/${t.id}" class="mytab${view === 'tool' && route()[1] === t.id ? ' on' : ''}" title="${h(t.name)}"><span class="tabico" aria-hidden="true">${h(t.icon)}</span><span>${h(t.name)}</span></a>`).join('')}<a href="#" data-act="tab-new" class="mytab add" title="New tab"><span class="tabico" aria-hidden="true">+</span><span>New tab</span></a></div>
   <div class="sbchats" id="sbChats">${sideListHtml()}</div>
   <a href="#/help" class="btn2 sm sbhelp" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px" title="How to use">${svg(ICON.help)}<span>How to use</span></a>
 </nav>
@@ -1032,6 +1038,7 @@ function vTalk() {
   return `<section class="talkview t-${TK.state}" id="talkView">
     <div class="talk-top"><span class="mono small" style="color:var(--a);letter-spacing:.18em" id="talkSt">${talkStatus()}</span>${REMOTE ? `<span class="mono small" style="color:var(--mut)">LINKED TO ${h(((activePair() || {}).name || 'YOUR COMPUTER').toUpperCase())}</span>` : ''}</div>
     <button class="talk-orb" data-act="talk-tap" aria-label="${TK.state === 'listening' ? 'Stop listening' : 'Talk'}">${orb(REMOTE ? 260 : 300)}</button>
+    ${REMOTE && navigator.mediaDevices ? '<button class="btn2 sm" data-act="cam-open">📷 Show Milo with the camera</button>' : ''}
     <div class="talk-lines"><p class="talk-you" id="talkYou">${h(TK.you)}</p><p class="talk-reply" id="talkReply">${h(TK.reply)}</p><p class="mono small" id="talkNote" style="color:var(--mut);margin:0">${h(TK.note)}</p></div>
     ${SR ? '' : `<form data-form="talk-type" class="row" style="gap:8px;width:min(520px,100%)"><input name="text" class="inp" placeholder="Voice isn’t available in this browser. Type to ${h(sysName())}…" style="flex:1"><button class="btn">Send</button></form>`}
     <div class="talk-opts"><span class="lb">${h(sysName().toUpperCase())} ANSWERS ON</span>${REMOTE ? `<div class="tabs">${where('auto', 'My computer') + where('phone', 'This phone') + where('both', 'Both')}</div>${TK.where === 'auto' ? '<span class="muted small">If your computer has no speakers or its voice is off, this phone answers instead.</span>' : ''}` : `<span class="small ${TK.voiceOk && TK.speakers !== false ? 'okc' : 'muted'}">${TK.speakers === false ? 'No speakers found on this computer. Your phone will say the answers.' : TK.voiceOk ? 'This computer says the answers out loud.' : 'Voice is off here, so your phone says the answers. Turn it on below to hear them here.'}</span>`}
@@ -1298,6 +1305,10 @@ async function connectorsHtml() {
     ${mcp('stripe', 'Stripe', 'Payments, customers and products. Sales numbers also show in each project’s Live numbers tab.')}
     ${mcp('browser', 'Web browser', 'The AI opens websites, clicks and fills in forms in its own browser.')}
   </div>
+  <span class="lb">EMAIL, CALENDAR AND CHAT</span><div class="grid">
+    ${mcp('gmail', 'Gmail', 'Ask “what came in today?”, find emails, and draft replies for your OK.')}${mcp('gcal', 'Google Calendar', 'Ask “what’s on tomorrow?” and add events.')}${mcp('slack', 'Slack', 'Read channels and draft messages for your OK.')}
+  </div>
+  <details class="pn"><summary class="small">How to set up Gmail, Calendar and Slack</summary><ol class="steps small"><li><b>Google (Gmail and Calendar):</b> open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Google Cloud console</a> and use “Personal mode onboarding”. It makes the project, turns on Gmail and Calendar, and gives you a client ID. Then press Connect here and sign in with Google when your AI asks.</li><li><b>Slack:</b> create a Slack app for your workspace, turn on MCP under Agents & AI Apps, then press Connect here and sign in to Slack.</li><li>Milo always asks before sending an email, an invite or a message as you.</li></ol></details>
   <span class="lb">DESIGN, DOCS AND MEDIA</span><div class="grid">
     ${mcp('figma', 'Figma', 'Build from your Figma designs.')}${mcp('notion', 'Notion', 'Read and write your Notion pages.')}${mcp('linear', 'Linear', 'Read and update your issues.')}
     ${mcp('higgsfield', 'Higgsfield', 'AI images and video.')}${mcp('tripo', 'Tripo 3D', 'Words or pictures into 3D models.')}${mcp('blender', 'Blender', 'Build 3D scenes.')}
@@ -1330,6 +1341,193 @@ async function devicesHtml() {
   <section class="pn col" style="gap:10px;max-width:860px"><span class="lb">ADD A DEVICE</span><div class="devadd">${add.map(([i, n, w]) => `<div class="card"><span class="devico">${svg(DEV_ICON[i])}</span><b>${n}</b><span class="muted small">${w}</span></div>`).join('')}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">${S.user.role === 'admin' && !REMOTE ? '<a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/settings/phone">Pair a phone or tablet</a>' : ''}<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="${h((S.meta && S.meta.web) || 'https://milo-sage-eight.vercel.app')}/download/milo.zip">Download Milo for another computer</a></div></section>`;
 }
+
+// ---------- Milo Studio, Minis, memory, notifications ----------
+const onLook = (f) => (EVX.look = EVX.look || []).push(f);
+const AIR = {};
+async function aiRanked(need) { if (!AIR[need] || Date.now() - AIR[need].at > 60000) { try { AIR[need] = { at: Date.now(), list: (await api('/api/ai/ranked?need=' + need)).ranked }; } catch { AIR[need] = { at: Date.now(), list: [] }; } } return AIR[need].list; }
+async function aiPick(name, need, value, label) {
+  const l = await aiRanked(need); const best = l[0];
+  return `<div class="field" style="flex:1 1 220px"><label class="lb" for="ai-${name}">${label || 'AI'}</label><select id="ai-${name}" name="${name}" class="inp">${`<option value="auto" ${!value || value === 'auto' ? 'selected' : ''}>Best available${best ? ' (' + h(best.name) + ')' : ''}</option>`}${l.map((e) => `<option value="${h(e.id)}" ${value === e.id ? 'selected' : ''}>${h(e.name)}${e.free ? ' · free' : ''}</option>`).join('')}</select></div>`;
+}
+const stTag = (s) => s === 'running' || s === 'building' ? '<span class="tag" style="color:var(--b)">WORKING…</span>' : s === 'failed' ? '<span class="tag" style="color:var(--red)">DIDN’T FINISH</span>' : '<span class="tag okc">DONE</span>';
+const STUDIO = [['research', 'Deep research'], ['tasks', 'Hand-off tasks'], ['photos', 'Photo finder'], ['meetings', 'Meeting notes'], ['listen', 'Listen'], ['tools', 'Make a tool'], ['watchers', 'Watchers']];
+async function vStudio(tab, id) {
+  const st = await api('/api/studio');
+  const pr = await api('/api/projects').catch(() => ({ projects: [] }));
+  const projSel = (name, label) => `<div class="field" style="flex:1 1 200px"><label class="lb" for="ps-${name}">${label || 'SAVE TO PROJECT'}</label><select id="ps-${name}" name="${name}" class="inp"><option value="">${label ? 'None' : 'Milo/Research'}</option>${pr.projects.map((p) => `<option value="${p.id}">${h(p.name)}</option>`).join('')}</select></div>`;
+  let body = '';
+  if (tab === 'research') {
+    if (id) { const r = await api('/api/studio/research/' + id); body = `<a href="#/studio/research" class="btn2 sm" style="display:inline-flex;text-decoration:none;align-self:flex-start">← All research</a><section class="pn col"><div class="spread"><span class="lb">${h((r.engine || '').toUpperCase())} · ${ago(r.at)}</span><span style="display:flex;gap:6px"><button class="btn2 sm" data-act="listen-make" data-k="researchId" data-v="${r.id}">Listen</button>${r.file ? `<button class="btn2 sm" data-act="open-path" data-v="${h(r.file)}">Open file</button>` : ''}</span></div><div class="mdx">${r.text ? md(r.text) : h(r.error || 'Still working…')}</div></section>`; }
+    else body = `<section class="pn col" style="gap:10px"><span class="lb okc">DEEP RESEARCH</span><span class="muted small">Ask a real question. Milo searches the web widely, reads the best sources, checks them against each other and writes a report with every source listed. It uses your strongest AI unless you pick one.</span>
+    <form data-form="research" class="col" style="gap:10px"><label class="sr" for="rq">Question</label><textarea id="rq" name="question" class="inp" rows="3" placeholder="What are the best-selling flood barrier products in Florida, their prices, and who installs them?" required></textarea>
+    <div class="row" style="gap:10px;align-items:flex-end">${await aiPick('engine', 'research')}${projSel('projectId')}<button class="btn">Research it</button></div><div class="err" id="formErr"></div></form></section>
+    ${st.research.length ? `<section class="pn col" style="gap:4px"><span class="lb">YOUR RESEARCH</span>${st.research.map((x) => `<a class="srow" href="#/studio/research/${x.id}"><span><b>${h(x.title || x.question.slice(0, 90))}</b><br><span class="mono small" style="color:var(--mut)">${h(x.engine || '')} · ${ago(x.at)}</span></span>${stTag(x.status)}</a>`).join('')}</section>` : ''}`;
+  } else if (tab === 'tasks') {
+    const f = await api('/api/folders').catch(() => ({ folders: [] })); const rw = f.folders.filter((x) => x.access === 'rw');
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">HAND-OFF TASKS</span><span class="muted small">Hand Milo a job in a folder and walk away: “sort my Downloads into folders”, “rename these photos by date”, “fill in this spreadsheet from the PDFs”. With the web browser on, it can also go to websites for you. It never deletes (unwanted files go to a _to_delete folder) and stops to ask before buying, sending, publishing or submitting anything.</span>
+    ${rw.length ? `<form data-form="handoff" class="col" style="gap:10px"><label class="sr" for="hj">The job</label><textarea id="hj" name="job" class="inp" rows="3" placeholder="Sort everything in this folder into Invoices, Photos and Other, and make a list of the invoices with dates and amounts." required></textarea>
+    <div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:2 1 260px"><label class="lb" for="hf">FOLDER</label><input id="hf" name="folder" class="inp mono" list="hfl" value="${h(rw[0].path)}"><datalist id="hfl">${rw.map((x) => `<option value="${h(x.path)}">`).join('')}</datalist></div>${await aiPick('engine', 'agent', '', 'AI AGENT')}</div>
+    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="browser"> Let it use its own web browser</label><div class="err" id="formErr"></div><div><button class="btn">Hand it off</button></div></form>` : '<span class="err">Add a folder Milo can change first: <a href="#/settings/files">Files & folders</a>.</span>'}</section>
+    ${st.handoffs.length ? st.handoffs.map((x) => `<section class="pn col" style="gap:6px"><div class="spread"><span><b>${h(x.job.slice(0, 120))}</b><br><span class="mono small" style="color:var(--mut)">${h(x.folder)} · ${h(x.engineName || x.engine || '')} · ${ago(x.at)}${x.browser ? ' · WITH BROWSER' : ''}</span></span>${stTag(x.status)}</div>${x.report ? `<details ${x.status !== 'running' ? 'open' : ''}><summary class="small">Report</summary><div class="mdx">${md(x.report)}</div></details>` : ''}${x.runId ? `<a class="small" href="#/run/${x.runId}">Watch it work →</a>` : ''}</section>`).join('') : ''}`;
+  } else if (tab === 'photos') {
+    const j = id ? st.photos.find((x) => x.id === id) : null;
+    if (j) body = `<a href="#/studio/photos" class="btn2 sm" style="display:inline-flex;text-decoration:none;align-self:flex-start">← Photo finder</a><section class="pn col" style="gap:8px"><div class="spread"><span><b>Photos of ${h(j.what)}</b><br><span class="mono small" style="color:var(--mut)">${h(j.library ? 'Apple Photos' : j.folder)} · ${h(j.engineName)} · ${ago(j.at)}</span></span>${stTag(j.status)}</div>
+      ${j.step === 'mac-access' ? `<div class="err">Your Mac blocked Milo from reading the Photos library. Turn on Full Disk Access for Terminal (Milo runs inside it): System Settings › Privacy & Security › Full Disk Access › Terminal. Then start Milo again.</div>${REMOTE ? '' : '<div><button class="btn sm" data-act="mac-access">Open that setting</button></div>'}` : `<span class="small">${h(j.step)}</span>`}
+      ${j.status === 'running' ? `<div class="bar"><div style="width:${j.total ? Math.round(j.scanned / j.total * 100) : 3}%"></div></div><div><button class="btn2 sm" data-act="photo-stop" data-id="${j.id}">Stop</button></div>` : ''}</section>
+      ${(j.groups || []).map((g) => `<section class="pn col" style="gap:8px"><div class="spread"><span><b>${h(g.name)}</b>${g.guess ? ' <span class="tag">CLOSEST MATCH</span>' : ''}<br><span class="muted small">${h(g.address || g.kind || '')}</span></span><span class="mono" style="color:var(--a)">${g.count} photo${g.count === 1 ? '' : 's'}</span></div><span class="mono small" style="color:var(--mut)">${g.first ? h(g.first.slice(0, 10)) : ''}${g.last && g.last !== g.first ? ' → ' + h(g.last.slice(0, 10)) : ''}${g.lat != null ? ` · <a href="https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=18/${g.lat}/${g.lon}" target="_blank" rel="noopener noreferrer">map ↗</a>` : ''}</span>
+        ${REMOTE ? '' : `<div class="phgrid">${g.photos.slice(0, 8).map((p) => `<img loading="lazy" alt="" src="/api/photos/${j.id}/preview?f=${encodeURIComponent(p.file)}">`).join('')}</div>`}</section>`).join('')}`;
+    else body = `<section class="pn col" style="gap:10px"><span class="lb okc">PHOTO FINDER</span><span class="muted small">Find every photo of something and where you took it: “coffee” gives you a list of the coffee shops you were at, with dates. Run it on the computer that has your photos (like your Mac mini). Milo looks at small copies with an AI that can see pictures (free local models first) and looks up the places on OpenStreetMap. Your photos stay on your computer unless you pick an online AI.</span>
+    <form data-form="photos" class="col" style="gap:10px"><div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 200px"><label class="lb" for="phw">WHAT TO LOOK FOR</label><input id="phw" name="what" class="inp" placeholder="coffee" required></div>
+    <div class="field" style="flex:2 1 280px"><label class="lb" for="phs">WHERE</label><select id="phs" name="src" class="inp">${st.mac ? '<option value="library">My Apple Photos library</option>' : ''}<option value="folder">A folder…</option></select></div></div>
+    <div class="field"><label class="lb" for="phf">FOLDER (IF NOT THE PHOTOS LIBRARY)</label><input id="phf" name="folder" class="inp mono" placeholder="${st.mac ? '/Users/you/Pictures/Trip' : 'C:\\Users\\you\\Pictures'}"></div>
+    <div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 140px"><label class="lb" for="phfr">FROM (OPTIONAL)</label><input id="phfr" name="from" type="date" class="inp"></div><div class="field" style="flex:1 1 140px"><label class="lb" for="phto">TO (OPTIONAL)</label><input id="phto" name="to" type="date" class="inp"></div><div class="field" style="flex:1 1 140px"><label class="lb" for="phl">LOOK AT UP TO</label><select id="phl" name="limit" class="inp">${[500, 2000, 5000, 20000].map((n) => `<option ${n === 2000 ? 'selected' : ''} value="${n}">${n.toLocaleString()} photos</option>`).join('')}</select></div>${await aiPick('engine', 'vision', '', 'AI THAT SEES PICTURES')}</div>
+    <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="places" checked> Only photos with a location, and find the places</label>
+    <span class="muted small">Milo can only read folders you’ve added in <a href="#/settings/files">Files & folders</a> (read only is enough). For the Photos library, add your Pictures folder.</span><div class="err" id="formErr"></div><div><button class="btn">Find them</button></div></form></section>
+    ${st.photos.length ? `<section class="pn col" style="gap:4px"><span class="lb">EARLIER SEARCHES</span>${st.photos.map((x) => `<a class="srow" href="#/studio/photos/${x.id}"><span><b>${h(x.what)}</b><br><span class="mono small" style="color:var(--mut)">${x.matched} of ${x.total} matched · ${(x.groups || []).length} places · ${ago(x.at)}</span></span>${stTag(x.status)}</a>`).join('')}</section>` : ''}`;
+  } else if (tab === 'meetings') {
+    const m = id ? st.meetings.find((x) => x.id === id) : null;
+    if (m) body = `<a href="#/studio/meetings" class="btn2 sm" style="display:inline-flex;text-decoration:none;align-self:flex-start">← Meetings</a><section class="pn col" style="gap:10px"><div class="spread"><span><b>${h(m.title)}</b><br><span class="mono small" style="color:var(--mut)">${ago(m.at)}${m.minutes ? ' · ' + m.minutes + ' min' : ''}</span></span>${stTag(m.status)}</div>
+      ${m.notes ? `<span class="lb">SUMMARY</span><span>${h(m.notes.summary)}</span>${m.notes.decisions.length ? `<span class="lb">DECISIONS</span><ul class="small">${m.notes.decisions.map((x) => `<li>${h(x)}</li>`).join('')}</ul>` : ''}<span class="lb">ACTION ITEMS</span><ul class="small">${m.notes.actions.map((a) => `<li>${h(a.task)}${a.who ? ` <span class="muted">(${h(a.who)})</span>` : ''}${a.when ? ` <span class="muted">by ${h(a.when)}</span>` : ''}</li>`).join('') || '<li>None</li>'}</ul>
+      ${m.notes.actions.length && pr.projects.length ? `<form data-form="meet-proj" data-id="${m.id}" class="row" style="gap:10px;align-items:flex-end">${projSel('projectId', 'ADD ACTION ITEMS TO')}<button class="btn2">Add as project steps</button></form>` : ''}<span class="lb">NOTES</span><ul class="small">${m.notes.notes.map((x) => `<li>${h(x)}</li>`).join('')}</ul>` : '<span class="muted">Writing the notes…</span>'}</section>`;
+    else body = `<section class="pn col" style="gap:10px"><span class="lb okc">MEETING NOTES</span><span class="muted small">Record a meeting or a call on this device. Milo writes the summary, decisions and action items, and can add the action items to a project. Let everyone know you’re recording.</span>
+    <form data-form="meeting" class="col" style="gap:10px"><div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:2 1 240px"><label class="lb" for="mtt">NAME</label><input id="mtt" name="title" class="inp" placeholder="Call with Anthony about the Tampa job"></div>${projSel('projectId')}</div>
+    <div class="rec" id="recBox"><button type="button" class="btn" data-act="rec-toggle" id="recBtn">${REC.on ? 'Stop recording' : '● Start recording'}</button><span class="mono small" id="recTime">${REC.on ? 'RECORDING' : ''}</span></div>
+    <details><summary class="small">Or paste a transcript</summary><textarea name="transcript" class="inp" rows="5" placeholder="Paste the meeting transcript here"></textarea></details><div class="err" id="formErr"></div><div><button class="btn2">Make notes from the pasted transcript</button></div></form></section>
+    ${st.meetings.length ? `<section class="pn col" style="gap:4px"><span class="lb">MEETINGS</span>${st.meetings.map((x) => `<a class="srow" href="#/studio/meetings/${x.id}"><span><b>${h(x.title)}</b><br><span class="mono small" style="color:var(--mut)">${ago(x.at)}${x.notes ? ' · ' + x.notes.actions.length + ' action items' : ''}</span></span>${stTag(x.status)}</a>`).join('')}</section>` : ''}`;
+  } else if (tab === 'listen') {
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">LISTEN</span><span class="muted small">Turn a project, a research report or your day into a short spoken briefing, for the truck or a walk. It uses Milo’s own voice if you have it.</span>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="listen-make" data-k="" data-v="">My day</button>${pr.projects.slice(0, 8).map((p) => `<button class="btn2 sm" data-act="listen-make" data-k="projectId" data-v="${p.id}">${h(p.name)}</button>`).join('')}</div></section>
+    ${st.listens.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span><b>${h(x.title)}</b><br><span class="mono small" style="color:var(--mut)">${ago(x.at)}</span></span>${stTag(x.status)}</div>${x.status === 'done' ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="listen-play" data-id="${x.id}" data-audio="${x.audio ? 1 : 0}">▶ Play</button><button class="btn2 sm" data-act="listen-stop">Stop</button></div><details><summary class="small">Read it</summary><p class="small" style="white-space:pre-wrap">${h(x.script || '')}</p></details>` : ''}</section>`).join('')}`;
+  } else if (tab === 'tools') {
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">MAKE ME A TOOL</span><span class="muted small">Describe a small app and Milo builds it as a tab: a quote calculator, a job tracker, a price list, a checklist. Your strongest AI builds it. Tools run in a locked box: no internet, and their data stays in your Milo.</span>
+    <form data-form="tool" class="col" style="gap:10px"><textarea name="description" class="inp" rows="3" placeholder="A flood barrier quote calculator: enter opening widths and heights, pick aluminum or steel, add install cost, and show a total with tax." required></textarea>
+    <div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:2 1 200px"><label class="lb" for="tln">NAME</label><input id="tln" name="name" class="inp" placeholder="Quote calculator" required></div><div class="field" style="flex:0 0 90px"><label class="lb" for="tli">ICON</label><input id="tli" name="icon" class="inp" value="🧰" maxlength="4"></div>${await aiPick('engine', 'deep')}</div><div class="err" id="formErr"></div><div><button class="btn">Build it</button></div></form></section>
+    ${st.tools.length ? `<div class="grid">${st.tools.map((x) => `<section class="pn col" style="gap:6px"><div class="spread"><span class="hd" style="font-size:17px">${h(x.icon)} ${h(x.name)}</span>${x.status === 'ready' ? '<span class="tag okc">READY</span>' : stTag(x.status === 'building' ? 'running' : x.status)}</div><span class="muted small">${h((x.want || '').slice(0, 140))}</span><div style="display:flex;gap:6px">${x.status === 'ready' ? `<a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/tool/${x.id}">Open</a>` : ''}<button class="btn-danger" data-act="tool-del" data-id="${x.id}">Delete</button></div></section>`).join('')}</div>` : ''}`;
+  } else if (tab === 'watchers') {
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">WATCHERS</span><span class="muted small">Milo keeps an eye on things and tells you (on your phone too) when something changes that you care about: a price drops, a competitor changes their page, there’s news on a topic, or people post about your business on X.</span>
+    <form data-form="watcher" class="col" style="gap:10px"><div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 160px"><label class="lb" for="wk">WATCH</label><select id="wk" name="kind" class="inp"><option value="page">A web page</option><option value="news">News on a topic</option><option value="x">Posts on X</option></select></div><div class="field" style="flex:3 1 300px"><label class="lb" for="wt">PAGE ADDRESS, TOPIC OR NAME</label><input id="wt" name="target" class="inp" placeholder="https://competitor.com/pricing  or  flood barriers Florida" required></div></div>
+    <div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:3 1 300px"><label class="lb" for="wa">TELL ME WHEN (OPTIONAL)</label><input id="wa" name="about" class="inp" placeholder="the price drops under $500 / a new product / anything about hurricanes"></div><div class="field" style="flex:1 1 140px"><label class="lb" for="we">CHECK</label><select id="we" name="every" class="inp"><option value="hour">Every hour</option><option value="6h">Every 6 hours</option><option value="day" selected>Every day</option></select></div></div><div class="err" id="formErr"></div><div><button class="btn">Start watching</button></div></form></section>
+    ${st.watchers.map((w) => `<section class="pn col" style="gap:6px"><div class="spread"><span style="min-width:0"><b style="word-break:break-all">${h(w.target)}</b><br><span class="mono small" style="color:var(--mut)">${{ page: 'WEB PAGE', news: 'NEWS', x: 'POSTS ON X' }[w.kind]} · ${h(w.every === '6h' ? 'every 6 hours' : 'every ' + w.every)}${w.about ? ' · ' + h(w.about) : ''}</span></span><span style="display:flex;gap:6px"><button class="btn2 sm" data-act="watch-check" data-id="${w.id}">Check now</button><button class="btn-danger" data-act="watch-del" data-id="${w.id}">Stop</button></span></div><span class="small">${h(w.status || 'Starting…')}${w.lastCheck ? ` <span class="muted">· ${ago(w.lastCheck)}</span>` : ''}</span>${(w.hits || []).slice(0, 5).map((x) => `<div class="small" style="padding:6px 0;border-top:1px solid color-mix(in srgb,var(--a) 8%,transparent)">${h(x.summary)} <a href="${h(x.link)}" target="_blank" rel="noopener noreferrer">open ↗</a> <span class="muted">${ago(x.at)}</span></div>`).join('')}</section>`).join('')}`;
+  }
+  return `<h1 class="h1">Studio</h1><div class="tabs" role="group" aria-label="Studio">${STUDIO.map(([k, l]) => `<a href="#/studio/${k}" class="chip${tab === k ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${l}</a>`).join('')}</div>${body}`;
+}
+
+// ---------- a tool made by Milo ----------
+async function vTool(id) {
+  const st = await api('/api/studio'); const t = st.tools.find((x) => x.id === id);
+  if (!t) return '<div class="empty"><span class="muted">That tool isn’t here anymore.</span></div>';
+  return `<div class="spread"><h1 class="h1">${h(t.icon)} ${h(t.name)}</h1><span style="display:flex;gap:6px">${t.status === 'building' ? stTag('running') : ''}<button class="btn2 sm" data-act="tool-improve" data-id="${t.id}">Change it</button></span></div>
+  ${REMOTE ? '<section class="pn"><span class="muted">Tools open on your computer for now.</span></section>' : `<iframe class="toolframe" id="toolFrame" data-id="${t.id}" title="${h(t.name)}" sandbox="allow-scripts allow-forms allow-modals allow-downloads" src="/api/studio/tools/${t.id}/page?v=${encodeURIComponent(t.updatedAt || '')}"></iframe>`}`;
+}
+addEventListener('message', async (e) => {
+  const fr = document.getElementById('toolFrame'); const d = e.data || {};
+  if (!fr || e.source !== fr.contentWindow || !d.miloTool || !['get', 'set'].includes(d.op)) return;
+  let value = null; try { value = (await api(`/api/studio/tools/${fr.dataset.id}/data`, { method: 'POST', body: { op: d.op, key: d.key, value: d.value } })).value ?? null; } catch {}
+  fr.contentWindow.postMessage({ miloReply: d.req, value }, '*');
+});
+
+// ---------- Milo Minis ----------
+async function vMinis(id) {
+  const { minis, starters } = await api('/api/minis');
+  const m = id && id !== 'new' ? minis.find((x) => x.id === id) : null;
+  if (id) {
+    const s0 = !m && S.miniStart ? starters.find((x) => x.name === S.miniStart) : null; const v = m || s0 || {};
+    return `<a href="#/minis" class="btn2 sm" style="display:inline-flex;text-decoration:none;align-self:flex-start">← Milo Minis</a><section class="pn col" style="gap:12px;max-width:860px"><span class="lb okc">${m ? 'EDIT MINI' : 'NEW MINI'}</span>
+    <form data-form="mini" data-id="${m ? m.id : ''}" class="col" style="gap:12px"><div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:0 0 90px"><label class="lb" for="mi">ICON</label><input id="mi" name="icon" class="inp" value="${h(v.icon || '✨')}" maxlength="4"></div><div class="field" style="flex:1 1 240px"><label class="lb" for="mn">NAME</label><input id="mn" name="name" class="inp" value="${h(v.name || '')}" placeholder="Flood quote writer" required></div>${await aiPick('engine', 'deep', v.engine)}</div>
+    <div class="field"><label class="lb" for="mins">WHAT IT DOES</label><textarea id="mins" name="instructions" class="inp" rows="5" required placeholder="You write quotes for FloodGuard USA flood barriers…">${h(v.instructions || '')}</textarea></div>
+    <div class="field"><label class="lb" for="mno">WHAT IT SHOULD KNOW (OPTIONAL)</label><textarea id="mno" name="notes" class="inp" rows="4" placeholder="Prices, products, your tone, anything it should always keep in mind">${h(v.notes || '')}</textarea></div>
+    <div class="field"><label class="lb" for="mf">ITS FILES (OPTIONAL FOLDER)</label><input id="mf" name="folder" class="inp mono" value="${h(v.folder || '')}" placeholder="A folder you’ve added, with price sheets, examples, docs"></div>
+    <div class="field"><label class="lb" for="mst">THINGS TO ASK IT (ONE PER LINE)</label><textarea id="mst" name="starters" class="inp" rows="3">${h((v.starters || []).join('\n'))}</textarea></div>
+    <div class="err" id="formErr"></div><div style="display:flex;gap:8px"><button class="btn">${m ? 'Save' : 'Make my Mini'}</button>${m ? `<button type="button" class="btn-danger" data-act="mini-del" data-id="${m.id}">Delete</button>` : ''}</div></form></section>`;
+  }
+  return `<div class="spread"><h1 class="h1">Milo Minis</h1><a href="#/minis/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none" data-act="mini-new">New Mini</a></div>
+  <section class="pn col" style="gap:6px"><span class="muted small">Little Milos you set up for one job, with their own instructions, knowledge and files. They use your best AI unless you pick one, and remember everything in Milo memory.</span></section>
+  ${minis.length ? `<div class="grid">${minis.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="hd" style="font-size:18px">${h(x.icon)} ${h(x.name)}</span><a class="small" href="#/minis/${x.id}">Edit</a></div><span class="muted small">${h(x.instructions.slice(0, 160))}</span>
+    <form data-form="mini-chat" data-id="${x.id}" class="row" style="gap:6px"><input name="text" class="inp" placeholder="Ask ${h(x.name)}…" style="flex:1"><button class="btn sm">Go</button></form>${(x.starters || []).length ? `<div class="tabs">${x.starters.slice(0, 3).map((q) => `<button class="chip" data-act="mini-ask" data-id="${x.id}" data-v="${h(q)}">${h(q)}</button>`).join('')}</div>` : ''}</section>`).join('')}</div>` : ''}
+  <section class="pn col" style="gap:10px"><span class="lb">START FROM ONE OF THESE</span><div class="grid">${starters.map((x) => `<button class="card" style="text-align:left;cursor:pointer" data-act="mini-start" data-v="${h(x.name)}"><b>${h(x.icon)} ${h(x.name)}</b><span class="muted small">${h(x.instructions.slice(0, 110))}…</span></button>`).join('')}</div></section>`;
+}
+
+// ---------- settings: memory and notifications ----------
+async function memoryHtml() {
+  const m = await api('/api/memory');
+  return `<section class="pn col" style="gap:10px;max-width:860px"><div class="spread"><span class="lb okc">MILO MEMORY · ${m.list.length}</span><span style="display:flex;gap:8px;align-items:center"><span class="small">${m.on ? 'On' : 'Off'}</span>${sw(m.on, `data-act="mem-on" data-v="${m.on ? 0 : 1}" aria-label="Milo memory"`)}</span></div>
+  <span class="muted small">What Milo knows about you, used by every AI you talk to through Milo, so you don’t repeat yourself. It learns from what you say, and you can say “remember that…” anytime. It never keeps passwords, account numbers or health details. Stays on this computer.</span>
+  <form data-form="mem-add" class="row" style="gap:8px"><input name="text" class="inp" placeholder="Add something, like “I run FloodGuard USA with my partner Anthony”" style="flex:1"><button class="btn2">Add</button></form><div class="err" id="formErr"></div></section>
+  ${m.list.length ? `<section class="pn col" style="gap:2px;max-width:860px">${m.list.slice().reverse().map((x) => `<div class="memrow"><span>${h(x.text)}</span><span class="mono small" style="color:var(--mut)">${x.source === 'learned' ? 'LEARNED' : 'YOU'} · ${ago(x.at)}</span><span style="display:flex;gap:4px"><button class="btn2 sm" data-act="mem-edit" data-id="${x.id}" data-v="${h(x.text)}">Edit</button><button class="btn-danger" data-act="mem-del" data-id="${x.id}">Forget</button></span></div>`).join('')}<div style="margin-top:10px"><button class="btn-danger" data-act="mem-clear">Forget everything</button></div></section>` : ''}`;
+}
+async function alertsHtml() {
+  const p = await api('/api/push'); const b = p.briefing || {};
+  const can = 'serviceWorker' in navigator && 'PushManager' in window;
+  return `<section class="pn col" style="gap:10px;max-width:860px"><span class="lb okc">NOTIFICATIONS ON YOUR PHONE</span><span class="muted small">Milo can tap you on the shoulder: your morning briefing, watchers that found something, and jobs that finished. Messages are encrypted for your phone; Apple and Google only pass them along.</span>
+  ${REMOTE ? (can ? `<div><button class="btn" data-act="push-on">Turn on notifications on this phone</button></div><span class="muted small">On iPhone, add Milo to your Home Screen first (Share › Add to Home Screen) and open it from there.</span>` : '<span class="err">This browser can’t get notifications. On iPhone, add Milo to your Home Screen and open it from there.</span>') : '<span class="small">Open Milo on your phone, go to Settings › Notifications and press <b>Turn on notifications</b>.</span>'}
+  ${p.phones.length ? `<div class="col" style="gap:4px">${p.phones.map((x) => `<div class="spread small"><span>📱 ${h(x.name)} <span class="muted">· on since ${ago(x.at)}</span></span><button class="btn-danger" data-act="push-off" data-id="${x.id}">Turn off</button></div>`).join('')}<div><button class="btn2 sm" data-act="push-test">Send a test</button></div></div>` : ''}</section>
+  <section class="pn col" style="gap:10px;max-width:860px"><span class="lb okc">MORNING BRIEFING</span><span class="muted small">Every morning Milo writes a short briefing (what finished overnight, what’s running, what needs you, your numbers) and sends it to your phone.</span>
+  <form data-form="briefing" class="row" style="gap:10px;align-items:flex-end"><label class="small" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="on" ${b.on ? 'checked' : ''}> Send it</label><div class="field" style="flex:0 0 140px"><label class="lb" for="bt">AT</label><input id="bt" name="time" type="time" class="inp" value="${h(b.time || '07:30')}"></div><div class="field" style="flex:0 0 180px"><label class="lb" for="bd">ON</label><select id="bd" name="days" class="inp"><option value="every" ${b.days !== 'weekdays' ? 'selected' : ''}>Every day</option><option value="weekdays" ${b.days === 'weekdays' ? 'selected' : ''}>Weekdays</option></select></div><button class="btn2">Save</button><button type="button" class="btn2" data-act="brief-now">Brief me now</button></form>
+  ${p.last ? `<div class="small" style="white-space:pre-wrap;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--a) 6%,transparent)"><span class="lb">LAST BRIEFING · ${ago(p.last.at)}</span><br>${h(p.last.text)}</div>` : ''}</section>`;
+}
+
+// ---------- meeting recorder ----------
+const REC = { on: false, rec: null, chunks: [], sr: null, live: '', t0: 0, timer: null, stream: null };
+async function recToggle() {
+  if (REC.on) { REC.on = false; clearInterval(REC.timer); try { REC.sr && REC.sr.stop(); } catch {} REC.rec.stop(); return; }
+  try { REC.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast('Milo needs the microphone to record. Allow it in the browser.'); return; }
+  REC.chunks = []; REC.live = ''; REC.on = true; REC.t0 = Date.now();
+  REC.rec = new MediaRecorder(REC.stream); REC.rec.ondataavailable = (e) => e.data.size && REC.chunks.push(e.data); REC.rec.onstop = recDone; REC.rec.start(1000);
+  if (SR) { try { const r = new SR(); r.continuous = true; r.interimResults = false; r.lang = userLang() !== 'en' ? userLang() : (navigator.language || 'en-US'); r.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) REC.live += e.results[i][0].transcript + ' '; }; r.onend = () => { if (REC.on) try { r.start(); } catch {} }; r.start(); REC.sr = r; } catch {} }
+  REC.timer = setInterval(() => { const el = document.getElementById('recTime'); if (el) el.textContent = '● RECORDING ' + new Date(Date.now() - REC.t0).toISOString().slice(11, 19); }, 1000);
+  const b = document.getElementById('recBtn'); if (b) b.textContent = 'Stop recording';
+}
+async function recDone() {
+  REC.stream.getTracks().forEach((t) => t.stop());
+  const minutes = Math.round((Date.now() - REC.t0) / 60000);
+  const f = document.querySelector('form[data-form=meeting]'); const title = f ? f.title.value : ''; const projectId = f ? f.projectId.value : '';
+  const el = document.getElementById('recTime'); const say = (t) => { if (el) el.textContent = t; };
+  let text = '';
+  try {
+    say('Turning speech into text…');
+    const blob = new Blob(REC.chunks); const ctx = new AudioContext(); const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
+    const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 16000), 16000); const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(); const pcm = (await off.startRendering()).getChannelData(0);
+    for (let i = 0; i < pcm.length; i += 16000 * 30) {
+      const part = pcm.slice(i, i + 16000 * 30); const bytes = new Uint8Array(part.buffer); let bin = ''; for (let k = 0; k < bytes.length; k += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 32768));
+      const r = await api('/api/stt', { method: 'POST', body: { pcm: btoa(bin) } }); text += (r.text || '') + ' ';
+      say(`Turning speech into text… ${Math.min(100, Math.round((i + 16000 * 30) / pcm.length * 100))}%`);
+    }
+  } catch { text = ''; }
+  if (text.trim().length < 40) text = REC.live;
+  if (text.trim().length < 40) { say(''); toast('Nothing clear was heard. Install Milo’s voice (it includes Milo’s ears), or use Chrome so Milo can listen live.', 9000); render(true); return; }
+  try { const r = await api('/api/studio/meeting', { method: 'POST', body: { title: title || 'Meeting ' + new Date().toLocaleString(), projectId, transcript: text, minutes } }); go('studio/meetings/' + r.id); } catch (e) { toast(e.message); }
+}
+
+// ---------- listen playback ----------
+const LS2 = { audio: null };
+async function listenPlay(id, hasAudio) {
+  listenStop();
+  if (hasAudio) {
+    let src = `/api/studio/listen/${id}/audio`;
+    if (REMOTE) { const r = await api(src + '?b64=1'); src = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: r.type })); }
+    LS2.audio = new Audio(src); LS2.audio.play().catch(() => toast('Press Play again to start the audio.'));
+  } else { const x = await api('/api/studio/listen/' + id); browserSay(x.script || '', () => {}); }
+}
+function listenStop() { if (LS2.audio) { LS2.audio.pause(); LS2.audio = null; } try { speechSynthesis.cancel(); } catch {} }
+
+// ---------- phone camera: point at something and ask ----------
+const CAM = { stream: null };
+async function camOpen() {
+  try { CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch { toast('Milo needs the camera for this. Allow it in your browser settings.'); return; }
+  const d = document.createElement('div'); d.className = 'camview'; d.id = 'camView';
+  d.innerHTML = `<video id="camVid" playsinline autoplay muted></video><div class="camui"><p id="camAns" class="camans"></p><form id="camForm" class="row" style="gap:8px"><input name="q" class="inp" placeholder="What am I looking at?" style="flex:1"><button class="btn">Ask</button></form><button class="btn2 sm" id="camClose">Close camera</button></div>`;
+  document.body.appendChild(d); document.getElementById('camVid').srcObject = CAM.stream;
+  document.getElementById('camClose').onclick = camClose;
+  document.getElementById('camForm').onsubmit = async (e) => {
+    e.preventDefault(); const q = e.target.q.value.trim() || 'What am I looking at? Tell me what I need to know.';
+    const v = document.getElementById('camVid'); const c = document.createElement('canvas'); const sc = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)); c.width = v.videoWidth * sc; c.height = v.videoHeight * sc; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const ans = document.getElementById('camAns'); ans.textContent = 'Looking…';
+    try { const r = await api('/api/look', { method: 'POST', body: { question: q, images: [c.toDataURL('image/jpeg', 0.8)] } }); CAM.wait = r.id; } catch (err) { ans.textContent = err.message; }
+  };
+}
+function camClose() { if (CAM.stream) CAM.stream.getTracks().forEach((t) => t.stop()); CAM.stream = null; const d = document.getElementById('camView'); if (d) d.remove(); }
+onLook((d) => { if (!CAM.wait || d.id !== CAM.wait || d.state !== 'reply') return; const a = document.getElementById('camAns'); if (a) a.textContent = d.text; speakHere(d.text); CAM.wait = null; });
 
 // ---------- suggestions ----------
 const KINDS = [['idea', 'Idea'], ['problem', 'Something’s wrong'], ['love', 'Something I love'], ['other', 'Other']];
@@ -1385,7 +1583,7 @@ async function fixWithMilo(id) {
 // ---------- settings ----------
 async function vSettings(tab) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['problems', 'Problems' + (SB.problems ? ` (${SB.problems})` : '')], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems' + (SB.problems ? ` (${SB.problems})` : '')], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -1490,6 +1688,10 @@ async function vSettings(tab) {
     body = (await devicesHtml()) + (await settingsSyncHtml());
   } else if (tab === 'problems') {
     body = await problemsHtml();
+  } else if (tab === 'memory') {
+    body = await memoryHtml();
+  } else if (tab === 'alerts') {
+    body = await alertsHtml();
   } else if (tab === 'connectors') {
     body = await connectorsHtml();
   } else if (tab === 'voice') {
@@ -1802,6 +2004,17 @@ document.addEventListener('submit', async (ev) => {
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   try {
     if (kind === 'pulse-setup') { const r = await api('/api/projects/' + f.dataset.id + '/pulse', { method: 'POST', body: v }); if (r.key) { PL.key = r.key; PL.pid = f.dataset.id; } toast('Milo Pulse is on.'); render(true); return; }
+    if (kind === 'research') { const r = await api('/api/studio/research', { method: 'POST', body: v }); toast('Researching. Milo tells you when the report is ready.'); go('studio/research/' + r.id); return; }
+    if (kind === 'handoff') { await api('/api/studio/handoff', { method: 'POST', body: { ...v, browser: !!v.browser } }); f.reset(); toast('Handed off. Milo reports back when it’s done.'); render(true); return; }
+    if (kind === 'photos') { const r = await api('/api/photos', { method: 'POST', body: { what: v.what, library: v.src === 'library', folder: v.folder, from: v.from, to: v.to, limit: v.limit, engine: v.engine, places: !!v.places } }); go('studio/photos/' + r.id); return; }
+    if (kind === 'meeting') { const r = await api('/api/studio/meeting', { method: 'POST', body: v }); go('studio/meetings/' + r.id); return; }
+    if (kind === 'meet-proj') { const r = await api(`/api/studio/meetings/${f.dataset.id}/project`, { method: 'POST', body: v }); toast(`Added ${r.added} steps.`); return; }
+    if (kind === 'tool') { const r = await api('/api/studio/tools', { method: 'POST', body: { ...v, id: f.dataset.id || undefined } }); closeModal(); toast(f.dataset.id ? 'Changing it. It updates in a minute.' : 'Building your tool. It shows up in your tabs when it’s ready.'); SB.at = 0; if (!f.dataset.id) go('studio/tools'); return; }
+    if (kind === 'watcher') { await api('/api/watchers', { method: 'POST', body: v }); f.reset(); toast('Watching.'); render(true); return; }
+    if (kind === 'mini') { const r = await api(f.dataset.id ? '/api/minis/' + f.dataset.id : '/api/minis', { method: f.dataset.id ? 'PATCH' : 'POST', body: v }); toast('Saved.'); go('minis'); return; }
+    if (kind === 'mini-chat') { const r = await api(`/api/minis/${f.dataset.id}/chat`, { method: 'POST', body: { text: v.text } }); go('chats/' + r.id); return; }
+    if (kind === 'mem-add') { await api('/api/memory', { method: 'POST', body: v }); f.reset(); render(true); return; }
+    if (kind === 'briefing') { await api('/api/briefing', { method: 'POST', body: { on: !!v.on, time: v.time, days: v.days } }); toast('Saved.'); return; }
     if (kind === 'bring') { const r = await api('/api/transfer/bring', { method: 'POST', body: v }); toast(`Your Milo is here${r.projects ? ` with ${r.projects} projects` : ''}. Sign in with your usual email and password.`, 9000); S.meta = await api('/api/state'); location.hash = '/signin'; render(); return; }
     if (kind === 'transfer') { const r = await api('/api/transfer', { method: 'POST', body: { dest: v.dest, mode: f.dataset.mode, projects: !!v.projects } }); closeModal(); modal(`<span class="lb okc">${r.mode === 'move' ? 'MOVE FOLDER READY' : 'LINK FOLDER READY'}</span><span class="hd" style="font-size:20px">Your code</span><div class="mono" style="font-size:34px;letter-spacing:.14em;color:var(--a);text-align:center;padding:14px;border-radius:14px;background:color-mix(in srgb,var(--a) 8%,transparent)">${h(r.code)}</div><span class="small">Write it down now. It isn’t saved anywhere and isn’t shown again.</span><span class="mono small" style="word-break:break-all;color:var(--mut)">${h(r.folder)}${r.projects ? ' · ' + r.projects + ' projects copied' : ''}</span><ol class="steps small"><li>Take the drive to the new computer and download Milo there from the Milo website.</li><li>Open Milo and press <b>I already have Milo: bring it here</b>.</li><li>Pick this folder and type the code.</li>${r.mode === 'move' ? '<li>When everything works there, come back here and press <b>Remove Milo from this computer</b>.</li>' : '<li>Both computers are now the same Milo. Turn on Google Drive sync on each so projects can move between them.</li>'}</ol><div><button class="btn" data-act="modal-close">Done</button></div>`); return; }
     if (kind === 'remove-here') { if (!confirmBox('Last check: delete Milo’s account, keys and settings from this computer? Project folders stay.')) return; await api('/api/transfer/remove', { method: 'POST', body: { confirm: v.confirm } }); document.body.innerHTML = '<div style="padding:60px;font:16px system-ui;color:#cfe">Milo has been removed from this computer. You can close this window and delete the Milo app folder.</div>'; return; }
@@ -1921,6 +2134,30 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pb-retry') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); await api('/api/problems/' + d.id, { method: 'POST', body: { status: 'fixed' } }); toast('Started again. If it fails, it comes back here.'); render(true); }
     else if (a === 'pb-set') { await api('/api/problems/' + d.id, { method: 'POST', body: { status: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'pb-clear') { await api('/api/problems/clear', { method: 'POST' }); render(true); }
+    else if (a === 'cam-open') camOpen();
+    else if (a === 'listen-make') { const r = await api('/api/studio/listen', { method: 'POST', body: d.k ? { [d.k]: d.v } : {} }); toast('Writing your briefing. It shows up in Studio › Listen.'); go('studio/listen'); }
+    else if (a === 'listen-play') listenPlay(d.id, d.audio === '1');
+    else if (a === 'listen-stop') listenStop();
+    else if (a === 'open-path') { await api('/api/open', { method: 'POST', body: { path: d.v.replace(/[\\/][^\\/]+$/, '') } }).catch((e) => toast(e.message)); }
+    else if (a === 'rec-toggle') recToggle();
+    else if (a === 'photo-stop') { await api(`/api/photos/${d.id}/stop`, { method: 'POST' }); toast('Stopping. You’ll see what was found so far.'); }
+    else if (a === 'mac-access') { await api('/api/photos/mac-access', { method: 'POST' }); }
+    else if (a === 'tool-del') { if (!confirmBox('Delete this tool and its saved data?')) return; await api('/api/studio/tools/' + d.id, { method: 'DELETE' }); SB.at = 0; await sideRefresh(); if (route()[0] === 'tool') go('studio/tools'); else render(true); }
+    else if (a === 'tool-improve') { modal(`<span class="lb okc">CHANGE THIS TOOL</span><form data-form="tool" data-id="${d.id}" class="col" style="gap:10px"><textarea name="description" class="inp" rows="4" placeholder="Add a tax field and a Print button" required></textarea><div class="err" id="formErr"></div><div style="display:flex;gap:8px"><button class="btn">Change it</button><button type="button" class="btn2" data-act="modal-close">Cancel</button></div></form>`); }
+    else if (a === 'watch-check') { b.disabled = true; b.textContent = 'Checking…'; const r = await api(`/api/watchers/${d.id}/check`, { method: 'POST' }); toast(r.status || 'Checked.'); render(true); }
+    else if (a === 'watch-del') { await api('/api/watchers/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'mini-start') { S.miniStart = d.v; go('minis/new'); }
+    else if (a === 'mini-new') { S.miniStart = ''; }
+    else if (a === 'mini-del') { if (!confirmBox('Delete this Mini? Its chats stay.')) return; await api('/api/minis/' + d.id, { method: 'DELETE' }); go('minis'); }
+    else if (a === 'mini-ask') { const r = await api(`/api/minis/${d.id}/chat`, { method: 'POST', body: { text: d.v } }); go('chats/' + r.id); }
+    else if (a === 'mem-on') { await api('/api/memory', { method: 'POST', body: { on: d.v === '1' } }); render(true); }
+    else if (a === 'mem-del') { await api('/api/memory/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'mem-edit') { const t = prompt('Edit', d.v); if (!t || !t.trim()) return; await api('/api/memory/' + d.id, { method: 'PATCH', body: { text: t } }); render(true); }
+    else if (a === 'mem-clear') { if (!confirmBox('Forget everything in Milo memory? This can’t be undone.')) return; await api('/api/memory/clear', { method: 'POST' }); render(true); }
+    else if (a === 'push-on') { try { const { key } = await api('/api/push'); const reg = await navigator.serviceWorker.ready; if ((await Notification.requestPermission()) !== 'granted') { toast('Notifications were blocked. Allow them in this phone’s settings.'); return; } const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) }); await api('/api/push/subscribe', { method: 'POST', body: { sub: sub.toJSON(), name: /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'This device' } }); toast('Notifications are on. Sending a test…'); await api('/api/push/test', { method: 'POST' }); render(true); } catch (e) { toast('Couldn’t turn on notifications: ' + e.message); } }
+    else if (a === 'push-off') { await api('/api/push/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'push-test') { const r = await api('/api/push/test', { method: 'POST' }); toast(r.sent ? 'Sent.' : 'No phone got it. Turn notifications on again from the phone.'); }
+    else if (a === 'brief-now') { b.disabled = true; b.textContent = 'Writing…'; try { await api('/api/briefing/now', { method: 'POST' }); toast('Briefing sent.'); } catch (e) { toast(e.message); } render(true); }
     else if (a === 'xfer') {
       const pl = await api('/api/transfer/places').catch(() => ({ places: [] })); const move = d.v === 'move';
       modal(`<span class="lb okc">${move ? 'MOVE TO A NEW COMPUTER' : 'ADD A COMPUTER'}</span><span class="hd" style="font-size:20px">${move ? 'Pack up this Milo' : 'Make this Milo work on another computer'}</span>

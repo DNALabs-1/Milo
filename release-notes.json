@@ -57,5 +57,14 @@
     "One Milo on every computer: your Milo ID, Add a computer, and Move to a new computer (sealed with a one-time code), plus Remove Milo from this computer for one you're selling.",
     "Genuine check: Milo compares its own files with the official ones every day, tells you if anything was changed, and Repair puts them back.",
     "GitHub repos: Our repos and Downloaded repos tabs. Turn each downloaded repo on or off for your AIs, update it, improve your own copy, or remove it."
+  ],
+  "1.6.0": [
+    "Studio: Deep research, Hand-off tasks (with Milo's own browser), Photo finder, Meeting notes, Listen, Make a tool and Watchers.",
+    "Milo Minis: little Milos for one job each.",
+    "Milo memory: Milo remembers you across every AI. See and edit it in Settings › Memory.",
+    "Morning briefing and notifications on your phone.",
+    "Show it with your camera on the phone.",
+    "Gmail, Google Calendar and Slack connectors.",
+    "Big jobs automatically use the strongest AI you have connected."
   ]
 }

@@ -44,6 +44,13 @@ import * as problems from './lib/problems.js';
 import * as feedback from './lib/feedback.js';
 import * as transfer from './lib/transfer.js';
 import * as integrity from './lib/integrity.js';
+import * as ai from './lib/ai.js';
+import * as memory from './lib/memory.js';
+import * as minis from './lib/minis.js';
+import * as studio from './lib/studio.js';
+import * as watchers from './lib/watchers.js';
+import * as push from './lib/push.js';
+import * as photos from './lib/photos.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -385,6 +392,48 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/integrity' && m === 'GET') return ok(res, integrity.status());
   if (p === '/api/integrity/check' && m === 'POST') { if (!needAdmin()) return; return ok(res, await integrity.check()); }
   if (p === '/api/integrity/repair' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = await updater.apply(() => store.saveNow(), true); if (r.error) return bad(res, r.error); return ok(res, r); }
+  // ---- best AI for a job ----
+  if (p === '/api/ai/ranked' && m === 'GET') return ok(res, { ranked: ai.ranked(user.id, url.searchParams.get('need') || 'deep') });
+  // ---- memory ----
+  if (p === '/api/memory' && m === 'GET') return ok(res, { on: memory.on(user.id), list: memory.list(user.id) });
+  if (p === '/api/memory' && m === 'POST') { if ('on' in b) { prof.prefs = { ...(prof.prefs || {}), memory: !!b.on }; store.save(); return ok(res); } r = memory.add(user.id, b.text, 'you'); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/memory/clear' && m === 'POST') return ok(res, memory.clear(user.id));
+  if ((mm = p.match(/^\/api\/memory\/([^/]+)$/))) { if (m === 'DELETE') return ok(res, memory.remove(user.id, mm[1])); if (m === 'PATCH') { r = memory.update(user.id, mm[1], String(b.text || '')); if (r.error) return bad(res, r.error); return ok(res); } }
+  // ---- Milo Minis ----
+  if (p === '/api/minis' && m === 'GET') return ok(res, { minis: minis.list(user.id), starters: minis.STARTERS });
+  if (p === '/api/minis' && m === 'POST') { r = minis.save(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/minis\/([^/]+)$/))) { if (m === 'PATCH') { r = minis.save(user.id, b, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); } if (m === 'DELETE') return ok(res, minis.remove(user.id, mm[1])); }
+  if ((mm = p.match(/^\/api\/minis\/([^/]+)\/chat$/)) && m === 'POST') { r = minis.chat(user.id, mm[1], b.text); if (r.error) return bad(res, r.error); return ok(res, r); }
+  // ---- Studio ----
+  if (p === '/api/studio' && m === 'GET') return ok(res, { research: studio.researchList(user.id), handoffs: studio.handoffList(user.id), meetings: studio.meetingList(user.id), listens: studio.listenList(user.id), tools: studio.toolList(user.id).map((x) => ({ ...x, data: undefined })), watchers: watchers.list(user.id), photos: photos.list(user.id), library: photos.LIBRARY, mac: process.platform === 'darwin' });
+  if (p === '/api/studio/research' && m === 'POST') { r = studio.research(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/studio\/(research|meetings)\/([^/]+)$/)) && m === 'GET') { r = studio.readFile(user.id, mm[1], mm[2]); if (!r) return send(res, 404, { error: 'Not found.' }); return ok(res, r); }
+  if (p === '/api/studio/handoff' && m === 'POST') { if (req.remote && b.browser) return bad(res, 'Start browser tasks on the computer.'); r = studio.handoff(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/studio/meeting' && m === 'POST') { r = studio.meeting(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/studio\/meetings\/([^/]+)\/project$/)) && m === 'POST') { r = studio.meetingToProject(user.id, mm[1], b.projectId); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/studio/listen' && m === 'POST') { r = studio.listen(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/studio\/listen\/([^/]+)\/audio$/)) && m === 'GET') { const a = studio.listenAudio(user.id, mm[1]); if (!a) return send(res, 404, { error: 'No audio.' }); if (url.searchParams.get('b64')) return ok(res, { type: a.type, data: fs.readFileSync(a.file).toString('base64') }); res.writeHead(200, { 'Content-Type': a.type, 'Cache-Control': 'no-store' }); return fs.createReadStream(a.file).pipe(res); }
+  if ((mm = p.match(/^\/api\/studio\/listen\/([^/]+)$/)) && m === 'GET') { const x = (store.get().listens || []).find((y) => y.id === mm[1] && y.userId === user.id); if (!x) return send(res, 404, { error: 'Not found.' }); return ok(res, { ...x, audio: !!x.audio }); }
+  if (p === '/api/studio/tools' && m === 'POST') { r = studio.tool(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/studio\/tools\/([^/]+)$/)) && m === 'DELETE') return ok(res, studio.toolRemove(user.id, mm[1]));
+  if ((mm = p.match(/^\/api\/studio\/tools\/([^/]+)\/page$/)) && m === 'GET') { const html = studio.toolPage(user.id, mm[1]); if (!html) return send(res, 404, { error: 'Not found.' }); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; sandbox allow-scripts allow-forms allow-modals allow-downloads" }); return res.end(html); }
+  if ((mm = p.match(/^\/api\/studio\/tools\/([^/]+)\/data$/)) && m === 'POST') { r = studio.toolData(user.id, mm[1], b.op, b.key, b.value); if (r.error) return bad(res, r.error); return ok(res, r); }
+  // ---- watchers ----
+  if (p === '/api/watchers' && m === 'POST') { r = watchers.save(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/watchers\/([^/]+)$/))) { if (m === 'DELETE') return ok(res, watchers.remove(user.id, mm[1])); if (m === 'PATCH') { r = watchers.save(user.id, b, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); } }
+  if ((mm = p.match(/^\/api\/watchers\/([^/]+)\/check$/)) && m === 'POST') { r = await watchers.runNow(user.id, mm[1], ai); if (r.error) return bad(res, r.error); return ok(res, r); }
+  // ---- photo finder ----
+  if (p === '/api/photos' && m === 'POST') { if (req.remote && b.library) { /* fine from the phone too: it runs on the computer */ } r = photos.start(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/photos\/([^/]+)\/stop$/)) && m === 'POST') return ok(res, photos.stop(user.id, mm[1]));
+  if ((mm = p.match(/^\/api\/photos\/([^/]+)\/preview$/)) && m === 'GET') { const f = photos.preview(user.id, mm[1], url.searchParams.get('f') || ''); if (!f) return send(res, 404, { error: 'Not found.' }); if (url.searchParams.get('b64')) return ok(res, { type: f.type, data: fs.readFileSync(f.file).toString('base64') }); res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': 'private, max-age=3600' }); return fs.createReadStream(f.file).pipe(res); }
+  if (p === '/api/photos/mac-access' && m === 'POST') { if (req.remote || process.platform !== 'darwin') return bad(res, 'Do this on the Mac.'); sys.openUrl('x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'); return ok(res); }
+  // ---- push and the morning briefing ----
+  if (p === '/api/push' && m === 'GET') return ok(res, { key: push.publicKey(), phones: push.list(user.id), briefing: (prof.prefs || {}).briefing || { on: false, time: '07:30', days: 'every' }, last: push.lastBriefing(user.id) });
+  if (p === '/api/push/subscribe' && m === 'POST') { r = push.subscribe(user.id, b.sub, b.name); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/push\/([^/]+)$/)) && m === 'DELETE') return ok(res, push.unsubscribe(user.id, mm[1]));
+  if (p === '/api/push/test' && m === 'POST') return ok(res, await push.send(user.id, { title: 'Milo', body: 'Notifications are working. 👋' }));
+  if (p === '/api/briefing' && m === 'POST') { prof.prefs = { ...(prof.prefs || {}), briefing: { on: !!b.on, time: /^\d\d:\d\d$/.test(b.time || '') ? b.time : '07:30', days: b.days === 'weekdays' ? 'weekdays' : 'every' } }; store.save(); return ok(res); }
+  if (p === '/api/briefing/now' && m === 'POST') { r = await push.briefNow(user.id, ai); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- problems ----
   if (p === '/api/problems' && m === 'GET') return ok(res, { problems: problems.list(user.id) });
   if (p === '/api/problems/clear' && m === 'POST') return ok(res, problems.clear(user.id));
@@ -581,6 +630,8 @@ updater.start();
 cloud.startIdleWatch();
 problems.start((id) => engines.readLog(id));
 integrity.start();
+watchers.start(ai);
+push.briefingStart(ai);
 transfer.miloId();
 feedback.start().then(() => feedback.watch());
 migrate.watchInbox();

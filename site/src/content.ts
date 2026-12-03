@@ -69,7 +69,7 @@ export const PILLARS = {
   ],
 };
 
-export const ENGINES = ["Claude Code", "Codex", "Gemini", "Antigravity", "ChatGPT", "Grok", "Kimi", "DeepSeek", "Meta Muse", "Mistral", "Groq", "Cerebras", "OpenRouter", "Perplexity", "Free local AI", "RunPod GPUs", "Higgsfield", "Tripo 3D", "Blender", "Figma", "Notion", "Linear", "Vercel", "Supabase", "Stripe", "GitHub", "Google Drive", "Web browser", "Any MCP tool"];
+export const ENGINES = ["Claude Code", "Codex", "Gemini", "Antigravity", "ChatGPT", "Grok", "Kimi", "DeepSeek", "Meta Muse", "Mistral", "Groq", "Cerebras", "OpenRouter", "Perplexity", "Free local AI", "RunPod GPUs", "Higgsfield", "Tripo 3D", "Blender", "Figma", "Notion", "Linear", "Vercel", "Supabase", "Stripe", "Gmail", "Google Calendar", "Slack", "GitHub", "Google Drive", "Web browser", "Any MCP tool"];
 
 /** everything inside, grouped: the feature tour on the home page */
 export const FEATURES = {
@@ -85,6 +85,28 @@ export const FEATURES = {
         ["“OK, let’s do this”", "Talk an idea through. Say the word and Milo starts building."],
         ["Its own voice", "10 natural voices. Free and private."],
         ["Talks at your level", "From simple to expert. You choose."],
+      ],
+    },
+    {
+      k: "Gets things done",
+      items: [
+        ["Deep research", "A real question in, a sourced report out."],
+        ["Hand-off tasks", "Give Milo a job in a folder and walk away. It reports back."],
+        ["Its own browser", "Milo goes to websites for you. It asks before buying or sending."],
+        ["Photo finder", "“Every coffee photo, and where I took it.” Done."],
+        ["Meeting notes", "Record a call. Get the summary, decisions and action items."],
+        ["Make me a tool", "Describe a calculator or tracker. It shows up as a tab."],
+      ],
+    },
+    {
+      k: "Knows you",
+      items: [
+        ["Milo memory", "Remembers you, your businesses and your people, across every AI."],
+        ["Milo Minis", "Little Milos for one job each: quotes, posts, emails, markets."],
+        ["Morning briefing", "Your day, pushed to your phone before you ask."],
+        ["Watchers", "Prices, competitors, news, posts on X. Told the moment it matters."],
+        ["Listen mode", "Any project or report as a short spoken briefing."],
+        ["Show it with your camera", "Point your phone at something and ask."],
       ],
     },
     {
@@ -115,7 +137,7 @@ export const FEATURES = {
         ["One Milo, every device", "Your computers, phone and tablet. The same Milo on all of them."],
         ["Move in a minute", "New computer? Bring your whole Milo over with one code."],
         ["Bring projects in", "Move your projects from other AI chats into Milo."],
-        ["Connectors", "GitHub, Drive, Vercel, Supabase, Stripe, Figma, Notion and more."],
+        ["Connectors", "Gmail, Calendar, Slack, GitHub, Drive, Vercel, Stripe and more."],
         ["Locked to you", "Your data stays on your devices. Milo checks itself and updates only from us."],
         ["Always improving", "New features arrive on their own. Tell us what to build next."],
       ],
