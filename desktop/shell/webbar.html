@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Milo browser</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+:root{--bg:#04080B;--fg:#D6F5F1;--mut:#7FB5AE;--a:#5CFFE0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:13px Inter,-apple-system,"Segoe UI",system-ui,sans-serif}
+.bar{display:flex;align-items:center;gap:4px;height:100%;padding:0 10px;border-bottom:1px solid color-mix(in srgb,var(--fg) 10%,transparent)}
+button{height:30px;min-width:30px;border:0;border-radius:8px;background:transparent;color:var(--mut);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font:inherit;padding:0 7px}
+button:hover:not(:disabled){background:color-mix(in srgb,var(--fg) 9%,transparent);color:var(--fg)}
+button:disabled{opacity:.35;cursor:default}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+form{flex:1;min-width:0;display:flex}
+input{flex:1;min-width:0;height:30px;border-radius:15px;border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);background:color-mix(in srgb,var(--fg) 5%,transparent);color:var(--fg);padding:0 14px;font:inherit;outline:0}
+input:focus{border-color:color-mix(in srgb,var(--a) 60%,transparent)}
+.milo{border:1px solid color-mix(in srgb,var(--a) 35%,transparent);color:var(--fg);padding:0 11px;white-space:nowrap}
+.dot{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#F2FFFC 0%,#5CFFE0 35%,#1d6f80 80%);flex:none}
+@media (max-width:760px){.milo span{display:none}}
+</style></head>
+<body>
+<div class="bar">
+  <button id="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button id="fwd" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+  <button id="reload" title="Reload" aria-label="Reload"><svg viewBox="0 0 24 24" id="rIco"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+  <form id="f"><input id="u" placeholder="Search or type a web address" spellcheck="false" autocomplete="off" aria-label="Address"></form>
+  <button class="milo" id="ask" title="Send this page to a new Milo chat and ask about it"><span class="dot"></span><span>Ask Milo about this page</span></button>
+  <button class="milo" id="handoff" title="Hand the job to Milo: it opens this page in its own browser and does the steps, asking before anything you'd want to approve"><span>Let Milo do it</span></button>
+  <button id="ext" title="Open in my usual browser" aria-label="Open in my usual browser"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></button>
+</div>
+<script>
+const $ = (id) => document.getElementById(id); let editing = false;
+window.webBar.on((m) => {
+  if (m.theme) { const r = document.documentElement.style; r.setProperty('--bg', m.theme.bg); r.setProperty('--fg', m.theme.fg); r.setProperty('--mut', m.theme.mut || m.theme.fg); r.setProperty('--a', m.theme.a || '#5CFFE0'); }
+  $('back').disabled = !m.back; $('fwd').disabled = !m.fwd;
+  $('rIco').innerHTML = m.loading ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>';
+  $('reload').title = m.loading ? 'Stop' : 'Reload';
+  if (!editing && document.activeElement !== $('u')) $('u').value = m.url || '';
+});
+window.webBar.onFocus(() => { $('u').focus(); $('u').select(); });
+$('u').addEventListener('focus', () => { editing = true; setTimeout(() => $('u').select(), 0); });
+$('u').addEventListener('blur', () => { editing = false; });
+$('f').addEventListener('submit', (e) => { e.preventDefault(); window.webBar.cmd('go', $('u').value); $('u').blur(); });
+for (const k of ['back', 'fwd', 'reload', 'ask', 'handoff']) $(k).onclick = () => window.webBar.cmd(k);
+$('ext').onclick = () => window.webBar.cmd('external');
+</script>
+</body></html>

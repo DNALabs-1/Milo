@@ -50,6 +50,9 @@ const say = (m) => { if (splash && !splash.isDestroyed()) splash.webContents.sen
 const isLocal = (u) => { try { const x = new URL(u); return x.origin === ORIGIN || (x.hostname === 'localhost' && x.port === String(PORT)); } catch { return false; } };
 
 // ---------- Milo on this computer ----------
+// a fingerprint of the window's own files, so an update that changes them reopens the whole window
+function shellSig() { try { return crypto.createHash('sha1').update(['main.js', 'preload.js', 'preload-tabs.js', 'preload-webbar.js', 'tabs.html', 'webbar.html'].map((f) => { try { return fs.readFileSync(path.join(__dirname, f)); } catch { return ''; } }).join('|')).digest('hex'); } catch { return ''; } }
+const SHELL_SIG = shellSig();
 function startServer() {
   if (!fs.existsSync(path.join(APP_DIR, 'server.js'))) { fail('Milo’s files are missing. Install Milo again from the website.'); return false; }
   if (NODE !== 'node' && !fs.existsSync(NODE)) { fail('Milo’s engine is missing. Quit and open Milo again to fetch it, or install Milo again.'); return false; }
@@ -66,6 +69,7 @@ function startServer() {
     child = null;
     if (quitting) return;
     if (code === 75) { // Milo installed an update: start the new version and reload the window
+      if (shellSig() !== SHELL_SIG) { quitting = true; app.relaunch(); app.exit(0); return; } // the window itself changed too: reopen it
       restarting = true;
       if (startServer()) waitUp(90000).then((up) => { restarting = false; if (up && win) reloadAll(); });
       return;
@@ -95,7 +99,7 @@ function showSplash() {
 }
 function fail(text) { say({ text, error: true }); }
 function loadState() { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } }
-function saveState() { try { if (!win || win.isMinimized() || win.isDestroyed()) return; fs.writeFileSync(STATE, JSON.stringify({ bounds: win.getNormalBounds(), max: win.isMaximized(), tabs: tabs.map((t) => t.hash), active: tabs.indexOf(active), zoom: ZOOM })); } catch {} }
+function saveState() { try { if (!win || win.isMinimized() || win.isDestroyed()) return; fs.writeFileSync(STATE, JSON.stringify({ bounds: win.getNormalBounds(), max: win.isMaximized(), tabs: tabs.map((t) => t.hash), active: tabs.indexOf(active), zoom: ZOOM, theme: THEME })); } catch {} }
 
 // ---------- Milo's window, with tabs ----------
 // One window, a tab strip across the top (it's also the title bar), and one Milo screen per tab.
@@ -108,16 +112,21 @@ const contentPrefs = () => ({ preload: path.join(__dirname, 'preload.js'), conte
 function layout() {
   if (!win) return; const [w, h] = win.getContentSize();
   if (strip) strip.setBounds({ x: 0, y: 0, width: w, height: BAR });
-  for (const t of tabs) t.view.setBounds(t === active ? { x: 0, y: BAR, width: w, height: Math.max(0, h - BAR) } : { x: 0, y: BAR, width: 0, height: 0 });
+  for (const t of tabs) {
+    const on = t === active; const top = BAR + (t.bar ? WEBBAR : 0);
+    if (t.bar) t.bar.setBounds(on ? { x: 0, y: BAR, width: w, height: WEBBAR } : { x: 0, y: BAR, width: 0, height: 0 });
+    t.view.setBounds(on ? { x: 0, y: top, width: w, height: Math.max(0, h - top) } : { x: 0, y: top, width: 0, height: 0 });
+  }
 }
 function paintStrip() {
   if (!strip) return;
-  strip.webContents.send('tabs', { tabs: tabs.map((t) => ({ id: t.id, title: t.title || 'Milo', icon: t.icon || '', loading: !!t.loading })), active: active && active.id, mac: MAC });
+  strip.webContents.send('tabs', { tabs: tabs.map((t) => ({ id: t.id, title: t.title || 'Milo', icon: t.icon || '', loading: !!t.loading, web: !!t.bar })), active: active && active.id, mac: MAC, theme: THEME });
   saveState();
 }
 function newTab(hash = '#/home', focus = true) {
   const view = new WebContentsView({ webPreferences: contentPrefs() });
-  view.setBackgroundColor('#04080B');
+  if (typeof hash === 'string' && hash.startsWith('web:')) return newWebTab(hash.slice(4), focus);
+  view.setBackgroundColor(THEME.bg);
   const t = { id: nextId++, view, title: 'Milo', hash, loading: true };
   tabs.push(t); win.contentView.addChildView(view);
   const wc = view.webContents;
@@ -146,6 +155,7 @@ function closeTab(id) {
   const i = tabs.findIndex((x) => x.id === id); if (i < 0) return;
   const [t] = tabs.splice(i, 1);
   try { win.contentView.removeChildView(t.view); t.view.webContents.close(); } catch {}
+  if (t.bar) try { win.contentView.removeChildView(t.bar); t.bar.webContents.close(); } catch {}
   if (!tabs.length) { newTab('#/home'); return; }
   if (active === t) selectTab(tabs[Math.min(i, tabs.length - 1)].id); else paintStrip();
 }
@@ -187,6 +197,112 @@ ipcMain.on('tab:info', (e, info) => { // each Milo screen tells its tab what it'
 ipcMain.on('tab:is', (e) => { e.returnValue = tabs.some((t) => t.view.webContents === e.sender); });
 ipcMain.on('tab:wm', (_e, a) => { if (!win) return; if (a === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); } });
 
+
+// ---------- the window takes the colours of Milo's current look (dark, classic day, classic night…) ----------
+const WEBBAR = 44;
+let THEME = { bg: '#04080B', side: '#04080B', fg: '#B5D9D4', mut: '#7FB5AE', a: '#5CFFE0' };
+function hex(c, d) {
+  c = String(c || '').trim();
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + c.slice(1).split('').map((x) => x + x).join('').toLowerCase();
+  const m = c.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?\s*\)$/i);
+  if (m && (m[4] === undefined || Number(m[4]) > 0.5)) return '#' + [m[1], m[2], m[3]].map((x) => Math.max(0, Math.min(255, Number(x))).toString(16).padStart(2, '0')).join('');
+  return d;
+}
+const light = (c) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+function applyTheme() {
+  try { nativeTheme.themeSource = light(THEME.bg) ? 'light' : 'dark'; } catch {}
+  if (win && !win.isDestroyed()) {
+    try { win.setBackgroundColor(THEME.bg); } catch {}
+    if (!MAC && typeof win.setTitleBarOverlay === 'function') try { win.setTitleBarOverlay({ color: THEME.side, symbolColor: THEME.fg, height: BAR - 1 }); } catch {}
+  }
+  try { if (strip) strip.setBackgroundColor(THEME.side); } catch {}
+  for (const t of tabs) { try { if (t.bar) t.bar.webContents.send('web', webState(t)); } catch {} }
+  paintStrip();
+}
+ipcMain.on('desk:theme', (e, t) => { // only Milo's own screens may set it
+  if (!tabs.some((x) => !x.bar && x.view.webContents === e.sender) || !t) return;
+  const bg = hex(t.bg, THEME.bg); const n = { bg, side: hex(t.side, bg), fg: hex(t.fg, THEME.fg), mut: hex(t.mut, THEME.mut), a: hex(t.a, THEME.a) };
+  if (JSON.stringify(n) === JSON.stringify(THEME)) return; THEME = n; applyTheme(); saveState();
+});
+ipcMain.on('tab:nav', (_e, d) => { // back / forward buttons in the title bar
+  const wc = activeWC(); if (!wc) return; const hst = wc.navigationHistory;
+  try { if (d === 'back' && hst.canGoBack()) hst.goBack(); else if (d === 'fwd' && hst.canGoForward()) hst.goForward(); } catch {}
+});
+
+// ---------- a web browser inside Milo ----------
+// Its own private browser profile (separate from Milo's), with no access to Milo itself. Milo only sees a
+// page when you press "Ask Milo about this page", or "Let Milo do it" to hand the job over.
+let webReady = false, CLIP = null;
+const START = 'https://duckduckgo.com/';
+function webSession() {
+  const ses = session.fromPartition('persist:milo-web');
+  if (!webReady) {
+    webReady = true;
+    const ok = ['fullscreen', 'clipboard-sanitized-write'];
+    ses.setPermissionRequestHandler((_wc, perm, cb) => cb(ok.includes(perm)));
+    ses.setPermissionCheckHandler((_wc, perm) => ok.includes(perm));
+  }
+  return ses;
+}
+const webUrl = (u) => { try { const x = new URL(String(u || '')); return /^https?:$/.test(x.protocol) && !isLocal(x.href) ? x.href : ''; } catch { return ''; } };
+function webState(t) {
+  const wc = t.view.webContents; let back = false, fwd = false; try { back = wc.navigationHistory.canGoBack(); fwd = wc.navigationHistory.canGoForward(); } catch {}
+  return { url: t.url || '', title: t.title || '', back, fwd, loading: !!t.loading, theme: THEME };
+}
+function newWebTab(url, focus = true) {
+  const start = webUrl(url) || START;
+  const view = new WebContentsView({ webPreferences: { session: webSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true } });
+  const bar = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-webbar.js'), contextIsolation: true, nodeIntegration: false } });
+  view.setBackgroundColor('#ffffff'); bar.setBackgroundColor(THEME.bg);
+  const t = { id: nextId++, view, bar, title: 'New tab', url: start, hash: 'web:' + start, loading: true };
+  tabs.push(t); win.contentView.addChildView(bar); win.contentView.addChildView(view);
+  const wc = view.webContents; const tell = () => { try { bar.webContents.send('web', webState(t)); } catch {} };
+  bar.webContents.loadFile(path.join(__dirname, 'webbar.html'));
+  bar.webContents.on('did-finish-load', () => { tell(); if (!webUrl(url)) { try { bar.webContents.focus(); bar.webContents.send('focus'); } catch {} } });
+  wc.loadURL(start);
+  wc.on('did-start-loading', () => { t.loading = true; tell(); paintStrip(); });
+  wc.on('did-stop-loading', () => { t.loading = false; tell(); paintStrip(); });
+  wc.on('page-title-updated', (_e, title) => { t.title = String(title || '').slice(0, 80) || t.url; tell(); paintStrip(); });
+  const nav = (_e, u) => { t.url = u; t.hash = 'web:' + u; tell(); saveState(); };
+  wc.on('did-navigate', nav); wc.on('did-navigate-in-page', nav);
+  wc.setWindowOpenHandler(({ url: u }) => { if (webUrl(u)) newWebTab(u); else if (/^mailto:/i.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+  wc.on('will-navigate', (e, u) => { if (!webUrl(u)) { e.preventDefault(); if (/^mailto:/i.test(u)) shell.openExternal(u); } });
+  wc.on('will-redirect', (e, u) => { if (!webUrl(u)) e.preventDefault(); });
+  wc.on('before-input-event', (e, input) => { if (keys(input)) e.preventDefault(); });
+  bar.webContents.on('before-input-event', (e, input) => { if (keys(input)) e.preventDefault(); });
+  wc.on('did-finish-load', () => { try { wc.setZoomLevel(ZOOM); } catch {} });
+  if (focus || !active) selectTab(t.id); else { layout(); paintStrip(); }
+  return t;
+}
+async function grab(t) { // the page's words, only when you press a Milo button
+  let text = ''; try { text = await t.view.webContents.executeJavaScript('(document.body ? document.body.innerText : "")', true); } catch {}
+  CLIP = { url: t.url, title: t.title, text: String(text || '').replace(/\n{3,}/g, '\n\n').slice(0, 24000), at: Date.now() };
+}
+ipcMain.on('web:cmd', async (e, cmd, val) => {
+  const t = tabs.find((x) => x.bar && x.bar.webContents === e.sender); if (!t) return;
+  const wc = t.view.webContents; const h = wc.navigationHistory;
+  try {
+    if (cmd === 'back' && h.canGoBack()) h.goBack();
+    else if (cmd === 'fwd' && h.canGoForward()) h.goForward();
+    else if (cmd === 'reload') { if (t.loading) wc.stop(); else wc.reload(); }
+    else if (cmd === 'go') {
+      const q = String(val || '').trim().slice(0, 2000); if (!q) return;
+      let u = webUrl(q) || (!/\s/.test(q) && /^[^/]+\.[a-z]{2,}(\/|$)/i.test(q) ? webUrl('https://' + q) : '');
+      if (!u) u = 'https://duckduckgo.com/?q=' + encodeURIComponent(q);
+      wc.loadURL(u); wc.focus();
+    }
+    else if (cmd === 'external' && webUrl(t.url)) shell.openExternal(t.url);
+    else if (cmd === 'ask') { await grab(t); newTab('#/chats/new/clip'); }
+    else if (cmd === 'handoff') { await grab(t); newTab('#/studio/tasks/web'); }
+  } catch {}
+});
+ipcMain.on('tab:web', (_e, u) => newWebTab(u));
+ipcMain.handle('desk:clip', (e) => {
+  if (!tabs.some((x) => !x.bar && x.view.webContents === e.sender)) return null;
+  const c = CLIP; CLIP = null; return c && Date.now() - c.at < 5 * 60 * 1000 ? c : null;
+});
+
 // Windows shows the taskbar icon of the program file (Electron's) unless told otherwise: use Milo's orb
 // for this window and for Milo's shortcuts, all under one app id so they group as Milo.
 function winIcon() {
@@ -202,20 +318,21 @@ function winIcon() {
 function openMain() {
   if (win) { win.show(); win.focus(); return; }
   const s = loadState(); ZOOM = Number(s.zoom) || 0;
+  if (s.theme && s.theme.bg) THEME = s.theme;
   win = new BaseWindow({
     width: 1320, height: 860, minWidth: 880, minHeight: 600, ...(s.bounds || {}), show: false, title: 'Milo', icon: ICON,
-    backgroundColor: '#04080B',
-    ...(MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 12 } } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#04080B', symbolColor: '#B5D9D4', height: BAR - 1 } })
+    backgroundColor: THEME.bg,
+    ...(MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 12 } } : { titleBarStyle: 'hidden', titleBarOverlay: { color: THEME.side, symbolColor: THEME.fg, height: BAR - 1 } })
   });
   if (s.max) win.maximize();
   winIcon();
   strip = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-tabs.js'), contextIsolation: true, nodeIntegration: false } });
-  strip.setBackgroundColor('#04080B');
+  strip.setBackgroundColor(THEME.side);
   win.contentView.addChildView(strip);
   strip.webContents.loadFile(path.join(__dirname, 'tabs.html'));
   strip.webContents.on('did-finish-load', paintStrip);
   strip.webContents.on('before-input-event', (e, input) => { if (keys(input)) e.preventDefault(); });
-  const saved = (s.tabs || []).filter((x) => typeof x === 'string' && x.startsWith('#/')).slice(0, 12);
+  const saved = (s.tabs || []).filter((x) => typeof x === 'string' && (x.startsWith('#/') || /^web:https?:\/\//i.test(x))).slice(0, 12);
   (saved.length ? saved : ['#/home']).forEach((hsh, i) => newTab(hsh, i === 0));
   if (s.active != null && tabs[s.active]) selectTab(tabs[s.active].id);
   win.on('resize', () => { layout(); saveState(); }); win.on('move', saveState);

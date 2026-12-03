@@ -9,6 +9,7 @@ import * as store from './lib/store.js';
 import * as auth from './lib/auth.js';
 import * as vault from './lib/vault.js';
 import * as sys from './lib/system.js';
+import * as scan from './lib/scan.js';
 import * as engines from './lib/engines.js';
 import * as local from './lib/local.js';
 import * as projects from './lib/projects.js';
@@ -64,6 +65,7 @@ const PORT = Number(process.env.MILO_PORT || 4777);
 const HOST = '127.0.0.1';
 
 store.load();
+if ((store.get().settings.agentDirs || []).length) { sys.setExtraDirs(store.get().settings.agentDirs); sys.refreshPath(); }
 swarm.recover();
 projects.watchAll();
 const startedAt = Date.now();
@@ -197,6 +199,16 @@ async function api(req, res, url, user, token, preBody) {
 
   // ---- engines, keys, local models ----
   if (p === '/api/engines' && m === 'GET') return ok(res, await engineSummary(user.id));
+  // the one-time, read-only look around this computer for AI tools (only when the owner presses the button)
+  if (p === '/api/agents/scan' && m === 'GET') { if (!needAdmin()) return; return ok(res, { job: scan.status(), dirs: db.settings.agentDirs || [] }); }
+  if (p === '/api/agents/scan' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); store.log(user.id, 'settings', 'Looked around this computer for AI tools (read only)'); return ok(res, { job: b.stop ? scan.stop() : scan.start() }); }
+  if (p === '/api/agents/use' && m === 'POST') {
+    if (!needAdmin()) return; if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' });
+    const dirs = scan.pick(b.paths); if (!dirs.length) return bad(res, 'Pick at least one AI the scan found.');
+    db.settings.agentDirs = [...new Set([...(db.settings.agentDirs || []), ...dirs])].slice(-40); store.save();
+    sys.setExtraDirs(db.settings.agentDirs); engines.detect(true); store.log(user.id, 'settings', `Added ${dirs.length} AI tool folder(s) from the computer scan`);
+    return ok(res, await engineSummary(user.id));
+  }
   if (p === '/api/engines/refresh' && m === 'POST') return ok(res, await engineSummary(user.id, true));
   if (p === '/api/engines/custom' && m === 'POST') { if (!needAdmin()) return; r = engines.addCustom(b.name, b.template); if (r.error) return bad(res, r.error); store.log(user.id, 'engines', `Added engine ${r.engine.name}: ${r.engine.template}`); return ok(res, await engineSummary(user.id)); }
   if ((mm = p.match(/^\/api\/engines\/custom\/([^/]+)$/)) && m === 'DELETE') { if (!needAdmin()) return; engines.removeCustom(mm[1]); return ok(res); }
@@ -512,6 +524,16 @@ async function api(req, res, url, user, token, preBody) {
     if (m === 'DELETE') { thinktank.remove(user.id, mm[1]); return ok(res); }
   }
   if (p === '/api/chats' && m === 'GET') return ok(res, { chats: chats.list(user.id) });
+  if (p === '/api/search' && m === 'GET') { // the magnifying glass: chats (titles and words in them), projects, Minis
+    const q = String(url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 100); if (q.length < 2) return ok(res, { hits: [] });
+    const hits = [];
+    for (const c of db.chats) { if (c.userId !== user.id) continue; const t = String(c.title || '').toLowerCase(); let snip = '';
+      if (!t.includes(q)) { const mm2 = (c.messages || []).find((x) => String(x.text || '').toLowerCase().includes(q)); if (!mm2) continue; const tx = String(mm2.text); const i = tx.toLowerCase().indexOf(q); snip = (i > 40 ? '…' : '') + tx.slice(Math.max(0, i - 40), i + 80).replace(/\s+/g, ' '); }
+      hits.push({ k: 'chat', id: c.id, title: c.title, snip, at: c.updatedAt }); if (hits.length > 40) break; }
+    for (const x of db.projects) if (x.userId === user.id && !x.archived && String(x.name).toLowerCase().includes(q)) hits.push({ k: 'project', id: x.id, title: x.name });
+    for (const x of (db.minis || [])) if (x.userId === user.id && String(x.name).toLowerCase().includes(q)) hits.push({ k: 'mini', id: x.id, title: `${x.icon || ''} ${x.name}`.trim() });
+    return ok(res, { hits: hits.slice(0, 50) });
+  }
   if (p === '/api/chats' && m === 'POST') { const c = chats.create(user.id, b.engine, b.projectId); if (b.text) chats.send(user.id, c.id, b.text); return ok(res, { id: c.id }); }
   if ((mm = p.match(/^\/api\/chats\/([^/]+)$/))) {
     if (m === 'GET') { const c = chats.get(user.id, mm[1]); if (!c) return send(res, 404, { error: 'Not found' }); return ok(res, { chat: c }); }
@@ -626,7 +648,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/video/, /^\/api\/transfer/, /^\/api\/integrity\/repair/, /^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/voice\/install$/, /^\/api\/buddy/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/video/, /^\/api\/agents\//, /^\/api\/transfer/, /^\/api\/integrity\/repair/, /^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/voice\/install$/, /^\/api\/buddy/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {

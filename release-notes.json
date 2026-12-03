@@ -224,5 +224,16 @@
     "Milo Minis has a mini Milo orb as its icon.",
     "Windows: the taskbar shows Milo’s orb instead of the default program icon.",
     "Fixed: the back link on some pages stretched across the page."
+  ],
+  "1.12.0": [
+    "A cleaner window: the top bar and tabs match your look (classic included), with back and forward buttons.",
+    "New header: what you're in (chat, project or page), rename it right there, add a chat to a project, plus Search, New tab and a web browser.",
+    "Search anything with the magnifying glass or Ctrl+K: chats (even words inside them), projects, Minis and settings.",
+    "A web browser inside Milo. Press 'Ask Milo about this page' or 'Let Milo do it' to bring Milo in. Milo only sees a page when you press one.",
+    "Home is simpler: one Talk to Milo box in the middle, with Talk mode next to send.",
+    "Chats: the Chats page lists every chat. A new chat opens a clean page with just the message box. Recent chats scroll on their own in the sidebar.",
+    "Settings list stays put while the page scrolls. Boards have a + button again.",
+    "Projects show their chats and Minis. Put a Mini in a project, start a chat in a project, or start a Think Tank session from the project or from any chat.",
+    "Find AIs on this computer: a one-time, read-only look for Claude Code, Codex, GitHub Copilot CLI, Gemini and more, wherever they're installed."
   ]
 }
