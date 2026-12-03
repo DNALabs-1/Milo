@@ -1266,3 +1266,34 @@ html.classic.phoneapp,html.classic.phoneapp body{background:var(--cbg)}
 .bootscr,html.classic .bootscr{position:fixed!important;inset:0;z-index:400;margin:0!important;max-width:none!important;background:#04080B!important;color:#E6FFFB!important;--a:#5CFFE0;--b:#4CC9F0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
 .bootscr .orb{--a:#5CFFE0;--b:#4CC9F0}
 .bootscr .mono{color:#5CFFE0!important}
+/* AI health: real health bars, and folded on phones until tapped */
+.ahbox>summary{list-style:none;cursor:pointer;align-items:center;gap:10px;min-height:22px}
+.ahbox>summary::-webkit-details-marker{display:none}
+.ahsum{display:none;align-items:center;gap:8px;font-size:13px;color:var(--ink2,var(--ink))}
+.ahdot{width:9px;height:9px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+.ahdot.hp-warn{background:#f5c542;box-shadow:0 0 8px #f5c542}.ahdot.hp-bad{background:#ff5a52;box-shadow:0 0 8px #ff5a52}
+.ahchev{font-size:20px;line-height:1;color:var(--mut);transition:transform .2s}
+.ahbox[open] .ahchev{transform:rotate(90deg)}
+.ahbox[open]>summary{margin-bottom:4px}
+.ahmore{align-self:flex-end}
+.hpbar{position:relative;display:block;height:10px;border-radius:6px;background:#1a0f0f;border:1px solid rgba(0,0,0,.6);box-shadow:inset 0 1px 2px rgba(0,0,0,.6);overflow:hidden}
+html.classic .hpbar{background:#2a1a1a}
+.hpbar i{display:block;height:100%;border-radius:5px;transition:width .4s;background:linear-gradient(180deg,#7dffb0 0%,#2fd36b 45%,#16a34a 100%);box-shadow:0 0 8px rgba(61,220,132,.45)}
+.hpbar.hp-warn i{background:linear-gradient(180deg,#ffe58a 0%,#f5c542 45%,#d99a0b 100%);box-shadow:0 0 8px rgba(245,197,66,.45)}
+.hpbar.hp-bad i{background:linear-gradient(180deg,#ff9a8f 0%,#ff5a52 45%,#c81e1e 100%);box-shadow:0 0 8px rgba(255,90,82,.5)}
+.hpbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px);pointer-events:none}
+.hpbar::before{content:"";position:absolute;left:0;right:0;top:0;height:40%;background:linear-gradient(rgba(255,255,255,.35),transparent);z-index:1;pointer-events:none}
+@media (max-width:700px){
+  .ahbox{padding:12px 14px!important}
+  .ahsum{display:inline-flex}
+  .ahbox[open] .ahsum{font-size:12px}
+  .ahr{grid-template-columns:minmax(0,1fr) 110px 40px;font-size:14px;padding:4px 0}
+}
+/* the same game-style health bars on project AI team cards */
+.tmbar{height:9px;border-radius:5px;background:#1a0f0f;border:1px solid rgba(0,0,0,.6);position:relative}
+.tmbar i{background:linear-gradient(180deg,#7dffb0 0%,#2fd36b 45%,#16a34a 100%)}
+.tmbar.t-warn i{background:linear-gradient(180deg,#ffe58a 0%,#f5c542 45%,#d99a0b 100%)}
+.tmbar.t-bad i{background:linear-gradient(180deg,#ff9a8f 0%,#ff5a52 45%,#c81e1e 100%)}
+.tmbar.unknown i{background:linear-gradient(180deg,#7dffb0 0%,#2fd36b 45%,#16a34a 100%)}
+.tmbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px);pointer-events:none}
+details.ahbox:not([open]){gap:0}

@@ -334,5 +334,9 @@
   ],
   "1.18.10": [
     "Phone: the “Connecting to your computer” screen stays dark the whole time and no longer switches colours before Milo opens."
+  ],
+  "1.18.11": [
+    "AI health bars look like real health bars: green when there’s plenty left, yellow when it’s getting low, red when it’s nearly out.",
+    "Phone Home screen: AI health is folded into one line (“all good”, or a warning) until you tap it."
   ]
 }

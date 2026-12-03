@@ -856,8 +856,12 @@ async function vHome() {
   const chip = (href, icon, label, act) => `<a href="${href}" class="hchip"${act ? ` data-act="${act}"` : ''}>${icon}<span>${label}</span></a>`;
   const row = (href, title, meta) => `<a href="${href}" class="hrow"><span class="hrt">${title}</span><span class="hrm">${meta}</span></a>`;
   let ah = []; try { ah = (await api('/api/team/all')).list; } catch {}
-  const hrow = (m) => { const hl = m.health || {}; const pct = hl.pct; return `<div class="ahr" title="${h(hl.label || '')}"><span class="ahn">${h(m.name)}</span><span class="tmbar t-${hl.tone || 'ok'}${pct == null ? ' unknown' : ''}"><i style="width:${pct == null ? 100 : Math.max(3, pct)}%"></i></span><span class="ahl">${pct == null ? (hl.kind === 'key' ? h(hl.label) : 'OK') : pct + '%'}</span></div>`; };
-  const health = ah.length ? `<section class="ahbox"><div class="spread"><span class="lb">AI HEALTH</span>${ah.length > 5 ? `<button class="link small" data-act="ah-more">${S.ahMore ? 'Show less' : `Show all ${ah.length}`}</button>` : ''}</div>${(S.ahMore ? ah : ah.slice(0, 5)).map(hrow).join('')}</section>` : '';
+  // a real health bar: full and green when there's plenty left, yellow then red as it runs down
+  const tone = (hl) => { const p = hl.pct; if (hl.tone === 'bad' || (p != null && p < 25)) return 'bad'; if (hl.tone === 'warn' || (p != null && p < 55)) return 'warn'; return 'ok'; };
+  const hrow = (m) => { const hl = m.health || {}; const pct = hl.pct; return `<div class="ahr" title="${h(hl.label || '')}"><span class="ahn">${h(m.name)}</span><span class="hpbar hp-${tone(hl)}"><i style="width:${pct == null ? 100 : Math.max(4, pct)}%"></i></span><span class="ahl">${pct == null ? (hl.kind === 'key' && hl.label !== 'Pay as you go' ? h(hl.label) : 'OK') : pct + '%'}</span></div>`; };
+  const worst = ah.reduce((w, m) => { const t = tone(m.health || {}); return t === 'bad' || w === 'bad' ? 'bad' : t === 'warn' || w === 'warn' ? 'warn' : 'ok'; }, 'ok');
+  const sumTxt = worst === 'ok' ? `${ah.length} AI${ah.length === 1 ? '' : 's'} · all good` : worst === 'warn' ? 'One is running low' : 'One is out of room';
+  const health = ah.length ? `<details class="ahbox"${innerWidth > 700 || S.ahOpen ? ' open' : ''} data-ahbox><summary class="spread"><span class="lb">AI HEALTH</span><span class="ahsum"><span class="ahdot hp-${worst}"></span>${sumTxt}<span class="ahchev" aria-hidden="true">›</span></span></summary>${(S.ahMore ? ah : ah.slice(0, 5)).map(hrow).join('')}${ah.length > 5 ? `<button class="link small ahmore" data-act="ah-more">${S.ahMore ? 'Show less' : `Show all ${ah.length}`}</button>` : ''}</details>` : '';
   const hb = (S.boards || []).filter((b) => b.home);
   const boardsRow = `<div class="hboards"><span class="lb">BOARDS</span>${hb.map((b) => `<a href="#/tab/${b.id}" class="hchip"><span>${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<button class="hchip hadd" data-act="home-board" title="Show a board here, or make one">${svg('M12 5v14M5 12h14')}<span>${hb.length ? 'Board' : 'Add a board'}</span></button></div>`;
   return `${installCard()}<div class="homec">${health}
@@ -3300,6 +3304,7 @@ document.addEventListener('click', async (ev) => {
 });
 
 document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.closest('[data-tt-meter]')) ttMeter(); });
+document.addEventListener('toggle', (e) => { if (e.target && e.target.matches && e.target.matches('[data-ahbox]')) S.ahOpen = e.target.open; }, true);
 document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
