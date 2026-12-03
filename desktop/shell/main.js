@@ -226,7 +226,7 @@ app.on('before-quit', async (e) => {
   quitting = true;
 });
 app.whenReady().then(() => {
-  if (MAC && app.dock) { try { app.dock.setIcon(ICON); } catch {} }
+  if (MAC && app.dock) { try { app.dock.setIcon(path.join(__dirname, 'icon-mac.png')); } catch {} }
   makeMenu(); permissions(); makeTray();
   if (!HIDDEN) showSplash();
   setTimeout(boot, 200);

@@ -41,7 +41,7 @@ for (const f of ['Milo.nsi', 'Milo.vbs', 'Quit Milo.vbs', 'setup-runtime.ps1']) 
   fs.writeFileSync(path.join(W, f), f.endsWith('.ps1') ? '﻿' + txt : txt);
 }
 for (const f of ['side.bmp', 'header.bmp']) fs.copyFileSync(path.join(BRAND, f), path.join(W, f));
-py(`from PIL import Image; Image.open(${JSON.stringify(png)}).save(${JSON.stringify(path.join(W, 'milo.ico'))}, sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])`);
+py(`from PIL import Image; Image.open(${JSON.stringify(path.join(BRAND, 'icon-orb.png'))}).save(${JSON.stringify(path.join(W, 'milo.ico'))}, sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])`);
 const exe = path.join(OUT, 'Milo-Setup.exe');
 const mk = spawnSync('makensis', ['-V2', `-DVERSION=${version}`, `-DOUT=${exe}`, 'Milo.nsi'], { cwd: W, encoding: 'utf8' });
 if (mk.status !== 0) throw new Error('makensis failed:\n' + mk.stdout + mk.stderr);
