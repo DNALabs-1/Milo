@@ -125,7 +125,6 @@ function newTab(hash = '#/home', focus = true) {
   wc.on('did-start-loading', () => { t.loading = true; paintStrip(); });
   wc.on('did-stop-loading', () => { t.loading = false; paintStrip(); });
   wc.on('did-finish-load', () => { try { wc.setZoomLevel(ZOOM); } catch {} });
-  wc.on('zoom-changed', (_e, dir) => zoom(dir === 'in' ? 1 : -1)); // Ctrl + mouse wheel
   wc.setWindowOpenHandler(({ url }) => {
     if (isLocal(url)) { const u = new URL(url); newTab(u.hash || '#/home'); return { action: 'deny' }; }
     if (/^(https?|mailto|x-apple\.systempreferences|ms-settings):/i.test(url)) shell.openExternal(url);
@@ -165,6 +164,7 @@ function keys(input) {
 }
 const activeWC = () => active && !active.view.webContents.isDestroyed() ? active.view.webContents : null;
 function reloadAll() { for (const t of tabs) try { t.view.webContents.reload(); } catch {} }
+ipcMain.handle('desk:zoom', (_e, d) => { zoom(d > 0 ? 1 : d < 0 ? -1 : 0); return ZOOM; });
 ipcMain.on('tab:new', (_e, hash) => newTab(typeof hash === 'string' && hash.startsWith('#/') ? hash : '#/home'));
 ipcMain.on('tab:select', (_e, id) => selectTab(Number(id)));
 ipcMain.on('tab:close', (_e, id) => closeTab(Number(id)));

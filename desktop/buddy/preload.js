@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('orb', {
   watchStop: () => ipcRenderer.invoke('watch-stop'),
   openMilo: (hash) => ipcRenderer.invoke('open-milo', hash),
   menu: () => ipcRenderer.invoke('menu'),
+  sound: () => ipcRenderer.invoke('sound'),
   on: (ch, f) => ipcRenderer.on(ch, (_e, d) => f(d))
 });

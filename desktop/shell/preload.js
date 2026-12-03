@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   askControl: () => ipcRenderer.invoke('desk:control'),
   reveal: () => ipcRenderer.invoke('desk:reveal'),
   notify: (t, b) => ipcRenderer.invoke('desk:notify', t, b),
+  zoom: (d) => ipcRenderer.invoke('desk:zoom', Number(d) || 0),
   newTab: (hash) => ipcRenderer.send('tab:new', typeof hash === 'string' && hash.startsWith('#/') ? hash.slice(0, 300) : '#/home')
 });
 const inTab = (process.argv || []).includes('--milo-tab'); // set by Milo's window for screens inside a tab

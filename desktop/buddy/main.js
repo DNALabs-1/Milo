@@ -87,6 +87,9 @@ const sig = (img) => { const b = img.resize({ width: 32, height: 18 }).toBitmap(
 const changed = (a, b) => { if (!a || !b) return true; let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length > 3; };
 
 ipcMain.handle('api', (_e, { method, path: p, body }) => api(method, p, body));
+ipcMain.handle('sound', async () => { // your own orb sound, if you uploaded one
+  try { const r = await fetch(URL0 + '/api/orb-sound', { headers: { 'x-milo-buddy': KEY } }); if (!r.ok) return ''; return 'data:' + (r.headers.get('content-type') || 'audio/mpeg') + ';base64,' + Buffer.from(await r.arrayBuffer()).toString('base64'); } catch { return ''; }
+});
 ipcMain.handle('big', (_e, on) => setBig(!!on));
 ipcMain.handle('move', (_e, { dx, dy }) => { const b = win.getBounds(); win.setBounds(clamp({ ...b, x: b.x + dx, y: b.y + dy })); });
 ipcMain.handle('moved', () => savePos());

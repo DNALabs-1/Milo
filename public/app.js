@@ -1010,11 +1010,22 @@ function orbAlert(kind, text, go, key) {
   if (!AL_RANK.hasOwnProperty(kind)) kind = 'info';
   AL.list = [{ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), kind, text: String(text).slice(0, 220), go: go || '', seen: false, at: Date.now() }, ...AL.list].slice(0, 20);
   AL.peek = Date.now();
+  orbSound();
   if (!document.getElementById('miloHelper')) toast(text, 9000);
   helperDraw(); setTimeout(() => { if (Date.now() - AL.peek >= 8500) helperDraw(); }, 8600);
   try { if (window.miloDesktop && document.hidden) window.miloDesktop.notify(sysName(), text); } catch {}
 }
 window.miloAlert = (k, t, g) => orbAlert(k, t, g);
+// the orb's sound (Settings › Orb). If the desktop orb is running, it plays the sound instead, so you hear it once.
+const SND = { last: 0, buddyAt: 0, buddy: false };
+const sndPrefs = () => ({ on: true, id: 'chime', vol: 0.7, ...(((S.user || {}).prefs || {}).orbSound || {}) });
+function sndPlay(p) { if (!window.MiloSounds) return; if (p.id === 'custom') window.MiloSounds.playUrl('/api/orb-sound?t=' + Date.now(), p.vol); else window.MiloSounds.play(p.id, p.vol); }
+async function orbSound() {
+  const p = sndPrefs(); if (!p.on || p.id === 'none' || Date.now() - SND.last < 1500) return; SND.last = Date.now();
+  if (!REMOTE && Date.now() - SND.buddyAt > 60000) { SND.buddyAt = Date.now(); try { SND.buddy = !!(await api('/api/buddy')).running; } catch {} }
+  if (SND.buddy && !document.hasFocus()) return;
+  sndPlay(p);
+}
 const alNew = () => AL.list.filter((x) => !x.seen);
 const alTop = () => alNew().sort((a, b) => AL_RANK[b.kind] - AL_RANK[a.kind])[0];
 const alSeen = () => { let ch = false; for (const x of AL.list) if (!x.seen) { x.seen = true; ch = true; } return ch; }; // looking at them is enough
@@ -1797,9 +1808,18 @@ async function fixWithMilo(id) {
 // ---------- settings ----------
 async function vSettings(tab, bodyOnly) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['orb', 'Orb'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
-  if (tab === 'account') {
+  if (tab === 'orb') {
+    const sp = sndPrefs(); const row = (id, name) => `<div class="snd${sp.id === id ? ' on' : ''}"><button class="snd-play" data-act="snd-try" data-v="${id}" aria-label="Play ${h(name)}">${svg('M8 5v14l11-7z')}</button><span class="grow">${h(name)}</span>${sp.id === id ? '<span class="tag okc">IN USE</span>' : `<button class="btn2 sm" data-act="snd-use" data-v="${id}">Use</button>`}</div>`;
+    body = `<section class="pn col" style="gap:14px"><span class="lb">NOTIFICATION SOUND</span>
+      <label class="spread" style="cursor:pointer"><span>Play a sound when the orb has news<br><span class="muted small">Finished jobs, things that need you, problems and updates. The desktop orb uses the same sound.</span></span><input type="checkbox" class="su-switch" data-act="snd-on" ${sp.on ? 'checked' : ''} aria-label="Play a sound"></label>
+      <div class="field"><label class="lb" for="sndVol">VOLUME</label><input id="sndVol" type="range" min="0" max="100" value="${Math.round(sp.vol * 100)}" data-act="snd-vol" class="snd-vol"></div></section>
+    <section class="pn col" style="gap:6px"><span class="lb">SOUNDS</span><div class="sndgrid">${(window.MiloSounds ? window.MiloSounds.list : []).map((x) => row(x.id, x.name)).join('')}${row('none', 'No sound')}</div></section>
+    <section class="pn col" style="gap:10px"><span class="lb">YOUR OWN SOUND</span>
+      ${sp.name ? `${row('custom', sp.name)}<div><button class="link small" data-act="snd-del">Remove my sound</button></div>` : '<span class="muted small">Use any short sound: a chime you like, your own voice, a ding. MP3, WAV, M4A or OGG, up to 1.5 MB. It stays on this computer.</span>'}
+      <label class="btn2 sm snd-up">${svg('M12 16V4M6 10l6-6 6 6M4 20h16')}<span>${sp.name ? 'Upload a different sound' : 'Upload a sound'}</span><input type="file" accept="audio/*" data-act="snd-file" hidden></label></section>`;
+  } else if (tab === 'account') {
     const pr = S.user.prefs || {};
     body = `<section class="pn col" style="max-width:720px"><span class="lb">PROFILE</span>
     <form data-form="profile" class="col" style="gap:12px"><div class="field"><label class="lb" for="pn">NAME</label><input id="pn" name="name" class="inp" value="${h(S.user.name)}"></div>
@@ -2002,7 +2022,7 @@ async function vSettings(tab, bodyOnly) {
     body = await vAdmin();
   }
   if (bodyOnly) return body;
-  const GROUPS = [['General', ['account', 'look', 'voice', 'alerts', 'memory']], ['AI', ['engines', 'local', 'cloud', 'connectors', 'repos']], ['This computer', ['web', 'files', 'control', 'guard']], ['Devices', ['sync', 'phone', 'connections', 'computers']], ['Help & data', ['problems', 'data', 'admin']]];
+  const GROUPS = [['General', ['account', 'look', 'orb', 'voice', 'alerts', 'memory']], ['AI', ['engines', 'local', 'cloud', 'connectors', 'repos']], ['This computer', ['web', 'files', 'control', 'guard']], ['Devices', ['sync', 'phone', 'connections', 'computers']], ['Help & data', ['problems', 'data', 'admin']]];
   const name = Object.fromEntries(tabs); const cur = name[tab] ? tab : 'account';
   const nav = GROUPS.map(([g, ks]) => { const it = ks.filter((k) => name[k]); return it.length ? `<div class="setgrp"><span class="lb">${h(g)}</span>${it.map((k) => `<a href="#/settings/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${name[k]}${k === 'problems' && SB.problems ? `<span class="navbadge">${SB.problems}</span>` : ''}</a>`).join('')}</div>` : ''; }).join('');
   return `<div class="settings"><aside class="setnav" aria-label="Settings sections"><h1 class="h1">Settings</h1>${nav}</aside><div class="setbody col"><h2 class="seth">${name[cur] || 'Settings'}</h2>${body}</div></div>`;
@@ -2406,6 +2426,9 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'ig-repair') { if (!await confirmBox('Reinstall Milo’s official files for this version? Milo restarts. Your projects, chats, keys and settings aren’t touched.')) return; b.disabled = true; b.textContent = 'Repairing…'; await api('/api/integrity/repair', { method: 'POST' }); toast('Repairing. Milo restarts in a moment.'); setTimeout(updWaitBack, 2000); }
     else if (a === 'repo-on') { await api('/api/repos/on', { method: 'POST', body: { full: d.v, on: d.on === '1' } }); toast(d.on === '1' ? 'On. Your AIs can use it.' : 'Off. Your AIs won’t see it.'); render(true); }
     else if (a === 'repo-improve') { const sel = document.getElementById('improveParent'); if (!sel) { toast('Add a folder in Settings › Files & folders first.'); return; } if (!await confirmBox(`Make your own copy of ${d.v} as a project in ${sel.value}? The original isn’t changed.`)) return; b.disabled = true; b.textContent = 'Copying…'; const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: sel.value } }); toast('Your copy is ready. Tell Milo what to change.'); go('project/' + r.id); }
+    else if (a === 'snd-try') { const p = sndPrefs(); sndPlay({ ...p, id: d.v }); }
+    else if (a === 'snd-use' || a === 'snd-on') { const p = sndPrefs(); if (a === 'snd-use') { p.id = d.v; p.on = d.v !== 'none' ? true : p.on; } else p.on = b.checked; const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbSound: p } } }); S.user = r.user; if (a === 'snd-use') sndPlay(p); render(true); }
+    else if (a === 'snd-del') { if (!await confirmBox('Remove your own sound? Milo goes back to Chime.')) return; const r = await api('/api/orb-sound', { method: 'DELETE' }); S.user = r.user; render(true); }
     else if (a === 'bell') { S.bellOpen = !S.bellOpen; bellPaint(); if (S.bellOpen && alSeen()) { const keep = true; helperDraw(); bellPaint(); } }
     else if (a === 'side-toggle') { SB.collapsed = !SB.collapsed; LS.set('sbCollapsed', SB.collapsed || null); document.querySelector('.shell').classList.toggle('sbcol', SB.collapsed); render(true); }
     else if (a === 'side-menu') { ev.preventDefault(); if (SB.menu) sideMenuClose(); else sideMenu(b); }
@@ -2733,4 +2756,34 @@ boot();
   // a select's value set by code (sel.value = x) doesn't fire events; keep the button honest
   const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
   Object.defineProperty(HTMLSelectElement.prototype, 'value', { get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); if (this._dd) sync(this); }, configurable: true });
+})();
+
+// Orb sound: volume and your own sound file
+document.addEventListener('change', async (e) => {
+  const t = e.target; if (!t || !t.dataset) return;
+  if (t.dataset.act === 'snd-vol') { const p = { ...sndPrefs(), vol: Number(t.value) / 100 }; try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbSound: p } } }); S.user = r.user; } catch {} sndPlay(p); }
+  if (t.dataset.act === 'snd-file' && t.files && t.files[0]) {
+    const f = t.files[0]; if (f.size > 1.5 * 1024 * 1024) { toast('That sound is too big. Keep it under 1.5 MB (a few seconds).'); return; }
+    const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+    try { const r = await api('/api/orb-sound', { method: 'POST', body: { data, name: f.name.replace(/\.[a-z0-9]+$/i, '') } }); S.user = r.user; toast('Your sound is in. That’s what the orb plays now.'); sndPlay(sndPrefs()); render(true); }
+    catch (err) { toast(err.message); }
+  }
+});
+// Zoom with Ctrl/Cmd and + or − (Ctrl/Cmd 0 resets) in Milo's app window. (Browsers zoom on their own.)
+// The app window zooms every tab together; an older app window falls back to zooming just this page.
+(() => {
+  if (!window.miloDesktop) return;
+  let z = 1, css = false; try { z = Number(localStorage.getItem('milo.zoom')) || 1; } catch {}
+  const cssApply = () => { document.documentElement.style.zoom = z === 1 ? '' : String(z); try { localStorage.setItem('milo.zoom', String(z)); } catch {} };
+  if (z !== 1) cssApply();
+  const step = async (d) => {
+    if (!css && window.miloDesktop.zoom) { try { await window.miloDesktop.zoom(d); return; } catch { css = true; } }
+    z = d === 0 ? 1 : Math.max(0.6, Math.min(2, Math.round((z + d * 0.1) * 10) / 10)); cssApply(); toast(`Zoom ${Math.round(z * 100)}%`, 1200);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key;
+    const d = k === '=' || k === '+' || e.code === 'NumpadAdd' ? 1 : k === '-' || k === '_' || e.code === 'NumpadSubtract' ? -1 : k === '0' || e.code === 'Numpad0' ? 0 : null;
+    if (d === null) return; e.preventDefault(); step(d);
+  }, true);
+  document.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); step(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 })();

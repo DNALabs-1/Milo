@@ -126,7 +126,7 @@ async function api(req, res, url, user, token, preBody) {
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
   const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
-  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : 2e6);
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : 2e6);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -157,6 +157,26 @@ async function api(req, res, url, user, token, preBody) {
     prof.setup = { done: (b.done || []).map(String).slice(0, 20), skipped: (b.skipped || []).map(String).slice(0, 20), finished: false, at: new Date().toISOString() }; store.save();
     if (b.perms) web.setPerms(user.id, b.perms);
     if (b.home) { const hr = home.setup(user.id, b.home); if (hr.error) return bad(res, hr.error); } return ok(res, { user: auth.publicUser(user) });
+  }
+  // your own notification sound for the orb (kept in Milo's data folder, never sent anywhere)
+  if (p === '/api/orb-sound' && m === 'GET') {
+    const f = path.join(store.dataDir(), 'sounds', user.id + '.bin'); const os_ = ((store.get().profiles[user.id] || {}).prefs || {}).orbSound || {};
+    if (!fs.existsSync(f)) return send(res, 404, { error: 'No sound uploaded.' });
+    res.writeHead(200, { 'Content-Type': os_.mime || 'audio/mpeg', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(f));
+  }
+  if (p === '/api/orb-sound' && m === 'POST') {
+    const mm = String(b.data || '').match(/^data:(audio\/(?:mpeg|mp3|wav|x-wav|wave|ogg|webm|mp4|aac|x-m4a|m4a|flac));base64,([A-Za-z0-9+/=]+)$/);
+    if (!mm) return bad(res, 'Pick a sound file (MP3, WAV, M4A or OGG).');
+    const buf = Buffer.from(mm[2], 'base64'); if (buf.length > 1.5 * 1024 * 1024) return bad(res, 'That sound is too big. Keep it under 1.5 MB (a few seconds).');
+    fs.mkdirSync(path.join(store.dataDir(), 'sounds'), { recursive: true }); fs.writeFileSync(path.join(store.dataDir(), 'sounds', user.id + '.bin'), buf);
+    const pr = (store.get().profiles[user.id] = store.get().profiles[user.id] || {}); pr.prefs = pr.prefs || {};
+    pr.prefs.orbSound = { ...(pr.prefs.orbSound || {}), on: true, id: 'custom', mime: mm[1], name: String(b.name || 'My sound').slice(0, 60) }; store.save();
+    return ok(res, { user: auth.publicUser(user) });
+  }
+  if (p === '/api/orb-sound' && m === 'DELETE') {
+    fs.rmSync(path.join(store.dataDir(), 'sounds', user.id + '.bin'), { force: true });
+    const pr = store.get().profiles[user.id]; if (pr && pr.prefs && pr.prefs.orbSound) { pr.prefs.orbSound = { ...pr.prefs.orbSound, id: pr.prefs.orbSound.id === 'custom' ? 'chime' : pr.prefs.orbSound.id, mime: undefined, name: undefined }; store.save(); }
+    return ok(res, { user: auth.publicUser(user) });
   }
   if (p === '/api/profile' && m === 'POST') {
     if ('name' in b) prof.name = String(b.name).slice(0, 60);

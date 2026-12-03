@@ -93,7 +93,16 @@ window.orb.on('event', ({ type, data }) => {
 });
 // News makes the orb shake and run through colours until you open it (looking is enough to clear it).
 const RANK = { problem: 4, need: 3, update: 2, done: 1, info: 0 };
-function buzz(kind) { const cur = $('app').dataset.alert; if (!cur || RANK[kind] >= RANK[cur]) $('app').dataset.alert = kind; }
+// the orb's sound (picked in Milo › Settings › Orb)
+const SND = { at: 0, last: 0, p: null, url: '' };
+async function ding() {
+  if (Date.now() - SND.last < 1500) return; SND.last = Date.now();
+  if (!SND.p || Date.now() - SND.at > 60000) { SND.at = Date.now(); try { const st = await window.orb.api('GET', '/api/state'); SND.p = { on: true, id: 'chime', vol: 0.7, ...((((st || {}).user || {}).prefs || {}).orbSound || {}) }; if (SND.p.id === 'custom') SND.url = await window.orb.sound(); } catch {} }
+  const p = SND.p || { on: true, id: 'chime', vol: 0.7 }; if (!p.on || p.id === 'none' || !window.MiloSounds) return;
+  if (p.id === 'custom' && SND.url) window.MiloSounds.playUrl(SND.url, p.vol); else window.MiloSounds.play(p.id === 'custom' ? 'chime' : p.id, p.vol);
+}
+function buzz(kind) {
+  ding(); const cur = $('app').dataset.alert; if (!cur || RANK[kind] >= RANK[cur]) $('app').dataset.alert = kind; }
 function seen() { delete $('app').dataset.alert; }
 // Like the old desktop helpers: a short note pops up, then tucks itself away if you don't open it.
 function pop(text, go) {
