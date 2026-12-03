@@ -278,5 +278,8 @@
     "The message box has a + for adding a project, a Milo Mini or a file to a chat, and a Think Tank button next to the AI picker: build your panel, say what to focus on, and send.",
     "A new Milo icon, and Milo fixes the icon on the taskbar (including a pinned Milo), desktop and Start menu.",
     "The orb is livelier: a swirling core, a shine, a soft breathing glow and a spark in orbit. When something needs you, it blinks through colours and pulses."
+  ],
+  "1.16.1": [
+    "When an update is ready, an update button with a glowing dot sits in the orb’s top bar and next to the bell. Click it to update (Milo waits for any running work first)."
   ]
 }

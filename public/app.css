@@ -1044,3 +1044,8 @@ main.branded .setbody,main.branded section{font-family:var(--bbody),Inter,system
 .mh-orb.alert .ospark{animation-duration:1.1s}
 .mh-tab.alert .orb{animation:alBlink 1.4s steps(5,jump-none) infinite}
 @media (prefers-reduced-motion:reduce){.osw,.oglow,.ospark,.mh-orb.alert>*,.mh-orb.alert .oc,.mh-orb.alert .oglow{animation:none}}
+.updico{position:relative;color:#8B95FF!important}
+.updico i{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#9DA8FF;box-shadow:0 0 8px #9DA8FF;animation:oBreath 1.6s ease-in-out infinite}
+.updico.busy svg{animation:updBob 1s ease-in-out infinite}.updico.busy i{background:var(--a);box-shadow:0 0 8px var(--a)}
+@keyframes updBob{50%{transform:translateY(2px)}}
+.mh-ib.updico i{top:3px;right:3px;width:7px;height:7px}

@@ -145,6 +145,12 @@ async function updStart(now) {
   try { const r = await api('/api/update/apply', { method: 'POST', body: now ? { now: true } : {} }); if (r.waiting) { UP.s.waiting = r.waiting; toast(`Waiting for ${r.waiting} thing${r.waiting === 1 ? '' : 's'} to finish, then Milo updates by itself.`, 7000); } else { UP.s.busy = true; UP.s.step = 'Starting the update…'; } } catch (e) { toast(e.message); }
   updPaint(); helperDraw();
 }
+// The update button that sits with the other icons (top bar and the orb's header) whenever one is ready.
+function updIconHtml(cls) {
+  const u = UP.s; if (!u || REMOTE || !S.user || S.user.role !== 'admin' || !(u.latest || u.busy || u.waiting)) return '';
+  const tip = u.busy ? (u.step || 'Updating…') : u.waiting ? `Update ${u.latest || ''} waits for your AIs to finish` : `Milo ${u.latest} is ready. Click to update.`;
+  return `<button type="button" class="${cls} updico${u.busy || u.waiting ? ' busy' : ''}" data-act="upd-icon" title="${h(tip)}" aria-label="${h(tip)}">${svg('M12 3v12M7 10l5 5 5-5M5 21h14')}<i></i></button>`;
+}
 function updOrbHtml() {
   const u = UP.s; if (!u || REMOTE || !S.user || S.user.role !== 'admin') return '';
   if (u.busy) return `<div class="mh-upd"><span class="spin"></span><span><b>${h(u.step || 'Updating…')}</b><br>Milo restarts by itself.</span></div>`;
@@ -170,7 +176,7 @@ function updBanner() {
 async function updWaitBack() {
   for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 1000)); try { const r = await fetch('/api/state', { cache: 'no-store' }); if (r.ok) { location.reload(); return; } } catch {} }
 }
-function updPaint() { const el = document.getElementById('updSlot'); if (el) el.innerHTML = updBanner(); }
+function updPaint() { const el = document.getElementById('updSlot'); if (el) el.innerHTML = updBanner(); const tb = document.querySelector('.topbar .updico'); const want = updIconHtml('ib'); if (tb && !want) tb.remove(); else if (tb) tb.outerHTML = want; else if (want) { const bs = document.getElementById('bellSlot'); if (bs) bs.insertAdjacentHTML('beforebegin', want); } }
 function updNotesHtml(u) { return `<ul class="updnotes">${(u.notes || []).map((n) => `<li>${h(n)}</li>`).join('')}</ul>`; }
 function connect() {
   if (REMOTE) return;
@@ -231,7 +237,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('studio', (e) => { const d = JSON.parse(e.data); if (route()[0] === 'studio') softRefresh(); if (d.kind === 'tool' && d.done) { SB.at = 0; sideRefresh(); if (route()[0] === 'tool') render(true); } });
   S_es.addEventListener('problem', (e) => { const d = JSON.parse(e.data); problemCard(d); orbAlert('problem', d.title || 'Something failed.', 'settings/problems', 'problem:' + (d.id || d.title)); sideRefresh(); if (route()[1] === 'problems') softRefresh(); });
   S_es.addEventListener('cloud-pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('cpull-' + d.id); if (el) el.textContent = d.error ? d.error : d.done ? `${d.model} is on the server. Pick it in any AI menu.` : `Downloading ${d.model}${d.pct != null ? ' · ' + d.pct + '%' : '…'}`; if (d.done && !d.error) { S.cache.eng = null; setTimeout(() => render(true), 600); } });
-  S_es.addEventListener('update', (e) => { UP.s = { ...(UP.s || {}), ...JSON.parse(e.data) }; updPaint(); updAlert(); if (UP.s.busy && UP.s.step === 'Restarting…') setTimeout(updWaitBack, 1500); });
+  S_es.addEventListener('update', (e) => { UP.s = { ...(UP.s || {}), ...JSON.parse(e.data) }; updPaint(); updAlert(); helperDraw(); if (UP.s.busy && UP.s.step === 'Restarting…') setTimeout(updWaitBack, 1500); });
   S_es.addEventListener('starter', (e) => { ST.job = JSON.parse(e.data); starterPaint(); if (ST.job.done && !ST.job.error) { toast(ST.job.msg || 'Ready.'); S.cache.eng = null; S.cache.engAt = 0; setTimeout(() => softRefresh(), 400); } });
   S_es.addEventListener('talk', (e) => talkEvent(JSON.parse(e.data)));
   S_es.addEventListener('routine', (e) => { const d = JSON.parse(e.data); toast(`${d.project}: routine “${d.routine}” ${d.result === 'started' ? 'started' : d.result === 'skipped' ? 'skipped' : 'couldn\u2019t start'}. ${d.note || ''}`); });
@@ -445,7 +451,7 @@ function shell(view, inner) {
     <button type="button" class="ib" data-act="search" title="Search (Ctrl+K)" aria-label="Search">${svg(ICON.search)}</button>
     <button type="button" class="ib" data-act="newtab" title="${desk ? 'New tab (Ctrl+T)' : 'Open in a new browser tab'}" aria-label="New tab">${svg(ICON.newtab)}</button>
     ${desk && window.miloDesktop.browser ? `<button type="button" class="ib" data-act="browser" title="Open a web browser inside ${h(sysName())}" aria-label="Web browser">${svg(ICON.globe)}</button>` : ''}
-    <span id="bellSlot">${bellHtml()}</span></div>
+    ${updIconHtml('ib')}<span id="bellSlot">${bellHtml()}</span></div>
   <div id="updSlot">${updBanner()}</div>
   ${ctlBanner()}
   ${inner}
@@ -1525,7 +1531,7 @@ function helperDraw() {
   el.innerHTML = `${orbAlertsHtml()}<button class="mh-orb${WK.on ? ' ears' : ''}${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
     <div class="mh-head">${orb(26, 'mini')}<span class="mh-ttl"><b>Milo</b><span>${h(pageLabel())}</span></span>
-      ${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
+      ${updIconHtml('mh-ib')}${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
     <div class="mh-msgs" id="mhMsgs">${updOrbHtml()}${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">What can I help you with?</div><div class="mh-sugg"><button class="mh-sg" data-hp="pageq">I have a question about the page I’m on<span aria-hidden="true">→</span></button>${sugg.map((x) => `<button class="mh-sg" data-hp="sugg" data-v="${h(x)}">${h(x)}<span aria-hidden="true">→</span></button>`).join('')}<button class="mh-sg" data-hp="tour">Show me around Milo<span aria-hidden="true">→</span></button></div>`}</div>
     <form class="mh-form" data-hp-form="1">${pid && !(HP.target && HP.target.step) ? `<label class="mh-mode"><input type="checkbox" name="change" ${HP.change ? 'checked' : ''}> Change this project’s workflow</label>` : ''}
       ${HP.target ? `<div class="mh-tgt"><span>◎ Editing: <b>${h(tgtName(HP.target))}</b></span><button type="button" class="link" data-hp="untarget" aria-label="Stop pointing">×</button></div>` : ''}
@@ -3053,6 +3059,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'br-open') { try { await api(`/api/projects/${d.id}/brand/open`, { method: 'POST', body: { k: d.k } }); } catch (e) { toast(e.message); } }
     else if (a === 'br-uselogo') { await api(`/api/projects/${d.id}/brand`, { method: 'POST', body: { logo: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'quit') quitMilo();
+    else if (a === 'upd-icon') { const u = UP.s || {}; if (u.busy || u.waiting) { HP.open = true; helperDraw(); } else updStart(); }
     else if (a === 'ah-more') { S.ahMore = !S.ahMore; render(true); }
     else if (a === 'home-board') {
       const all = S.boards || [];
