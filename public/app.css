@@ -673,3 +673,44 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 .mh-alf{padding:2px 4px 0}.mh-more{align-self:flex-start;padding:0 6px}
 @keyframes bubIn{from{opacity:0;transform:translateY(8px) scale(.97)}}
 @media (prefers-reduced-motion:reduce){.mh-orb.alert,.mh-tab.alert,.mh-orb.alert::before,.mh-orb.alert::after,.mh-orb.alert .orb,.mh-orb.alert svg{animation:none}}
+/* layout: the sidebar sits beside the page at every desktop width; widening it never pushes the page down */
+@media (min-width:701px){
+  .shell{flex-wrap:nowrap}
+  main{flex:1 1 0;min-width:0}
+  nav.side{flex:0 0 var(--sbw,260px)}
+  nav.side .navlist{flex-direction:column;flex-wrap:nowrap}
+  nav.side .navlist>a{flex:0 0 auto;width:100%}
+  nav.side{max-height:calc(100vh - 40px);overflow-y:auto;overscroll-behavior:contain}
+}
+/* top bar: talk bar (where it fits) + notifications bell */
+.topbar{display:flex;align-items:center;gap:12px;min-height:46px}
+.topbar .cmd{flex:1;min-width:0}
+.topbar>.grow{flex:1}
+#bellSlot{position:relative;flex:none}
+.bell{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--a) 22%,transparent);background:var(--panel);color:var(--ink2);cursor:pointer;transition:border-color .15s,color .15s}
+.bell:hover,.bell[aria-expanded=true]{border-color:var(--a);color:#E9FFFB}
+.bell svg{width:20px;height:20px}
+.bell.has{color:var(--al);border-color:color-mix(in srgb,var(--al) 60%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--al) 30%,transparent)}
+.bell.has svg{animation:bellRing 3s ease-in-out infinite;transform-origin:50% 10%}
+.bellct{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--al,#FF7A85);color:#061014;font:700 11px/19px Inter,sans-serif;text-align:center}
+.bellpop{position:absolute;right:0;top:54px;z-index:60;width:min(380px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 120px));overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--a) 26%,transparent);background:rgba(7,15,20,.98);box-shadow:0 20px 50px rgba(0,0,0,.55);animation:bubIn .18s ease-out}
+.bellpop b{color:#E9FFFB}
+.bellnone{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 0}
+@keyframes bellRing{0%,82%,100%{transform:rotate(0)}85%{transform:rotate(14deg)}88%{transform:rotate(-12deg)}91%{transform:rotate(8deg)}94%{transform:rotate(-4deg)}}
+/* the little Milo window, tidier */
+.mh-panel{gap:10px;padding:14px}
+.mh-head{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid color-mix(in srgb,var(--a) 10%,transparent)}
+.mh-ttl{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}.mh-ttl b{color:#E9FFFB;font-size:14px}.mh-ttl span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mh-ib{width:30px;height:30px;border-radius:9px;border:0;background:transparent;color:var(--mut);display:grid;place-items:center;cursor:pointer;flex:none}
+.mh-ib:hover{background:color-mix(in srgb,var(--a) 10%,transparent);color:#E9FFFB}.mh-ib svg{width:16px;height:16px}
+.mh-msgs{min-height:90px}
+.mh-sugg{flex-direction:column;gap:2px}
+.mh-sg{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer}
+.mh-sg span{color:var(--a);opacity:0;transition:opacity .12s}.mh-sg:hover{background:color-mix(in srgb,var(--a) 7%,transparent);color:#E9FFFB}.mh-sg:hover span{opacity:1}
+.mh-in{align-items:center;gap:6px;padding:4px;border-radius:16px;border:1px solid color-mix(in srgb,var(--a) 22%,transparent);background:rgba(4,10,13,.9)}
+.mh-in:focus-within{border-color:var(--a)}
+.mh-in textarea{border:0!important;background:transparent!important;box-shadow:none!important;min-height:38px!important;padding:9px 6px!important;resize:none}
+.mh-in .mh-pick{min-height:36px;width:36px;border:0;background:transparent;border-radius:12px;color:var(--mut)}.mh-in .mh-pick:hover{color:var(--a);background:color-mix(in srgb,var(--a) 8%,transparent)}.mh-in .mh-pick svg{width:17px;height:17px}
+.mh-in .mh-send{min-height:36px;width:36px;border-radius:12px;display:grid;place-items:center;padding:0}.mh-in .mh-send svg{width:17px;height:17px}
+.mh-in textarea:focus,.mh-in textarea:focus-visible{outline:none!important;border:0!important;box-shadow:none!important}
+.mh-panel{background:rgba(7,15,20,.985)!important;backdrop-filter:blur(8px)}

@@ -95,12 +95,14 @@ function showSplash() {
 }
 function fail(text) { say({ text, error: true }); }
 function loadState() { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } }
-function saveState() { try { if (!win || win.isMinimized() || win.isDestroyed()) return; fs.writeFileSync(STATE, JSON.stringify({ bounds: win.getNormalBounds(), max: win.isMaximized(), tabs: tabs.map((t) => t.hash), active: tabs.indexOf(active) })); } catch {} }
+function saveState() { try { if (!win || win.isMinimized() || win.isDestroyed()) return; fs.writeFileSync(STATE, JSON.stringify({ bounds: win.getNormalBounds(), max: win.isMaximized(), tabs: tabs.map((t) => t.hash), active: tabs.indexOf(active), zoom: ZOOM })); } catch {} }
 
 // ---------- Milo's window, with tabs ----------
 // One window, a tab strip across the top (it's also the title bar), and one Milo screen per tab.
 // Ctrl/Cmd+T new tab · Ctrl/Cmd+W close tab · Ctrl+Tab / Ctrl+Shift+Tab switch · Ctrl/Cmd+1..9 jump.
 const BAR = 38;
+let ZOOM = 0; // Ctrl/Cmd + and - zoom every tab together; Ctrl/Cmd 0 resets
+function zoom(d) { ZOOM = d === 0 ? 0 : Math.max(-4, Math.min(5, ZOOM + d * 0.5)); for (const t of tabs) try { t.view.webContents.setZoomLevel(ZOOM); } catch {} saveState(); }
 let strip = null; const tabs = []; let active = null; let nextId = 1;
 const contentPrefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: true, additionalArguments: ['--milo-tab'] });
 function layout() {
@@ -122,6 +124,8 @@ function newTab(hash = '#/home', focus = true) {
   wc.loadURL(ORIGIN + '/' + (hash || ''));
   wc.on('did-start-loading', () => { t.loading = true; paintStrip(); });
   wc.on('did-stop-loading', () => { t.loading = false; paintStrip(); });
+  wc.on('did-finish-load', () => { try { wc.setZoomLevel(ZOOM); } catch {} });
+  wc.on('zoom-changed', (_e, dir) => zoom(dir === 'in' ? 1 : -1)); // Ctrl + mouse wheel
   wc.setWindowOpenHandler(({ url }) => {
     if (isLocal(url)) { const u = new URL(url); newTab(u.hash || '#/home'); return { action: 'deny' }; }
     if (/^(https?|mailto|x-apple\.systempreferences|ms-settings):/i.test(url)) shell.openExternal(url);
@@ -149,7 +153,10 @@ function closeTab(id) {
 function keys(input) {
   if (input.type !== 'keyDown') return false;
   const mod = MAC ? input.meta : input.control; const k = String(input.key || '').toLowerCase();
-  if (MAC && (k === 't' || k === 'w')) return false; // the Mac menu handles these
+  if (MAC && ['t', 'w', '=', '+', '-', '_', '0'].includes(k)) return false; // the Mac menu handles these
+  if (mod && (k === '=' || k === '+' || input.code === 'NumpadAdd')) { zoom(1); return true; }
+  if (mod && (k === '-' || k === '_' || input.code === 'NumpadSubtract')) { zoom(-1); return true; }
+  if (mod && (k === '0' || input.code === 'Numpad0')) { zoom(0); return true; }
   if (mod && !input.shift && k === 't') { newTab('#/home'); return true; }
   if (mod && k === 'w') { if (active) closeTab(active.id); return true; }
   if (input.control && k === 'tab') { const i = tabs.indexOf(active); selectTab(tabs[(i + (input.shift ? -1 : 1) + tabs.length) % tabs.length].id); return true; }
@@ -182,7 +189,7 @@ ipcMain.on('tab:wm', (_e, a) => { if (!win) return; if (a === 'max') { if (win.i
 
 function openMain() {
   if (win) { win.show(); win.focus(); return; }
-  const s = loadState();
+  const s = loadState(); ZOOM = Number(s.zoom) || 0;
   win = new BaseWindow({
     width: 1320, height: 860, minWidth: 880, minHeight: 600, ...(s.bounds || {}), show: false, title: 'Milo', icon: ICON,
     backgroundColor: '#04080B',
@@ -240,7 +247,7 @@ function makeMenu() {
     { label: 'Milo', submenu: [{ label: 'About Milo', click: () => dialog.showMessageBox({ title: 'Milo', message: 'Milo', detail: `Version ${VERSION}\nYour AI, on your computer.`, icon: nativeImage.createFromPath(ICON) }) }, { type: 'separator' }, { label: 'Settings…', accelerator: 'Cmd+,', click: () => go('#/settings') }, { type: 'separator' }, { role: 'hide', label: 'Hide Milo' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit', label: 'Quit Milo' }] },
     { label: 'File', submenu: [{ label: 'New Tab', accelerator: 'Cmd+T', click: () => { openMain(); newTab('#/home'); } }, { label: 'Close Tab', accelerator: 'Cmd+W', click: () => { if (active) closeTab(active.id); } }] },
     { role: 'editMenu' },
-    { label: 'View', submenu: [{ label: 'Reload', accelerator: 'Cmd+R', click: () => { const wc = activeWC(); if (wc) wc.reload(); } }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { label: 'View', submenu: [{ label: 'Reload', accelerator: 'Cmd+R', click: () => { const wc = activeWC(); if (wc) wc.reload(); } }, { type: 'separator' }, { label: 'Actual Size', accelerator: 'Cmd+0', click: () => zoom(0) }, { label: 'Zoom In', accelerator: 'Cmd+Plus', click: () => zoom(1) }, { label: 'Zoom Out', accelerator: 'Cmd+-', click: () => zoom(-1) }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
     { role: 'help', submenu: [{ label: 'How to use Milo', click: () => go('#/help') }, { label: 'Run setup again', click: () => go('#/setup/ai') }] }
   ]));

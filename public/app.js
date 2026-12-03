@@ -353,6 +353,16 @@ async function usageModal(k, id) {
   <span class="muted small">Money is shown when the AI reports it (API keys and pay-per-use clouds). Claude and ChatGPT plans don’t share what’s left of your limit with other apps.</span>`);
 }
 
+// the "Talk to Milo" bar shows where starting a chat makes sense
+const CMD_VIEWS = ['home', 'chats', 'projects', 'project', 'minis', 'thinktank', 'studio'];
+function bellHtml() {
+  const n = AL.list.length; const top = alTop();
+  return `<button type="button" class="bell${n ? ' has k-' + top.kind : ''}" data-act="bell" aria-label="Notifications${n ? ': ' + n : ''}" aria-expanded="${!!S.bellOpen}" title="Notifications">${svg('M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0')}${n ? `<span class="bellct">${n}</span>` : ''}</button>
+    ${S.bellOpen ? `<section class="bellpop" role="dialog" aria-label="Notifications"><div class="spread"><b>Notifications</b>${n ? '<button class="link small" data-hp="al-clear">Clear all</button>' : ''}</div>
+      ${n ? AL.list.map((x) => `<div class="mh-al k-${x.kind}"><span class="mh-ald" aria-hidden="true"></span><span class="mh-alt"><span class="lb">${AL_LABEL[x.kind]}</span>${h(x.text)}</span><span class="mh-ala">${x.go ? `<button class="btn sm" data-hp="al-go" data-id="${x.id}">Open</button>` : ''}<button class="mh-alx" data-hp="al-x" data-id="${x.id}" aria-label="Dismiss">×</button></span></div>`).join('') : '<div class="bellnone">'+orb(46, 'mini')+'<span class="muted">You’re all caught up.</span></div>'}</section>` : ''}`;
+}
+function bellPaint() { const b = document.getElementById('bellSlot'); if (b) b.innerHTML = bellHtml(); }
+document.addEventListener('click', (e) => { if (S.bellOpen && !e.target.closest('#bellSlot')) { S.bellOpen = false; bellPaint(); } }, true);
 function shell(view, inner) {
   const items = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank'], ['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions'], ['settings', 'Settings']];
   const cur = view === 'project' ? 'projects' : view === 'run' ? 'workers' : view;
@@ -371,13 +381,13 @@ function shell(view, inner) {
 <main>
   <div id="updSlot">${updBanner()}</div>
   ${ctlBanner()}
-  <form class="cmd" data-form="cmd" autocomplete="off">
+  <div class="topbar">${CMD_VIEWS.includes(view) ? `<form class="cmd" data-form="cmd" autocomplete="off">
     ${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Switch computer"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}<span class="mono" style="font-size:11px;letter-spacing:.18em;color:var(--a)">${S.mic ? 'LISTENING' : 'READY'}</span>
     <label for="cmdIn" class="sr">Talk to ${h(sysName())}</label>
     <input id="cmdIn" name="text" placeholder="Talk to ${h(sysName())}: ask anything, or start a chat">
     ${S.lastEng && (S.lastEng.list || []).length > 1 ? `<label class="sr" for="cmdE">Engine</label><select id="cmdE" name="engine" class="engsel cmdeng" data-change="cmd-engine" title="Which AI answers">${engOptions(S.lastEng.list, newEngine(S.lastEng))}</select>` : ''}
     <button type="button" class="mic${S.mic ? ' live' : ''}" data-act="mic" aria-label="${S.mic ? 'Stop listening' : 'Speak'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-  </form>
+  </form>` : '<span class="grow"></span>'}<span id="bellSlot">${bellHtml()}</span></div>
   ${inner}
 </main></div>`;
 }
@@ -1051,6 +1061,7 @@ function helperMount() {
 }
 async function helperLoad() { try { HP.msgs = (await api('/api/helper')).messages || []; } catch {} helperDraw(); }
 function helperDraw() {
+  bellPaint();
   const el = document.getElementById('miloHelper'); if (!el) return;
   const r = route(); const pid = r[0] === 'project' ? r[1] : '';
   const busy = HP.msgs.some((m) => m.pending);
@@ -1063,11 +1074,12 @@ function helperDraw() {
   const top = alTop();
   el.innerHTML = `${orbAlertsHtml()}<button class="mh-orb${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
-    <div class="spread"><span><b>Milo</b><br><span class="mono small" style="color:var(--mut)">ON: ${h(pageLabel().toUpperCase())}</span></span><span style="display:flex;gap:6px">${HP.msgs.length ? '<button class="btn2 sm" data-hp="clear">Clear</button>' : ''}${'documentPictureInPicture' in window && !REMOTE ? '<button class="btn2 sm" data-hp="popout" title="Keep Milo on top of every app, and let it see your screen when you ask">Pop out</button>' : ''}<button class="btn2 sm" data-hp="hide" title="Hide the orb. Bring it back from the tab at the edge of the screen.">Hide</button><button class="btn2 sm" data-hp="toggle" aria-label="Close">×</button></span></div>
-    <div class="mh-msgs" id="mhMsgs">${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">Hi${S.user.name ? ' ' + h(S.user.name.split(' ')[0]) : ''}. I can see this page. Ask me anything about it${pid ? ', or tell me how to change this workflow: add steps, rename boxes, give a step to another AI, turn on a swarm' : ''}.</div><div class="mh-sugg">${sugg.map((x) => `<button class="chip" data-hp="sugg" data-v="${h(x)}">${h(x)}</button>`).join('')}</div>`}</div>
+    <div class="mh-head">${orb(26, 'mini')}<span class="mh-ttl"><b>Milo</b><span>${h(pageLabel())}</span></span>
+      ${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
+    <div class="mh-msgs" id="mhMsgs">${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">Hi${S.user.name ? ' ' + h(S.user.name.split(' ')[0]) : ''}. I can see this page. Ask me anything about it${pid ? ', or tell me how to change this workflow: add steps, rename boxes, give a step to another AI, turn on a swarm' : ''}.</div><div class="mh-sugg">${sugg.slice(0, 3).map((x) => `<button class="mh-sg" data-hp="sugg" data-v="${h(x)}">${h(x)}<span aria-hidden="true">→</span></button>`).join('')}</div>`}</div>
     <form class="mh-form" data-hp-form="1">${pid && !(HP.target && HP.target.step) ? `<label class="mh-mode"><input type="checkbox" name="change" ${HP.change ? 'checked' : ''}> Change this project’s workflow</label>` : ''}
       ${HP.target ? `<div class="mh-tgt"><span>◎ Editing: <b>${h(tgtName(HP.target))}</b></span><button type="button" class="link" data-hp="untarget" aria-label="Stop pointing">×</button></div>` : ''}
-      <div class="mh-in"><button type="button" class="btn2 mh-pick" data-hp="pick" title="Point at something: click this, then click anything in the app" aria-label="Point at something to edit">${svg('M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 1v3M12 20v3M1 12h3M20 12h3')}</button><textarea name="text" rows="2" class="inp" placeholder="${HP.target ? 'What should change here?' : pid ? 'e.g. add a step after the script that makes 3 thumbnails' : 'Ask Milo…'}" ${HP.sending ? 'disabled' : ''}></textarea><button class="btn" aria-label="Send" ${HP.sending ? 'disabled' : ''}>↑</button></div></form>
+      <div class="mh-in"><button type="button" class="btn2 mh-pick" data-hp="pick" title="Point at something: click this, then click anything in the app" aria-label="Point at something to edit">${svg('M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 1v3M12 20v3M1 12h3M20 12h3')}</button><textarea name="text" rows="1" class="inp" placeholder="${HP.target ? 'What should change here?' : pid ? 'e.g. add a step after the script that makes 3 thumbnails' : 'Ask Milo…'}" ${HP.sending ? 'disabled' : ''}></textarea><button class="btn mh-send" aria-label="Send" ${HP.sending ? 'disabled' : ''}>${svg('M12 19V5M6 11l6-6 6 6')}</button></div></form>
   </section>` : ''}`;
   const box = document.getElementById('mhMsgs'); if (box) box.scrollTop = box.scrollHeight;
 }
@@ -1089,7 +1101,7 @@ document.addEventListener('click', async (ev) => {
   if (a === 'popout') { HP.open = false; helperDraw(); overlayOpen(); return; }
   if (a === 'toggle' && HP.dragged) { HP.dragged = false; return; }
   if (a === 'toggle' && AL.list.length && !HP.open) { AL.open = !AL.open; helperDraw(); return; }
-  if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; helperDraw(); if (x && x.go) go(x.go); return; }
+  if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; S.bellOpen = false; helperDraw(); if (x && x.go) go(x.go); return; }
   if (a === 'al-x') { AL.list = AL.list.filter((y) => y.id !== b.dataset.id); if (!AL.list.length) AL.open = false; helperDraw(); return; }
   if (a === 'al-clear') { AL.list = []; AL.open = false; helperDraw(); return; }
   if (a === 'al-open') { AL.open = true; helperDraw(); return; }
@@ -1781,7 +1793,7 @@ async function fixWithMilo(id) {
 // ---------- settings ----------
 async function vSettings(tab, bodyOnly) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems' + (SB.problems ? ` (${SB.problems})` : '')], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
+  const tabs = [['account', 'Account'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
   if (tab === 'account') {
     const pr = S.user.prefs || {};
@@ -1988,7 +2000,7 @@ async function vSettings(tab, bodyOnly) {
   if (bodyOnly) return body;
   const GROUPS = [['General', ['account', 'look', 'voice', 'alerts', 'memory']], ['AI', ['engines', 'local', 'cloud', 'connectors', 'repos']], ['This computer', ['web', 'files', 'control', 'guard']], ['Devices', ['sync', 'phone', 'connections', 'computers']], ['Help & data', ['problems', 'data', 'admin']]];
   const name = Object.fromEntries(tabs); const cur = name[tab] ? tab : 'account';
-  const nav = GROUPS.map(([g, ks]) => { const it = ks.filter((k) => name[k]); return it.length ? `<div class="setgrp"><span class="lb">${h(g)}</span>${it.map((k) => `<a href="#/settings/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${name[k]}</a>`).join('')}</div>` : ''; }).join('');
+  const nav = GROUPS.map(([g, ks]) => { const it = ks.filter((k) => name[k]); return it.length ? `<div class="setgrp"><span class="lb">${h(g)}</span>${it.map((k) => `<a href="#/settings/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${name[k]}${k === 'problems' && SB.problems ? `<span class="navbadge">${SB.problems}</span>` : ''}</a>`).join('')}</div>` : ''; }).join('');
   return `<div class="settings"><aside class="setnav" aria-label="Settings sections"><h1 class="h1">Settings</h1>${nav}</aside><div class="setbody col"><h2 class="seth">${name[cur] || 'Settings'}</h2>${body}</div></div>`;
 }
 
@@ -2390,6 +2402,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'ig-repair') { if (!await confirmBox('Reinstall Milo’s official files for this version? Milo restarts. Your projects, chats, keys and settings aren’t touched.')) return; b.disabled = true; b.textContent = 'Repairing…'; await api('/api/integrity/repair', { method: 'POST' }); toast('Repairing. Milo restarts in a moment.'); setTimeout(updWaitBack, 2000); }
     else if (a === 'repo-on') { await api('/api/repos/on', { method: 'POST', body: { full: d.v, on: d.on === '1' } }); toast(d.on === '1' ? 'On. Your AIs can use it.' : 'Off. Your AIs won’t see it.'); render(true); }
     else if (a === 'repo-improve') { const sel = document.getElementById('improveParent'); if (!sel) { toast('Add a folder in Settings › Files & folders first.'); return; } if (!await confirmBox(`Make your own copy of ${d.v} as a project in ${sel.value}? The original isn’t changed.`)) return; b.disabled = true; b.textContent = 'Copying…'; const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: sel.value } }); toast('Your copy is ready. Tell Milo what to change.'); go('project/' + r.id); }
+    else if (a === 'bell') { S.bellOpen = !S.bellOpen; bellPaint(); }
     else if (a === 'side-toggle') { SB.collapsed = !SB.collapsed; LS.set('sbCollapsed', SB.collapsed || null); document.querySelector('.shell').classList.toggle('sbcol', SB.collapsed); render(true); }
     else if (a === 'side-menu') { ev.preventDefault(); if (SB.menu) sideMenuClose(); else sideMenu(b); }
     else if (a.startsWith('sm-')) {

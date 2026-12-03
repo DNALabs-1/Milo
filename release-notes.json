@@ -142,5 +142,13 @@
     "Fixed: the update to 1.9.0 stopped with “unexpected files”.",
     "Milo's orb speaks up: when something finishes, needs you, fails, or an update is ready, the orb glows and buzzes in that colour and shows a short message. Click it to see them all and jump straight there.",
     "Every pop-up is Milo's own now: yes/no questions, names and choices, in Milo's look."
+  ],
+  "1.9.3": [
+    "Notifications bell at the top right: everything Milo wants to tell you, with shortcuts straight there.",
+    "The talk bar shows only where it makes sense (Home, Chats, Projects, Minis, Think Tank, Studio).",
+    "Zoom like any app: Ctrl and + or − (Ctrl+0 to reset), or Ctrl + mouse wheel.",
+    "The sidebar scrolls on its own and always stays beside the page, at any width.",
+    "Problems show their red count in Settings too.",
+    "The little Milo window is cleaner: icon buttons, simple suggestions and a tidy message box."
   ]
 }
