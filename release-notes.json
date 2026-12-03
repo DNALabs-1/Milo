@@ -344,5 +344,8 @@
   ],
   "1.18.13": [
     "Phone: the loading screen is always Milo’s dark look with the teal orb, from the first moment until Home opens in your own look. No more colour change halfway."
+  ],
+  "1.18.14": [
+    "Phone menu fits the screen: it scrolls as one piece, and Settings and Help stay pinned at the bottom above the iPhone’s home bar."
   ]
 }

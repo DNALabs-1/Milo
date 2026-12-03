@@ -1305,3 +1305,14 @@ details.ahbox:not([open]){gap:0}
 html.classic .bootscr .oc,.bootscr .oc{inset:31%!important;background:radial-gradient(circle at 40% 35%,#F2FFFC 0%,#5CFFE0 32%,#1f6f7a 75%,#06262C 100%)!important;box-shadow:0 0 40px rgba(92,255,224,.6),0 0 120px rgba(76,201,240,.3)!important;animation:pulse 4.5s ease-in-out infinite!important}
 html.classic .bootscr .gridfx{display:block!important}
 html.booting,html.booting body{background:#04080B!important}
+/* phone menu: everything fits. The menu scrolls as one piece, and Settings / Help stay pinned at the bottom,
+   above the iPhone's home bar. */
+@media (max-width:700px){
+  nav.side{overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:0!important;height:100%!important;max-height:100%!important}
+  nav.side>*{flex-shrink:0!important}
+  nav.side .sbchats{flex:0 0 auto!important;min-height:0!important;overflow:visible!important}
+  nav.side .sbfoot{position:sticky;bottom:0;z-index:2;margin-top:auto;padding:10px 4px calc(10px + env(safe-area-inset-bottom))!important;background:inherit;border-top:1px solid color-mix(in srgb,var(--a) 10%,transparent)}
+  html:not(.classic) nav.side .sbfoot{background:#071116}
+  html.classic nav.side .sbfoot{background:var(--side)}
+}
+@media (display-mode: standalone) and (max-width:700px){ nav.side{height:100vh!important;max-height:100vh!important} }
