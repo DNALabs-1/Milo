@@ -321,5 +321,8 @@
     "“Less” in the sidebar works again, even when you’re on one of the extra pages.",
     "Phone: one menu button (top left). The bottom bar’s last tab is now Settings.",
     "Home Screen app: fills the screen to the very bottom, with no gap under the menu or tab bar."
+  ],
+  "1.18.7": [
+    "Workers has its own icon (a little team), so it no longer looks like the menu button."
   ]
 }
