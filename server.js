@@ -83,7 +83,7 @@ function send(res, status, body, headers = {}) {
 const ok = (res, body = { ok: true }) => send(res, 200, body);
 const bad = (res, msg, extra = {}) => send(res, 400, { error: msg, ...extra });
 function cookies(req) { const o = {}; (req.headers.cookie || '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1)); }); return o; }
-function setSession(res, token) { res.setHeader('Set-Cookie', `jsid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}`); }
+function setSession(res, token) { res.setHeader('Set-Cookie', `jsid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${365 * 86400}`); }
 function body(req, max = 2e6) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];

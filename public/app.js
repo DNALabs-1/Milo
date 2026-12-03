@@ -101,6 +101,7 @@ async function boot() {
   setTheme(S.meta.theme);
   if (S.user) applyPrefsLook(S.user.prefs);
   document.title = sysName();
+  if (REMOTE && S.user) await lockCheck();
   if (S.user) { connect(); seedCtl(); await loadBoards(); }
   render();
 }
@@ -263,8 +264,10 @@ function pairScreen() {
   <span class="muted small">Don\u2019t have Milo yet? <a href="/">Download it free</a>.</span></div></section>`;
 }
 function offline(msg) {
-  $app.innerHTML = `<section class="landing">${orb(150)}<h1 class="hd" style="margin:0;font-size:30px;font-weight:500;color:#F2FFFC">Your computer isn\u2019t answering</h1>
-  <p class="muted" style="max-width:440px;margin:0">${h(msg || '')} Make sure the computer is on, Milo is running, and phone access is on in Settings \u203a Phone.</p>
+  clearInterval(S.offTimer); // keep trying by itself: as soon as the computer answers, Milo opens
+  S.offTimer = setInterval(async () => { if (!document.getElementById('offScr')) { clearInterval(S.offTimer); return; } try { if (RL) { await RL.call({ t: 'hello' }, 8000, false); clearInterval(S.offTimer); boot(); } } catch {} }, 6000);
+  $app.innerHTML = `<section class="landing" id="offScr">${orb(150)}<h1 class="hd" style="margin:0;font-size:30px;font-weight:500;color:#F2FFFC">Your computer isn\u2019t answering</h1>
+  <p class="muted" style="max-width:440px;margin:0">${h(msg || '')} Make sure the computer is on, Milo is running, and phone access is on in Settings \u203a Phone. Milo keeps trying by itself and opens as soon as your computer answers. Tip: turn on <b>Keep awake</b> on the computer so it never sleeps on you.</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn" data-act="retry">Try again</button><button class="btn2" data-act="unpair">Pair again</button></div>${pairs().length > 1 ? `<div class="col" style="gap:8px;align-items:center"><span class="lb">OR SWITCH COMPUTER</span><div class="tabs" style="justify-content:center">${pairs().filter((p) => p.channel !== (activePair() || {}).channel).map((p) => `<button class="chip" data-act="switch-pc" data-v="${h(p.channel)}">${h(p.name)}</button>`).join('')}</div></div>` : ''}</section>`;
 }
 
@@ -438,7 +441,7 @@ function shell(view, inner) {
   <div class="sbgrip" data-grip title="Drag to resize. Double-click to ${col ? 'open' : 'close'}." aria-hidden="true"></div>
 </nav>
 <main>
-  <div class="topbar">${ctxHtml(view)}<span class="grow"></span>
+  <div class="topbar">${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Your Milos: switch, sign out, Face ID"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}${ctxHtml(view)}<span class="grow"></span>
     <button type="button" class="ib" data-act="search" title="Search (Ctrl+K)" aria-label="Search">${svg(ICON.search)}</button>
     <button type="button" class="ib" data-act="newtab" title="${desk ? 'New tab (Ctrl+T)' : 'Open in a new browser tab'}" aria-label="New tab">${svg(ICON.newtab)}</button>
     ${desk && window.miloDesktop.browser ? `<button type="button" class="ib" data-act="browser" title="Open a web browser inside ${h(sysName())}" aria-label="Web browser">${svg(ICON.globe)}</button>` : ''}
@@ -2234,7 +2237,7 @@ async function fixWithMilo(id) {
 // ---------- settings ----------
 async function vSettings(tab, bodyOnly) {
   const admin = S.user.role === 'admin';
-  const tabs = [['account', 'Account'], ['orb', 'Orb'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Updates & system']] : []);
+  const tabs = [['account', 'Account'], ['orb', 'Orb'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Your Milos & lock']] : []).concat(admin ? [['admin', 'Updates & system']] : []);
   let body = '';
   if (tab === 'orb') {
     const sp = sndPrefs(); const row = (id, name) => `<div class="snd${sp.id === id ? ' on' : ''}"><button class="snd-play" data-act="snd-try" data-v="${id}" aria-label="Play ${h(name)}">${svg('M8 5v14l11-7z')}</button><span class="grow">${h(name)}</span>${sp.id === id ? '<span class="tag okc">IN USE</span>' : `<button class="btn2 sm" data-act="snd-use" data-v="${id}">Use</button>`}</div>`;
@@ -2416,10 +2419,13 @@ async function vSettings(tab, bodyOnly) {
     body = `<div class="row"><section class="pn col" style="flex:1.3 1 340px"><span class="lb okc">SAVED ON THIS COMPUTER</span><span class="mono small" style="word-break:break-all">${h(s.dataDir)}</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Your account, chats, projects list, runs and logs</li><li>API keys, encrypted with a key that never leaves this computer</li><li>Project files stay in the folders you chose</li></ul><span class="muted small">AI requests go straight from this computer to the engines you use. Nothing passes through a ${h(sysName())} server.</span></section>
     <section class="pn col" style="flex:1 1 300px"><span class="lb">YOUR DATA, YOUR CALL</span>${REMOTE ? '<span class="muted small">Export or delete your data from Milo on your computer.</span>' : '<a href="/api/export" class="btn2" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" download>Export my data</a><button class="btn-danger" data-act="delete-account">Delete my account</button>'}<span class="muted small">Deleting removes your account, keys, folders list and chats from ${h(sysName())}. Your project folders and files stay on your computer.</span></section></div>`;
   } else if (tab === 'computers' && REMOTE) {
-    const cur = (activePair() || {}).channel;
-    body = `<section class="pn col" style="max-width:720px"><span class="lb okc">YOUR COMPUTERS</span><span class="muted small">This app can reach every computer you paired. Each one runs its own projects.</span>
-    ${pairs().map((p) => `<div class="spread" style="padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(p.name)}</b>${p.channel === cur ? ' <span class="tag okc">IN USE</span>' : ''}<br><span class="mono small" style="color:var(--mut)">${h(p.platform === 'win32' ? 'Windows' : p.platform === 'darwin' ? 'Mac' : p.platform || '')}</span></span><span style="display:flex;gap:6px">${p.channel === cur ? '' : `<button class="btn sm" data-act="switch-pc" data-v="${h(p.channel)}">Switch</button>`}${p.channel === cur ? '<button class="btn-danger" data-act="unpair">Forget</button>' : ''}</span></div>`).join('')}
-    <span class="lb" style="margin-top:8px">ADD ANOTHER COMPUTER</span><span class="muted small">Install Milo on it, open <b>Settings \u203a Phone</b>, turn on phone access and scan its QR code with this phone.</span></section>`;
+    const cur = (activePair() || {}).channel; const lk = LS.get('lock') || {};
+    body = `<section class="pn col" style="max-width:720px;gap:10px"><span class="lb okc">YOUR MILOS</span><span class="muted small">This phone stays connected and signed in until you sign out. Each Milo is its own computer with its own projects. Switch any time.</span>
+    ${pairs().map((p) => `<div class="mrow${p.channel === cur ? ' on' : ''}"><span class="mrow-i">${orb(26, 'mini')}</span><span class="mrow-t"><b>${h(p.name)}</b>${p.channel === cur ? ' <span class="tag okc">IN USE</span>' : ''}<br><span class="mono small" style="color:var(--mut)">${h(p.platform === 'win32' ? 'Windows' : p.platform === 'darwin' ? 'Mac' : p.platform || '')}${LS.get('token.' + p.channel) ? ' · signed in' : ' · signed out'}</span></span>
+      <span class="mrow-a">${p.channel === cur ? '<button class="btn2 sm" data-act="logout">Sign out</button>' : `<button class="btn sm" data-act="switch-pc" data-v="${h(p.channel)}">Switch to it</button>`}<button class="btn-danger sm" data-act="forget-pc" data-v="${h(p.channel)}">Forget</button></span></div>`).join('')}
+    <span class="lb" style="margin-top:6px">CONNECT TO ANOTHER MILO</span><span class="muted small">On that computer open Milo, go to <b>Settings › Phone</b>, turn on phone access, and scan its QR code with this phone’s camera. It’s added here, and you can switch between them.</span></section>
+    <section class="pn col" style="max-width:720px;gap:10px"><label class="spread" style="cursor:pointer"><span><span class="lb okc">LOCK WITH FACE ID</span><br><span class="muted small">Milo asks for Face ID (or your fingerprint) when you open it on this phone, and again after 5 minutes away. If Face ID doesn’t work, use your phone’s passcode or your Milo password.</span></span><input type="checkbox" class="su-switch" data-act="lock-toggle" ${lk.on ? 'checked' : ''} aria-label="Lock with Face ID"></label>
+    ${window.PublicKeyCredential ? '' : '<span class="err">This browser can’t use Face ID. Open Milo from your Home Screen in Safari or Chrome.</span>'}</section>`;
   } else if (tab === 'connections' && admin && !REMOTE) {
     const c = await api('/api/connections');
     const AIN = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', agy: 'Antigravity CLI' };
@@ -2926,6 +2932,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tt-copy') { const t = document.getElementById('ttRaw'); if (t) { await navigator.clipboard.writeText(t.textContent); toast('Copied.'); } }
     else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }
     else if (a === 'unpair') { if (!await confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
+    else if (a === 'forget-pc') { if (!await confirmBox('Forget this Milo on this phone? To use it again you’ll scan its QR code.')) return; const was = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== d.v)); LS.set('token.' + d.v, null); if (was === d.v) { const nx = pairs()[0]; LS.set('active', nx ? nx.channel : null); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); } else render(true); }
+    else if (a === 'lock-toggle') { if (b.checked) { const ok = await lockSetup(); b.checked = ok; } else { LS.set('lock', null); toast('Face ID lock is off.'); } }
     else if (a === 'switch-pc') { LS.set('active', d.v); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); }
     else if (a === 'always') { await api('/api/always', { method: 'POST', body: { [d.k]: d.v === '1' } }); render(true); }
     else if (a === 'phone-on') { await api('/api/phone', { method: 'POST', body: { enabled: d.v === '1' } }); render(true); if (d.v === '1') setTimeout(() => render(true), 2500); }
@@ -3200,13 +3208,25 @@ const TOURS = {
     { sel: '.ptab-more', title: 'More', text: 'The steps as a list, reports, schedules, handoffs, runs, GitHub and sync. Ask the orb about any of it.' }
   ],
   settings: [
-    { sel: '.setgrp', idx: 0, route: 'settings/account', title: 'General', text: 'Your name, the look, the orb’s sound, Milo’s voice, notifications and memory (what Milo knows about you).' },
-    { sel: '.setgrp', idx: 1, title: 'AI', text: 'Connect your AIs, free local models and cloud GPUs, plus connectors to your apps and GitHub. “Find AIs on this computer” is in Engines.' },
-    { sel: '.setgrp', idx: 2, title: 'This computer', text: 'What Milo may do: web access, which folders it can use, computer control and guardrails.' },
-    { sel: '.setgrp', idx: 3, title: 'Devices', text: 'Your phone, your other computers, and syncing between them.' },
-    { sel: '.setgrp', idx: 4, title: 'Help & data', text: 'Problems Milo found, your data and backups, and updates.' },
-    { sel: '#miloHelper .mh-orb', title: 'That’s it', text: 'Not sure where something is? Ask the orb. It knows all of Milo.' }
-  ]
+    { sel: '.setnav', route: 'settings/account', title: 'Settings', text: 'Every section is listed on the left and stays put while you scroll. Here’s each one in a sentence.' },
+    { sel: '.setbody', route: 'settings/account', title: 'Account', text: 'Your name, which AI Milo uses by default, how long its answers are, and your password.' },
+    { sel: '.setbody', route: 'settings/look', title: 'Appearance', text: 'Change how Milo looks: the sci-fi look or Classic (clean, like ChatGPT and Claude), day or night, colours and text size. Ctrl + and Ctrl − zoom too.' },
+    { sel: '.setbody', route: 'settings/orb', title: 'Orb', text: 'The orb’s sound (pick one or upload your own) and the orb that floats over every app on your computer.' },
+    { sel: '.setbody', route: 'settings/voice', title: 'Milo’s voice', text: 'How Milo sounds and its language. Turn on “Hey Milo” here to wake the orb with your voice.' },
+    { sel: '.setbody', route: 'settings/alerts', title: 'Notifications', text: 'What Milo taps you about, phone notifications, and the morning brief.' },
+    { sel: '.setbody', route: 'settings/memory', title: 'Memory', text: 'What Milo knows about you, so you don’t repeat yourself. Add things, fix them, or delete them.' },
+    { sel: '.setbody', route: 'settings/engines', title: 'Engines: your AIs', text: 'Connect Claude Code, Codex, Gemini, Copilot and more with one click, paste any API key, or press “Find AIs on this computer”.' },
+    { sel: '.setbody', route: 'settings/local', title: 'Local models', text: 'Free AI that runs on your own computer. Private, no account, no limits. Milo picks one that fits your graphics card.' },
+    { sel: '.setbody', route: 'settings/connectors', title: 'Connectors (plug-ins)', text: 'Plug apps into your AIs: Gmail, Calendar, Slack, Notion, Higgsfield, Tripo, Blender and 100+ more. Ask the bar at the top if you’re not sure which.' },
+    { sel: '.setbody', route: 'settings/repos', title: 'GitHub repos', text: 'Open-source tools Milo can install for you, and your own GitHub projects.' },
+    { sel: '.setbody', route: 'settings/web', title: 'Permissions', text: 'What Milo may do: use the web, the microphone, the camera. Nothing happens without your OK.' },
+    { sel: '.setbody', route: 'settings/files', title: 'Files & folders', text: 'The only folders Milo can see. Choose read only, or let it make changes.' },
+    { sel: '.setbody', route: 'settings/guard', title: 'Guardrails', text: 'Safety limits: spending caps, what always needs your OK, and what Milo must never do.' },
+    { sel: '.setbody', route: 'settings/sync', title: 'Sync & devices', text: 'Use Milo on more than one computer, nickname your devices, and keep projects in step.' },
+    { sel: '.setbody', route: 'settings/phone', title: 'Phone', text: 'Scan the QR code to put Milo on your phone. It stays connected and signed in until you sign out.' },
+    { sel: '.setbody', route: 'settings/admin', title: 'Updates & system', text: 'Updates (the orb tells you when one’s ready), starting with your computer, and keeping it awake.' },
+    { sel: '#miloHelper .mh-orb', title: 'That’s it', text: 'Not sure where something is? Ask the orb. It knows all of Milo and can change settings for you.' }
+    ]
 };
 const TR = { on: false, name: '', i: 0 };
 function tourStart(name) { TR.on = true; TR.name = name; TR.i = 0; HP.open = false; AL.open = false; try { helperDraw(); } catch {} tourShow(); }
@@ -3220,11 +3240,12 @@ async function tourShow(dir = 1) {
   if (TR.i < 0) TR.i = 0;
   if (TR.i >= steps.length) return tourEnd();
   const st = steps[TR.i];
-  if (st.route && route().join('/') !== st.route) { location.hash = '/' + st.route; }
+  if (st.route && route().join('/') !== st.route) { location.hash = '/' + st.route; await new Promise((z) => setTimeout(z, 700)); }
   if (st.sel === '.nmorebtn' || st.sel === '.sbboards' || st.sel === '#sbChats') { if (SB.collapsed) { SB.collapsed = false; LS.set('sbCollapsed', null); render(true); } }
   let el = null; for (let k = 0; k < 25 && st.sel && !(el = tourEl(st)); k++) await new Promise((r) => setTimeout(r, 120));
+  if (st.route && st.route.startsWith('settings/')) { const on = document.querySelector('.setnav a.on'); if (!on || on.getAttribute('href') !== '#/' + st.route) el = null; } // a section this Milo doesn't have
   if (st.sel && !el) { TR.i += dir; return tourShow(dir); } // not on this screen (phone, or the browser outside the Milo app)
-  if (el) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { el.scrollIntoView({ block: 'center' }); await new Promise((z) => setTimeout(z, 250)); } }
+  if (el) { const r = el.getBoundingClientRect(); if (r.top < 0 || (r.bottom > innerHeight && r.top > innerHeight * 0.5)) { el.scrollIntoView({ block: r.height > innerHeight * 0.7 ? 'start' : 'center' }); await new Promise((z) => setTimeout(z, 250)); } }
   tourDraw(el);
 }
 function tourDraw(el) {
@@ -3239,7 +3260,7 @@ function tourPlace(el) {
   const box = document.getElementById('tourx'); if (!box) return;
   const spot = box.querySelector('.tspot'), card = box.querySelector('.tcard');
   if (!el) { card.style.left = '50%'; card.style.top = '50%'; card.style.transform = 'translate(-50%,-50%)'; return; }
-  const r = el.getBoundingClientRect(), pad = 6;
+  const r0 = el.getBoundingClientRect(), pad = 6; const r = { left: Math.max(4, r0.left), top: Math.max(4, r0.top), right: Math.min(innerWidth - 4, r0.right), bottom: Math.min(innerHeight - 4, r0.bottom) }; r.width = r.right - r.left; r.height = r.bottom - r.top;
   Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
   const cw = Math.min(340, innerWidth - 24), ch = card.offsetHeight || 170; card.style.width = cw + 'px'; card.style.transform = 'none';
   let x = r.right + 16, y = r.top;
@@ -3324,6 +3345,44 @@ async function wakeSend(parts, n) {
     if (/install/i.test(e.message) && !WK.told) { WK.told = true; orbAlert('need', '“Hey Milo” on this computer needs Milo’s ears. Install Milo’s voice in Settings › Milo’s voice (it’s free and stays on this computer).', 'settings/voice', 'wake-ears'); wakeStop(); }
   } finally { WK.busy = false; }
 }
+
+// ---------- Face ID lock on the phone ----------
+// A passkey made on this phone that only unlocks Milo here. Face ID (or fingerprint) is checked by the phone
+// itself; if it fails the phone offers its passcode, and Milo also offers your Milo password.
+const LOCK = { until: 0, hiddenAt: 0 };
+const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function lockSetup() {
+  if (!window.PublicKeyCredential) { toast('This browser can’t use Face ID.'); return false; }
+  try {
+    const cred = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Milo' }, user: { id: rnd(16), name: (S.user && S.user.email) || 'milo', displayName: (S.user && S.user.name) || 'Milo' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    LS.set('lock', { on: true, id: b64u(cred.rawId) }); LOCK.until = Date.now() + 5 * 60000; toast('Face ID lock is on.'); return true;
+  } catch (e) { toast(e.name === 'NotAllowedError' ? 'Face ID wasn’t set up.' : 'Couldn’t set up Face ID: ' + e.message); return false; }
+}
+const lockOn = () => REMOTE && !!(LS.get('lock') || {}).on;
+async function lockFace() {
+  const lk = LS.get('lock') || {};
+  try { await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64u(lk.id) }], userVerification: 'required', timeout: 60000 } }); LOCK.until = Date.now() + 5 * 60000; return true; }
+  catch { return false; }
+}
+// Shows the lock screen and resolves when unlocked.
+function lockGate() {
+  return new Promise((done) => {
+    const d = document.createElement('div'); d.id = 'lockx'; d.className = 'lockx';
+    const draw = (msg, pw) => { d.innerHTML = `<div class="lockin">${orb(120)}<h1 class="hd" style="margin:0;font-size:26px;font-weight:500">Milo is locked</h1><p class="muted" style="margin:0">${msg || 'Use Face ID to open Milo.'}</p>
+      ${pw ? `<form id="lockPw" class="col" style="gap:8px;width:min(320px,100%)"><input name="password" type="password" class="inp" placeholder="Your Milo password" autocomplete="current-password" required><button class="btn">Unlock</button></form>` : `<button class="btn" id="lockGo">Unlock with Face ID</button>`}
+      ${pw ? '<button class="link small" id="lockBack">Use Face ID instead</button>' : (S.user && !S.user.needsPassword ? '<button class="link small" id="lockUsePw">Use my Milo password</button>' : '')}</div>`;
+      const go = d.querySelector('#lockGo'); if (go) go.onclick = tryFace;
+      const up = d.querySelector('#lockUsePw'); if (up) up.onclick = () => draw('Enter your Milo password.', true);
+      const bk = d.querySelector('#lockBack'); if (bk) bk.onclick = () => draw();
+      const f = d.querySelector('#lockPw'); if (f) f.onsubmit = async (e) => { e.preventDefault(); try { const r = await api('/api/auth/login', { method: 'POST', body: { email: S.user.email, password: f.password.value } }); if (r && r.user) { LOCK.until = Date.now() + 5 * 60000; d.remove(); done(); } } catch (er) { draw(er.message || 'That password didn’t work.', true); } }; };
+    const tryFace = async () => { if (await lockFace()) { d.remove(); done(); } else draw('Face ID didn’t work. Try again, or use your password.'); };
+    draw(); document.body.appendChild(d); setTimeout(tryFace, 300);
+  });
+}
+async function lockCheck() { if (!lockOn() || Date.now() < LOCK.until || document.getElementById('lockx')) return; await lockGate(); }
+document.addEventListener('visibilitychange', () => { if (!REMOTE) return; if (document.visibilityState === 'hidden') LOCK.hiddenAt = Date.now(); else if (lockOn() && LOCK.hiddenAt && Date.now() - LOCK.hiddenAt > 5 * 60000) { LOCK.until = 0; lockCheck(); } });
 
 // ---------- quit Milo (sidebar button, or tell the orb "quit") ----------
 async function quitMilo(askFirst = true) {

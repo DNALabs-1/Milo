@@ -1003,3 +1003,9 @@ main.branded .setbody,main.branded section{font-family:var(--bbody),Inter,system
 .ptrig form[data-t=schedule] .tr-s{display:flex}.ptrig form[data-t=schedule]:not([data-e=week]) .tr-w{display:none}
 .ptrig form[data-t=folder] .tr-f{display:flex}
 .tminfo{cursor:help;color:var(--a);letter-spacing:0}
+.lockx{position:fixed;inset:0;z-index:2147483600;background:var(--bg,#04080B);display:flex;align-items:center;justify-content:center;padding:24px}
+.lockin{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.mrow{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--a) 12%,transparent)}
+.mrow.on{border-color:color-mix(in srgb,var(--a) 45%,transparent)}
+.mrow-t{flex:1;min-width:0}.mrow-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.topbar .pcchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:15px;border:1px solid color-mix(in srgb,var(--a) 22%,transparent);color:var(--ink);text-decoration:none;font-size:12.5px;white-space:nowrap}

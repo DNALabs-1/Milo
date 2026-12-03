@@ -261,5 +261,13 @@
     "AI team: every AI on a project (local models too), what it does there, and a bar for how much room it has left. Plans: Milo learns your limit the first time you hit it. API keys: spend against a monthly budget you can set.",
     "Develop: optional extras you add when you want them: brand kit, logo, marketing plan, pitch deck, content, Minis for the project, things on a schedule and ready-made AI teams.",
     "Setup has a new “How Milo works” step, and the first time you open a project a short tour shows you around."
+  ],
+  "1.15.0": [
+    "Tour of Settings: lights up each section (Appearance, Engines, Connectors and plug-ins, Permissions and the rest) with a one-line explanation of what you can change there.",
+    "Your phone stays connected: it reconnects by itself when you come back to the app, when the network changes, or when a connection goes quiet. Your computer does the same.",
+    "You stay signed in on your phone until you sign out.",
+    "If your computer is off or asleep, the phone keeps trying and opens Milo as soon as it answers.",
+    "Your Milos on the phone: switch between Milos, sign out of one, forget one, and connect to another by scanning its QR code. Tap the computer name at the top to get there.",
+    "Lock with Face ID on your phone (Settings › Your Milos & lock). It asks when you open Milo and after 5 minutes away. If Face ID doesn't work, use your phone's passcode or your Milo password."
   ]
 }

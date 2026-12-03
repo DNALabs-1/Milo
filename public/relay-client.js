@@ -16,7 +16,16 @@ export class Relay {
     this.ws = null; this.joined = false; this.ref = 0; this.pending = new Map(); this.parts = new Map();
     this.listeners = new Set(); this.statusFns = new Set(); this.backoff = 1000; this.queue = [];
   }
-  async init() { this.ck = await crypto.subtle.importKey('raw', b64.url(this.secret), 'AES-GCM', false, ['encrypt', 'decrypt']); this.connect(); }
+  async init() {
+    this.ck = await crypto.subtle.importKey('raw', b64.url(this.secret), 'AES-GCM', false, ['encrypt', 'decrypt']); this.connect();
+    // Phones pause apps in the background and change networks. Reconnect right away when Milo comes back,
+    // and drop a connection that has gone quiet, so it stays connected.
+    const wake = () => { if (this.closed) return; if (!this.joined || Date.now() - (this.last || 0) > 40000) this.reconnect(); };
+    this.onWake = wake; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+    addEventListener('online', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
+    this.dog = setInterval(() => { if (this.closed) return; if (this.ws && this.ws.readyState === 1 && Date.now() - (this.last || 0) > 60000) this.reconnect(); else if (!this.ws) this.connect(); }, 15000);
+  }
+  reconnect() { this.backoff = 1000; const w = this.ws; this.ws = null; if (w) { w.onclose = null; try { w.close(); } catch {} } clearInterval(this.hb); if (this.joined) this.setStatus(false); this.joined = false; this.connect(); }
   onEvent(fn) { this.listeners.add(fn); }
   onStatus(fn) { this.statusFns.add(fn); }
   setStatus(s) { this.joined = s; this.statusFns.forEach((f) => f(s)); }
@@ -26,10 +35,12 @@ export class Relay {
     const ws = new WebSocket(this.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(this.apikey) + '&vsn=1.0.0');
     this.ws = ws;
     ws.onopen = () => {
+      this.last = Date.now();
       this.raw('phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } });
       clearInterval(this.hb); this.hb = setInterval(() => this.raw('heartbeat', {}, 'phoenix'), 25000);
     };
     ws.onmessage = (m) => {
+      this.last = Date.now();
       let d; try { d = JSON.parse(m.data); } catch { return; }
       if (d.event === 'phx_reply' && d.topic === this.topic() && d.payload && d.payload.status === 'ok' && !this.joined) {
         this.backoff = 1000; this.setStatus(true); const q = this.queue; this.queue = []; q.forEach((f) => f());
@@ -37,12 +48,13 @@ export class Relay {
       if (d.event === 'broadcast' && d.payload && d.payload.event === 'msg') this.receive(d.payload.payload);
     };
     ws.onclose = () => {
+      if (this.ws !== ws) return;
       clearInterval(this.hb); this.ws = null; if (this.joined) this.setStatus(false); this.joined = false;
       if (!this.closed) { setTimeout(() => this.connect(), this.backoff); this.backoff = Math.min(this.backoff * 2, 15000); }
     };
     ws.onerror = () => {};
   }
-  close() { this.closed = true; if (this.ws) this.ws.close(); }
+  close() { this.closed = true; clearInterval(this.dog); if (this.ws) this.ws.close(); }
   async seal(obj) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('p') }, this.ck, new TextEncoder().encode(JSON.stringify({ ...obj, ts: Date.now() })));
@@ -75,8 +87,8 @@ export class Relay {
     if (this.joined) return Promise.resolve();
     return new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('offline')), ms); this.queue.push(() => { clearTimeout(t); res(); }); });
   }
-  async call(obj, ms = 20000) {
-    await this.ready(8000);
+  async call(obj, ms = 20000, again = true) {
+    try { await this.ready(8000); } catch (e) { if (!again) throw e; this.reconnect(); await this.ready(12000); }
     const id = rid();
     const p = new Promise((resolve, reject) => { const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('Your computer didn’t answer. Is it on, with Milo running?')); }, ms); this.pending.set(id, { resolve, reject, timer }); });
     await this.send({ ...obj, id, dev: this.device, name: this.deviceName });
