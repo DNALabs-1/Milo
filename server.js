@@ -129,6 +129,7 @@ function setupChecklist(user) {
 async function api(req, res, url, user, token, preBody) {
   const m = req.method; const p = url.pathname;
   const db = store.get();
+  if (user && (m !== 'GET' || p === '/api/active') && !/^\/api\/(update|events|integrity)/.test(p)) LAST_ACTIVE = Date.now(); // someone is using Milo
   const needUser = () => { if (!user) { send(res, 401, { error: 'Sign in first.' }); return false; } return true; };
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
@@ -417,7 +418,13 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/cloud' && m === 'POST') { r = await cloud.connect(user.id, b); if (r.error) return bad(res, r.error); store.log(user.id, 'vault', 'Connected cloud AI ' + r.entry.name); return ok(res, r); }
   if ((mm = p.match(/^\/api\/cloud\/([^/]+)\/pull$/)) && m === 'POST') { r = await cloud.pull(user.id, mm[1], b.model); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/cloud\/([^/]+)$/)) && m === 'DELETE') { cloud.remove(user.id, mm[1]); return ok(res); }
-  if (p === '/api/update' && m === 'GET') return ok(res, { ...updater.status(), updated: UPDATED });
+  if (p === '/api/update' && m === 'GET') return ok(res, { ...updater.status(), updated: UPDATED, auto: { ...autoCfg(), waitingFor: autoBlockers() } });
+  if (p === '/api/active' && m === 'POST') return ok(res);
+  if (p === '/api/update/auto' && m === 'POST') {
+    if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can change this.' });
+    db.settings.autoUpdate = { on: !!b.on, when: b.when === 'night' ? 'night' : 'free' }; store.save();
+    store.log(user.id, 'settings', `Automatic updates ${b.on ? 'on' : 'off'}`); return ok(res, autoCfg());
+  }
   if (p === '/api/update/check' && m === 'POST') return ok(res, await updater.check());
   if (p === '/api/update/apply' && m === 'POST') {
     if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can update Milo.' });
@@ -756,6 +763,34 @@ server.listen(PORT, HOST, () => {
   try { fs.writeFileSync(path.join(store.dataDir(), 'milo.pid'), String(process.pid)); } catch {}
 });
 updater.start();
+// ---- Automatic updates (off unless turned on in Settings › Updates & system) ----
+// Milo only installs by itself when ALL of these are true, checked twice a few minutes apart:
+//   no AI run, chat reply, Pod build or computer scan is in progress; no routine is due in the next 20 minutes;
+//   nobody has clicked or typed in Milo for 15 minutes; and (if chosen) it's between 1 and 6 am.
+// The download is checked against its fingerprint like a normal update, the current version is backed up
+// first (Settings › Go back a version undoes it), and a failed attempt isn't retried for 6 hours.
+let LAST_ACTIVE = Date.now(), AUTO_OK = 0, AUTO_FAIL = 0;
+function autoCfg() { const a = store.get().settings.autoUpdate || {}; return { on: !!a.on, when: a.when === 'night' ? 'night' : 'free' }; }
+function autoBlockers() {
+  const db = store.get(); const why = [];
+  const n = busyCount(); if (n) why.push(`${n} AI job${n === 1 ? '' : 's'} running`);
+  if ((db.tools || []).some((t) => t.status === 'building')) why.push('a Pod is being built');
+  if ((scan.status() || {}).status === 'running') why.push('the AI tool scan is running');
+  const soon = Date.now() + 20 * 60e3;
+  if (db.projects.some((p) => !p.archived && (p.routines || []).some((r) => r.enabled && r.next && Date.parse(r.next) < soon))) why.push('a routine is about to run');
+  if (Date.now() - LAST_ACTIVE < 15 * 60e3) why.push('you’re using Milo');
+  if (autoCfg().when === 'night') { const hr = new Date().getHours(); if (hr < 1 || hr >= 6) why.push('waiting for the night (1–6 am)'); }
+  return why;
+}
+setInterval(async () => {
+  const u = updater.status(); const a = autoCfg();
+  if (!a.on || !u.latest || u.busy || u.waiting || Date.now() - AUTO_FAIL < 6 * 3600e3) { AUTO_OK = 0; return; }
+  if (autoBlockers().length) { AUTO_OK = 0; return; }
+  if (++AUTO_OK < 2) return; // quiet for two checks in a row (about 5 minutes) before going ahead
+  AUTO_OK = 0; console.log(`  Updating to Milo ${u.latest} by itself (nothing is running).`);
+  const r = await updater.apply(() => store.saveNow());
+  if (r && r.error) { AUTO_FAIL = Date.now(); console.log('  Automatic update didn’t work: ' + r.error); }
+}, 5 * 60e3);
 // how many things are mid-way right now (AI runs, chat replies being written), so an update can wait for them
 function busyCount() { const db = store.get(); const fresh = (t, h) => Date.now() - Date.parse(t || 0) < h * 3600e3; return db.runs.filter((x) => (x.status === 'running' || x.status === 'queued') && fresh(x.createdAt, 6)).length + db.chats.filter((c) => (c.messages || []).some((m) => m.pending && fresh(m.at, 0.5))).length; }
 cloud.startIdleWatch();

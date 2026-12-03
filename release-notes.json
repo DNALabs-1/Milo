@@ -296,5 +296,9 @@
     "The small orbs (next to Milo, Minis) breathe slowly, each on its own timing, so only the main orb stands out.",
     "“Updated to Milo …” shows once, not every time you open or close a tab.",
     "Windows icon: Milo uses a new icon file so Windows can’t keep the old one, and tells you when to restart to see it (or tell the orb “restart Milo”)."
+  ],
+  "1.18.1": [
+    "New in Settings › Updates & system: “Update automatically?”. When it’s on, Milo installs new versions by itself, but only when no AI is working, no Pod is being built, no routine is about to start, and you haven’t used Milo for 15 minutes. You can also choose “Only overnight (1–6 am)”.",
+    "Automatic updates are checked and backed up the same way as normal ones, so “Go back a version” can undo one. It’s off unless you turn it on."
   ]
 }

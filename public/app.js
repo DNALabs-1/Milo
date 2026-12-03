@@ -158,6 +158,9 @@ function updOrbHtml() {
   if (!u.latest) return '';
   return `<div class="mh-upd">${svg('M12 3v12M7 10l5 5 5-5M5 21h14')}<span><b>Milo ${h(u.latest)} is ready</b>${u.notes && u.notes.length ? `<br><button class="link small" data-act="upd-notes">What’s new</button>` : ''}</span><button class="btn sm" data-hp="upd">Update</button></div>`;
 }
+// Tells Milo someone is using it (at most every 2 minutes), so an automatic update never lands mid-use.
+let lastPing = 0;
+for (const ev of ['keydown', 'pointerdown']) document.addEventListener(ev, () => { if (!S.user || Date.now() - lastPing < 120e3) return; lastPing = Date.now(); api('/api/active', { method: 'POST' }).catch(() => {}); }, { passive: true, capture: true });
 async function updLoad() {
   UP.loaded = true;
   try { UP.s = await api('/api/update'); } catch { return; }
@@ -2567,7 +2570,10 @@ async function vAdmin() {
   const u = UP.s || await api('/api/update').catch(() => ({}));
   const upd = `<section class="pn col"><span class="lb">UPDATES</span><div class="spread" style="flex-wrap:wrap;gap:10px"><span>You have <b>Milo ${h(sy.version)}</b>. ${u.latest ? `<span class="okc">Milo ${h(u.latest)} is ready.</span>` : u.checkedAt ? '<span class="muted">This is the newest version.</span>' : ''}</span>
     <span class="row" style="gap:8px">${u.latest ? '<button class="btn sm" data-act="upd-go">Update now</button>' : ''}<button class="btn2 sm" data-act="upd-check">Check now</button><button class="btn2 sm" data-act="upd-back" title="Put back the version you had before the last update">Go back a version</button></span></div>
-    ${u.latest && u.notes && u.notes.length ? updNotesHtml(u) : ''}<span class="muted small">Milo checks for updates every few hours and asks before installing. Updates only replace Milo’s own app files.</span></section>`;
+    ${u.latest && u.notes && u.notes.length ? updNotesHtml(u) : ''}
+    <div class="spread" style="gap:12px;border-top:1px solid var(--line);padding-top:10px;flex-wrap:nowrap;align-items:center"><span style="flex:1"><b>Update automatically?</b><br><span class="muted small">Milo installs new versions by itself, but only when nothing is running, no routine is about to start, and you haven’t used Milo for 15 minutes. If it can’t tell, it waits.</span></span>${sw(!!(u.auto && u.auto.on), `data-act="upd-auto" data-v="${u.auto && u.auto.on ? 0 : 1}" aria-label="Update automatically"`)}</div>
+    ${u.auto && u.auto.on ? `<div class="row" style="gap:8px;align-items:center"><span class="small">When</span><select class="inp" style="width:auto" data-change="upd-auto-when" aria-label="When to update"><option value="free" ${u.auto.when !== 'night' ? 'selected' : ''}>Whenever Milo is free</option><option value="night" ${u.auto.when === 'night' ? 'selected' : ''}>Only overnight (1–6 am)</option></select>${u.latest && u.auto.waitingFor && u.auto.waitingFor.length ? `<span class="muted small">Milo ${h(u.latest)} is waiting: ${h(u.auto.waitingFor.join(', '))}.</span>` : ''}</div>` : ''}
+    <span class="muted small">${u.auto && u.auto.on ? 'Every update is checked against its fingerprint and your current version is backed up first, so “Go back a version” can undo it.' : 'Milo checks for updates every 30 minutes and asks before installing.'} Updates only replace Milo’s own app files.</span></section>`;
   const ig = await api('/api/integrity').catch(() => ({ status: 'unchecked' }));
   const igTxt = { genuine: ['✓ GENUINE', 'var(--a)', `Every file matches what the Milo website published for ${h(sy.version)}.`], changed: ['FILES CHANGED', 'var(--red)', `${(ig.changed || []).length} changed, ${(ig.missing || []).length} missing, ${(ig.extra || []).length} added. If you didn’t change them, press Repair.`], unknown: ['NOT PUBLISHED YET', 'var(--mut)', 'This version has no published fingerprints to check against.'], offline: ['CAN’T CHECK', 'var(--amber)', 'Milo couldn’t reach the Milo website. It tries again later.'], unchecked: ['CHECKING SOON', 'var(--mut)', 'Milo checks itself a minute after it starts, then every day.'] }[ig.status] || ['', 'var(--mut)', ''];
   const sec = `<section class="pn col"><div class="spread"><span class="lb">SECURITY · GENUINE CHECK</span><span class="tag" style="color:${igTxt[1]}">${igTxt[0]}</span></div><span class="small">${igTxt[2]}${ig.checkedAt ? ` <span class="muted">Checked ${ago(ig.checkedAt)}.</span>` : ''}</span>
@@ -3177,6 +3183,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'upd-later') { UP.hide = UP.s.latest; try { localStorage.setItem('milo-upd-hide', UP.hide); } catch {} updPaint(); }
     else if (a === 'upd-notes') modal(`<h2 class="h2">What’s new in Milo ${h(UP.s.latest)}</h2>${updNotesHtml(UP.s)}<p class="muted small">Your projects, chats, keys and settings stay as they are. Milo backs up the current version first, so you can go back.</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn2" data-act="modal-close">Close</button><button class="btn" data-act="upd-go">Update now</button></div>`);
     else if (a === 'upd-go') { closeModal(); await updStart(); }
+    else if (a === 'upd-auto') { const on = b.dataset.v === '1'; try { await api('/api/update/auto', { method: 'POST', body: { on, when: (UP.s && UP.s.auto && UP.s.auto.when) || 'free' } }); UP.s = await api('/api/update'); toast(on ? 'Milo will update itself when nothing is running.' : 'Milo will ask before updating.'); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'upd-check') { b.disabled = true; try { UP.s = await api('/api/update/check', { method: 'POST' }); UP.hide = ''; toast(UP.s.latest ? `Milo ${UP.s.latest} is ready.` : UP.s.error ? UP.s.error : 'You have the newest version.'); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'upd-back') { if (!await confirmBox('Go back to the version you had before the last update? Milo restarts.')) return; try { await api('/api/update/rollback', { method: 'POST' }); UP.s = { ...(UP.s || {}), busy: true, step: 'Going back…' }; updPaint(); setTimeout(updWaitBack, 2500); } catch (e) { toast(e.message); } }
     else if (a === 'local-pull' || a === 'local-team') { b.disabled = true; try { await api(a === 'local-pull' ? '/api/local/pull' : '/api/local/team', { method: 'POST', body: a === 'local-pull' ? { model: d.v } : { id: d.v } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; render(true); } catch (e) { toast(e.message); b.disabled = false; } }
@@ -3239,6 +3246,7 @@ document.addEventListener('input', (ev) => { if (ev.target.closest && ev.target.
 document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
+    if (k === 'upd-auto-when') { await api('/api/update/auto', { method: 'POST', body: { on: true, when: el.value } }); UP.s = await api('/api/update'); toast(el.value === 'night' ? 'Milo will update itself overnight.' : 'Milo will update itself when it’s free.'); render(true); return; }
     if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
     if (k === 'tts-voice') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ttsVoice: el.value } } }); S.user = r.user; speakHere('Hi, this is how I sound.'); return; }
     if (k === 'voice-name') { voiceSave({ name: el.value }); speakHere('Hi, this is how I sound.'); return; }
