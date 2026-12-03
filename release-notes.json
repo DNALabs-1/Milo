@@ -305,5 +305,10 @@
     "Phone: a bottom tab bar like a real app (Home, Chats, the orb in the middle, Projects, Menu). Tap the orb to talk to Milo.",
     "Phone: no pinch or double-tap zooming, nothing slides sideways, and buttons no longer get selected or pop up menus when you hold them.",
     "iPhone: if you open Milo in Safari, it shows how to put it on your Home Screen, so it opens full screen with no Safari bars."
+  ],
+  "1.18.3": [
+    "iPhone: Milo on your Home Screen now pairs from inside the app. Tap “Scan the QR code” and point the phone at your computer (or paste the link). It stays paired after you close it.",
+    "The orb no longer shows a square behind it on iPhone.",
+    "The pairing and sign-in screens scroll properly on small phones."
   ]
 }

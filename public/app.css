@@ -1201,3 +1201,14 @@ html.classic.phoneapp,html.classic.phoneapp body{background:var(--cbg)}
   img,svg{-webkit-user-drag:none;-webkit-touch-callout:none}
   html.standalone .setback{margin-top:2px}
 }
+/* iPhone Safari doesn't round off the swirl inside the orb (it showed as a square), so cut it to a circle */
+.osw{clip-path:circle(29.4% at 50% 50%);-webkit-clip-path:circle(29.4% at 50% 50%)}
+/* phone: pair from inside the app (camera scan or pasted link) */
+.pairbtns{display:flex;flex-direction:column;gap:10px;width:100%;max-width:460px}
+.pairbtns .btn{min-height:50px;font-size:16px;justify-content:center}
+.pairpaste{display:flex;gap:8px}.pairpaste .inp{flex:1;min-width:0;font-size:16px}
+.qrscan{position:fixed;inset:0;z-index:320;background:#000;display:flex;flex-direction:column}
+.qrscan video{flex:1;width:100%;min-height:0;object-fit:cover}
+.qrscan .qrbox2{position:absolute;left:50%;top:42%;width:min(70vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid var(--a,#5CFFE0);border-radius:24px;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+.qrscan .qrbar{position:absolute;left:0;right:0;bottom:0;padding:18px 20px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;color:#E6FFFB;background:linear-gradient(transparent,rgba(0,0,0,.85) 30%)}
+@media (max-width:700px){#app>.landing{height:100%;overflow-y:auto;overscroll-behavior:contain;padding-top:calc(24px + env(safe-area-inset-top));padding-bottom:calc(24px + env(safe-area-inset-bottom))}}

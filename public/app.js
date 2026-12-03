@@ -145,7 +145,7 @@ function a2hsShow() {
   const share = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
   const plus = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `<div id="a2hs" class="a2hs" role="dialog" aria-label="Add Milo to your Home Screen">${orb(110)}<h2>Put Milo on your Home Screen</h2><p>Then Milo opens full screen like a real app, with no Safari bars, and stays signed in.</p>
-    <ol><li><span class="a2n">1</span>Tap ${share} <b>Share</b> at the bottom of Safari</li><li><span class="a2n">2</span>Scroll down, tap ${plus} <b>Add to Home Screen</b></li><li><span class="a2n">3</span>Tap <b>Add</b>, then open Milo from its new icon</li></ol>
+    <ol><li><span class="a2n">1</span>Tap ${share} <b>Share</b> at the bottom of Safari</li><li><span class="a2n">2</span>Scroll down, tap ${plus} <b>Add to Home Screen</b></li><li><span class="a2n">3</span>Tap <b>Add</b>, open Milo from its new icon, and tap <b>Scan the QR code</b> once</li></ol>
     <button type="button" class="link" id="a2hsSkip">Keep using it in Safari</button></div>`);
   document.getElementById('a2hsSkip').onclick = () => { LS.set('a2hsSkip', Date.now()); document.getElementById('a2hs').remove(); };
 }
@@ -288,8 +288,31 @@ function pairScreen() {
   $app.innerHTML = `<section class="landing"><div class="gridfx" aria-hidden="true"></div>${orb(170)}
   <h1 class="hd" style="margin:0;font-size:clamp(30px,7vw,48px);font-weight:500;color:#F2FFFC">Pair with your <span class="grad">computer</span></h1>
   <div class="pn col" style="max-width:460px;text-align:left;gap:10px"><ol class="muted" style="margin:0;padding-left:20px;line-height:1.8">
-  <li>On your computer, open Milo.</li><li>Go to <b>Settings \u203a Phone</b> and turn on phone access.</li><li>Scan the QR code with this phone\u2019s camera.</li></ol>
-  <span class="muted small">Don\u2019t have Milo yet? <a href="/">Download it free</a>.</span></div></section>`;
+  <li>On your computer, open Milo.</li><li>Go to <b>Settings \u203a Phone</b> and turn on phone access.</li><li>Tap <b>Scan the QR code</b> below and point this phone at the code on your computer.</li></ol>
+  <span class="muted small">You only do this once. Milo stays paired, and Face ID (if you turn it on) keeps it locked.</span></div>
+  <div class="pairbtns"><button class="btn" data-act="pair-scan">${svg('M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8')}Scan the QR code</button>
+  <form class="pairpaste" data-form="pair-paste" autocomplete="off"><input class="inp" name="link" placeholder="Or paste the pairing link" aria-label="Pairing link"><button class="btn2">Pair</button></form></div>
+  <span class="muted small">Don\u2019t have Milo yet? <a href="/">Download it free</a>.</span></section>`;
+}
+// Pair from inside the app. Needed on iPhone: an app added to the Home Screen keeps its own storage, separate
+// from Safari, so a pairing made in Safari doesn't come with it. This scans the computer's QR code right here.
+function pairFrom(text) {
+  const m = /pair=([0-9a-f]{32})\.([A-Za-z0-9_-]{40,})/.exec(String(text || ''));
+  if (!m) { toast('That isn’t a Milo pairing code. Use the QR code in Settings › Phone on your computer.'); return false; }
+  location.hash = 'pair=' + m[1] + '.' + m[2]; if (RL) { RL.close(); RL = null; } S.user = null; boot(); return true;
+}
+async function pairScan() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This phone won’t share its camera here. Paste the pairing link instead.'); return; }
+  if (!window.jsQR) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = REMOTE ? './jsqr.js' : '/vendor/jsqr.js'; sc.onload = ok; sc.onerror = () => no(new Error('load')); document.head.appendChild(sc); }).catch(() => {});
+  if (!window.jsQR) { toast('Couldn’t load the scanner. Check your internet and try again.'); return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch { toast('Milo needs the camera to scan. Allow it, or paste the pairing link instead.'); return; }
+  document.body.insertAdjacentHTML('beforeend', `<div class="qrscan" id="qrScan"><video playsinline muted autoplay></video><div class="qrbox2"></div><div class="qrbar"><b>Point at the QR code on your computer</b><span class="small" style="opacity:.75">Settings › Phone in Milo on your computer</span><button class="btn2" id="qrCancel">Cancel</button></div></div>`);
+  const wrap = document.getElementById('qrScan'); const v = wrap.querySelector('video'); v.srcObject = stream; v.play().catch(() => {});
+  const cv = document.createElement('canvas'); const cx = cv.getContext('2d', { willReadFrequently: true }); let done = false;
+  const stop = () => { done = true; stream.getTracks().forEach((t) => t.stop()); wrap.remove(); };
+  document.getElementById('qrCancel').onclick = stop;
+  const tick = () => { if (done) return; if (v.readyState >= 2 && v.videoWidth) { const W = Math.min(720, v.videoWidth), H = Math.round(v.videoHeight * W / v.videoWidth); cv.width = W; cv.height = H; cx.drawImage(v, 0, 0, W, H); const r = window.jsQR(cx.getImageData(0, 0, W, H).data, W, H, { inversionAttempts: 'attemptBoth' }); if (r && /pair=/.test(r.data)) { if (navigator.vibrate) navigator.vibrate(40); stop(); pairFrom(r.data); return; } } requestAnimationFrame(tick); };
+  tick();
 }
 function offline(msg) {
   clearInterval(S.offTimer); // keep trying by itself: as soon as the computer answers, Milo opens
@@ -2752,7 +2775,7 @@ async function vPhone() {
     <div class="spread"><span><b>Keep this computer awake</b><br><span class="muted small">While phone access is on, the computer won\u2019t go to sleep (the screen can still turn off).</span></span>${sw(al.keepAwake, `data-act="always" data-k="keepAwake" data-v="${al.keepAwake ? 0 : 1}" aria-label="Keep awake"`)}</div>
     <div class="spread"><span><b>Start ${h(sysName())} when ${al.platform === 'win32' ? 'Windows starts' : al.platform === 'darwin' ? 'you log in to this Mac' : 'this computer starts'}</b><br><span class="muted small">${h(sysName())} runs quietly in the background, so your phone can always reach it.</span></span>${sw(al.autostart, `data-act="always" data-k="autostart" data-v="${al.autostart ? 0 : 1}" aria-label="Start with computer"`)}</div></section>` : '';
   return `<section class="pn col" style="max-width:860px"><div class="spread"><span><b>Phone access</b><br><span class="muted small">Use ${h(sysName())} from your phone or any browser, anywhere. Your computer must be on with ${h(sysName())} running.</span></span>${sw(st.enabled, `data-act="phone-on" data-v="${st.enabled ? 0 : 1}" aria-label="Phone access"`)}</div>${state}</section>
-  ${st.enabled ? `<div class="row"><section class="pn col" style="flex:0 1 300px;align-items:center;text-align:center"><span class="lb okc">SCAN WITH YOUR PHONE</span><div class="qrbox">${qr || '<span class="muted small">QR code unavailable. Use the link.</span>'}</div><span class="muted small">Point your phone\u2019s camera at the code and open the link. Then tap Share \u203a Add to Home Screen.</span></section>
+  ${st.enabled ? `<div class="row"><section class="pn col" style="flex:0 1 300px;align-items:center;text-align:center"><span class="lb okc">SCAN WITH YOUR PHONE</span><div class="qrbox">${qr || '<span class="muted small">QR code unavailable. Use the link.</span>'}</div><span class="muted small">iPhone: scan this with the Camera app and open the link, tap Share \u203a Add to Home Screen, then open Milo from its new icon and tap <b>Scan the QR code</b> to pair it there. You only do this once.</span></section>
   <section class="pn col" style="flex:1 1 340px"><span class="lb">OR OPEN THIS LINK ON THE DEVICE</span><span class="mono small" style="word-break:break-all;color:var(--mut)">${h(st.link.replace(/#pair=.*/, '#pair=\u2022\u2022\u2022\u2022\u2022\u2022'))}</span><div><button class="btn2 sm" data-act="phone-copy" data-v="${h(st.link)}">Copy link</button></div>
   <span class="muted small">Treat this link like a key: anyone with it reaches your sign-in screen (they still need your password).</span>
   <span class="lb" style="margin-top:8px">PAIRED DEVICES</span>${st.devices.length ? st.devices.map((x) => `<div class="spread small"><span>${h(x.name)}</span><span class="mono" style="color:var(--mut)">last seen ${ago(x.lastSeen)}</span></div>`).join('') : '<span class="muted small">None yet.</span>'}
@@ -2792,6 +2815,7 @@ document.addEventListener('submit', async (ev) => {
   const kind = f.dataset.form; const fd = new FormData(f); const v = Object.fromEntries(fd.entries());
   const errEl = f.querySelector('.err');
   const fail = (e) => { if (errEl) errEl.textContent = e.message; else toast(e.message); };
+  if (kind === 'pair-paste') { pairFrom(v.link); return; }
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   try {
     if (kind === 'pulse-setup') { const r = await api('/api/projects/' + f.dataset.id + '/pulse', { method: 'POST', body: v }); if (r.key) { PL.key = r.key; PL.pid = f.dataset.id; } toast('Milo Pulse is on.'); render(true); return; }
@@ -3055,6 +3079,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tt-del') { if (!await confirmBox('Remove this Think Tank from the list? The files it saved stay on your computer.')) return; await api('/api/thinktank/' + d.id, { method: 'DELETE' }); go('thinktank'); }
     else if (a === 'tt-copy') { const t = document.getElementById('ttRaw'); if (t) { await navigator.clipboard.writeText(t.textContent); toast('Copied.'); } }
     else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }
+    else if (a === 'pair-scan') { pairScan(); }
     else if (a === 'unpair') { if (!await confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
     else if (a === 'forget-pc') { if (!await confirmBox('Forget this Milo on this phone? To use it again you’ll scan its QR code.')) return; const was = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== d.v)); LS.set('token.' + d.v, null); if (was === d.v) { const nx = pairs()[0]; LS.set('active', nx ? nx.channel : null); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); } else render(true); }
     else if (a === 'lock-toggle') { if (b.checked) { const ok = await lockSetup(); b.checked = ok; } else { LS.set('lock', null); toast('Face ID lock is off.'); } }
