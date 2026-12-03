@@ -1,5 +1,5 @@
 ; Milo installer for Windows. Installs for the current person only (no admin needed),
-; adds Milo to the desktop and Start menu, gets Milo's engine, and opens Milo.
+; carries Milo's engine (Node.js), gets Milo's app window, adds Milo to the desktop and Start menu, and opens it.
 Unicode true
 !ifndef VERSION
   !define VERSION "0.0.0"
@@ -68,36 +68,54 @@ Function FinishShow
 FunctionEnd
 
 Function StartMilo
-  Exec '"$SYSDIR\wscript.exe" "$INSTDIR\Milo.vbs"'
+  IfFileExists "$INSTDIR\shell\Milo.exe" 0 +3
+    Exec '"$INSTDIR\shell\Milo.exe"'
+    Return
+  Exec '"$INSTDIR\runtime\node.exe" "$INSTDIR\app\server.js" --open'
 FunctionEnd
 
+; Stops a running Milo (before updating files, and before uninstalling).
+!macro StopMilo
+  nsExec::Exec 'taskkill /F /T /FI "IMAGENAME eq Milo.exe"'
+  IfFileExists "$APPDATA\Milo\milo.pid" 0 +5
+    FileOpen $1 "$APPDATA\Milo\milo.pid" r
+    FileRead $1 $2
+    FileClose $1
+    nsExec::Exec 'taskkill /F /PID $2'
+  Sleep 800
+!macroend
+
 Section "Milo"
-  IfFileExists "$INSTDIR\Quit Milo.vbs" 0 +2
-    nsExec::Exec '"$SYSDIR\wscript.exe" "$INSTDIR\Quit Milo.vbs"'
+  !insertmacro StopMilo
   DetailPrint "Copying Milo..."
   SetOutPath "$INSTDIR\app"
   File /r "app\*.*"
+  DetailPrint "Copying Milo's engine..."
+  SetOutPath "$INSTDIR\runtime"
+  File /r "runtime\*.*"
   SetOutPath "$INSTDIR"
-  File "Milo.vbs"
-  File "Quit Milo.vbs"
-  File "setup-runtime.ps1"
+  File "get-window.cjs"
   File "milo.ico"
-  DetailPrint "Getting Milo's engine (about 30 MB)..."
-  nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\setup-runtime.ps1" -Dir "$INSTDIR\runtime"'
-  Pop $0
-  StrCmp $0 "0" engine_ok
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Milo couldn't download its engine. Check your internet connection and run the installer again."
-    Abort
-  engine_ok:
+  Delete "$INSTDIR\Milo.vbs"
+  Delete "$INSTDIR\Quit Milo.vbs"
+  Delete "$INSTDIR\setup-runtime.ps1"
   DetailPrint "Getting the Milo app window (about 110 MB)..."
-  nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\setup-runtime.ps1" -Shell "$INSTDIR\shell" -AppDir "$INSTDIR\app"'
+  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\get-window.cjs" "$INSTDIR\shell" "$INSTDIR\app"'
   Pop $0
   StrCmp $0 "0" shell_ok
-    DetailPrint "The app window didn't download, so Milo will open in your browser for now. It tries again next time."
+    DetailPrint "The app window didn't download. Run this installer again when you're online."
   shell_ok:
-  CreateShortcut "$DESKTOP\Milo.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\Milo.vbs"' "$INSTDIR\milo.ico" 0
+  Delete "$DESKTOP\Milo.lnk"
+  Delete "$SMPROGRAMS\Milo\Milo.lnk"
   CreateDirectory "$SMPROGRAMS\Milo"
-  CreateShortcut "$SMPROGRAMS\Milo\Milo.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\Milo.vbs"' "$INSTDIR\milo.ico" 0
+  IfFileExists "$INSTDIR\shell\Milo.exe" 0 browser_links
+    CreateShortcut "$DESKTOP\Milo.lnk" "$INSTDIR\shell\Milo.exe" "" "$INSTDIR\milo.ico" 0
+    CreateShortcut "$SMPROGRAMS\Milo\Milo.lnk" "$INSTDIR\shell\Milo.exe" "" "$INSTDIR\milo.ico" 0
+    Goto links_done
+  browser_links:
+    CreateShortcut "$DESKTOP\Milo.lnk" "$INSTDIR\runtime\node.exe" '"$INSTDIR\app\server.js" --open' "$INSTDIR\milo.ico" 0
+    CreateShortcut "$SMPROGRAMS\Milo\Milo.lnk" "$INSTDIR\runtime\node.exe" '"$INSTDIR\app\server.js" --open' "$INSTDIR\milo.ico" 0
+  links_done:
   CreateShortcut "$SMPROGRAMS\Milo\Uninstall Milo.lnk" "$INSTDIR\Uninstall Milo.exe"
   Delete "$SMPROGRAMS\Milo\Quit Milo.lnk"
   WriteUninstaller "$INSTDIR\Uninstall Milo.exe"
@@ -113,15 +131,13 @@ Section "Milo"
 SectionEnd
 
 Section "Uninstall"
-  nsExec::Exec '"$SYSDIR\wscript.exe" "$INSTDIR\Quit Milo.vbs"'
+  !insertmacro StopMilo
   Delete "$DESKTOP\Milo.lnk"
   RMDir /r "$SMPROGRAMS\Milo"
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\runtime"
   RMDir /r "$INSTDIR\shell"
-  Delete "$INSTDIR\Milo.vbs"
-  Delete "$INSTDIR\Quit Milo.vbs"
-  Delete "$INSTDIR\setup-runtime.ps1"
+  Delete "$INSTDIR\get-window.cjs"
   Delete "$INSTDIR\milo.ico"
   Delete "$INSTDIR\Uninstall Milo.exe"
   RMDir "$INSTDIR"

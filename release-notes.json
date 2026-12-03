@@ -99,5 +99,9 @@
   "1.8.3": [
     "Milo's window has a dark title bar that matches Milo, with dark window buttons.",
     "Setup is shorter and calmer: 7 quick steps with a few big choices on each, and everything else saved for Settings."
+  ],
+  "1.8.4": [
+    "Windows installer rebuilt so antivirus doesn't mistake it for a threat: Milo's engine now comes inside the installer, and it no longer uses PowerShell or script files to set itself up.",
+    "Start with my computer on Windows now uses the normal Windows startup setting."
   ]
 }

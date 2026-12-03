@@ -36,10 +36,21 @@ const py = (code) => { const r = spawnSync('python3', ['-c', code], { encoding: 
 if (!MAC_ONLY) {
 const W = path.join(TMP, 'win');
 copyApp(path.join(W, 'app'));
-for (const f of ['Milo.nsi', 'Milo.vbs', 'Quit Milo.vbs', 'setup-runtime.ps1']) {
-  const txt = fs.readFileSync(path.join(ROOT, 'installer', 'windows', f), 'utf8').replace(/\r?\n/g, '\r\n'); // Windows line endings
-  fs.writeFileSync(path.join(W, f), f.endsWith('.ps1') ? '﻿' + txt : txt);
+for (const f of ['Milo.nsi', 'get-window.cjs']) {
+  const txt = fs.readFileSync(path.join(ROOT, 'installer', 'windows', f), 'utf8');
+  fs.writeFileSync(path.join(W, f), f.endsWith('.nsi') ? txt.replace(/\r?\n/g, '\r\n') : txt);
 }
+// Milo's engine for Windows (Node.js and npm), from the npm registry, which checks each package's fingerprint.
+// Carried inside the installer so nothing is fetched with scripts at install time.
+const RT = path.join(W, 'runtime'); fs.mkdirSync(RT, { recursive: true });
+const pk = spawnSync('npm', ['pack', 'node-win-x64@24', 'npm@11', '--pack-destination', TMP, '--json'], { encoding: 'utf8' });
+if (pk.status !== 0) throw new Error('npm pack failed: ' + pk.stderr);
+const packs = JSON.parse(pk.stdout); const tgz = (n) => path.join(TMP, packs.find((x) => x.name === n).filename);
+const un = (file, to) => { fs.mkdirSync(to, { recursive: true }); const r = spawnSync('tar', ['-xzf', file, '-C', to]); if (r.status !== 0) throw new Error('tar failed'); };
+un(tgz('node-win-x64'), path.join(TMP, 'nodepkg')); fs.copyFileSync(path.join(TMP, 'nodepkg', 'package', 'bin', 'node.exe'), path.join(RT, 'node.exe'));
+un(tgz('npm'), path.join(TMP, 'npmpkg')); fs.cpSync(path.join(TMP, 'npmpkg', 'package'), path.join(RT, 'node_modules', 'npm'), { recursive: true });
+for (const [n, js] of [['npm', 'npm-cli.js'], ['npx', 'npx-cli.js']]) fs.writeFileSync(path.join(RT, n + '.cmd'), `@"%~dp0node.exe" "%~dp0node_modules\\npm\\bin\\${js}" %*\r\n`);
+console.log('Windows engine: Node', packs.find((x) => x.name === 'node-win-x64').version, '+ npm', packs.find((x) => x.name === 'npm').version);
 for (const f of ['side.bmp', 'header.bmp']) fs.copyFileSync(path.join(BRAND, f), path.join(W, f));
 py(`from PIL import Image; Image.open(${JSON.stringify(path.join(BRAND, 'icon-orb.png'))}).save(${JSON.stringify(path.join(W, 'milo.ico'))}, sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])`);
 const exe = path.join(OUT, 'Milo-Setup.exe');
