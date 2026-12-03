@@ -95,5 +95,9 @@
   ],
   "1.8.2": [
     "Milo's taskbar and desktop icon is now just the orb, with no square behind it."
+  ],
+  "1.8.3": [
+    "Milo's window has a dark title bar that matches Milo, with dark window buttons.",
+    "Setup is shorter and calmer: 7 quick steps with a few big choices on each, and everything else saved for Settings."
   ]
 }

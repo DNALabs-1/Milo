@@ -445,14 +445,14 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['tools', 'Your tools'], ['prefs', 'Preferences'], ['home', 'Milo folder'], ['ai', 'Connect AIs'], ['files', 'Folders'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['phone', 'Your phone'], ['voice', 'Voice'], ['done', 'All set']];
-const SU_OB = ['welcome', 'tools', 'prefs', 'home']; // the first four come before Milo saves your profile
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['ai', 'Connect an AI'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['phone', 'Your phone'], ['done', 'All set']];
+const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
-  ai: ['Connect your AIs', 'Sign in to the AIs you already pay for, or start free. Milo can use any of them, and puts each on the jobs it’s best at.', 'engines'],
+  ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
   files: ['Which folders can Milo use?', 'Milo only sees the folders you add here. Choose read only, or let Milo change files in them.', 'files'],
-  perms: ['Permissions', 'What Milo may do on this computer and on the web. You can change any of this later in Settings.', 'web'],
-  accounts: ['Hook up your accounts', 'GitHub, Google Drive, Gmail, Calendar, Slack and 100+ more. Connect the ones you use.', 'connectors'],
-  phone: ['Milo on your phone', 'Scan the code with your phone’s camera. Your phone talks to this computer, encrypted end to end.', 'phone'],
+  perms: ['Permissions', 'Turn on what you want. Everything else can wait.', 'web'],
+  accounts: ['Connect your accounts', 'The most popular ones. 100+ more are in Settings › Connectors.', 'connectors'],
+  phone: ['Milo on your phone', 'Use Milo from your phone, anywhere. Optional.', 'phone'],
   voice: ['Milo’s voice', 'How Milo sounds, and how much it says out loud.', 'voice']
 };
 const suState = () => { const x = (S.user && S.user.setup) || {}; return { done: x.done || [], skipped: x.skipped || [], finished: !!x.finished }; };
@@ -499,6 +499,29 @@ async function deskPermsHtml() {
     ${D ? '' : '<span class="muted small" style="margin-top:6px">Open Milo from its app (not the browser) to set the rest of these.</span>'}</section>`;
 }
 
+async function suAiHtml() {
+  const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
+  let inst = null; try { inst = await api('/api/install'); } catch {}
+  const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', gemini: 'Free with a Google account', agy: 'Free with a Google account' };
+  const tile = (k) => { const c = e.cli[k]; if (!c) return ''; const run = inst && inst.tools[k] && inst.tools[k].job && inst.tools[k].job.status === 'running';
+    return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed ? `<span class="tag okc">✓ FOUND</span><button class="btn2 sm" data-act="tool-login" data-v="${k}">Sign in</button>` : run ? '<span class="mono small" style="color:var(--b)">INSTALLING…</span>' : toolBtn(inst, k, 'Install')}</span></div>`; };
+  const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length;
+  return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Sign in</b> on the one you use, then Continue.</div>` : ''}
+    <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}</div>
+    <p class="muted small su-alt">No AI subscription? <a href="#/settings/local">Start free on this computer</a> or <a href="#/settings/engines">paste an API key</a>. <button class="link small" data-act="eng-refresh">Check again</button></p>`;
+}
+async function suAccountsHtml() {
+  const [e, sy, cn] = await Promise.all([engineChoices(), api('/api/sync').catch(() => ({})), api('/api/connections').catch(() => null)]);
+  const g = e.git || {}; const pre = (k) => cn && cn.presets.find((x) => x.key === k);
+  const tile = (name, what, on, btn) => `<div class="su-tile${on ? ' on' : ''}"><b>${name}</b><span class="muted small">${what}</span><span class="su-tact">${on ? '<span class="tag okc">✓ CONNECTED</span>' : btn}</span></div>`;
+  const mcp = (k, name, what) => { const x = pre(k); return tile(name, what, !!(x && x.added), cn ? `<button class="btn2 sm" data-act="conn-add" data-v="${k}" ${cn.ais.length ? '' : 'disabled title="Connect an AI first"'}>Connect</button>` : ''); };
+  return `<div class="su-tiles">
+    ${tile('GitHub', 'Backs up your code', !!g.ghUser, g.gh ? '<button class="btn2 sm" data-act="tool-login" data-v="gh">Sign in</button>' : '<a class="btn2 sm" href="#/settings/connectors" style="text-decoration:none;display:inline-flex;align-items:center">Set up</a>')}
+    ${tile('Google Drive', 'Projects on every computer', !!sy.root, '<a class="btn2 sm" href="#/settings/sync" style="text-decoration:none;display:inline-flex;align-items:center">Set up</a>')}
+    ${mcp('gmail', 'Gmail', 'Find and draft email')}${mcp('gcal', 'Google Calendar', 'See and add events')}${mcp('slack', 'Slack', 'Read and draft messages')}${mcp('notion', 'Notion', 'Read and write pages')}
+  </div>${cn && !cn.ais.length ? '<p class="muted small su-alt">Connect an AI first (step 3): it’s what signs in to these.</p>' : ''}`;
+}
+
 async function renderSetup(key) {
   if (REMOTE) { go('home'); return; }
   const hp = document.getElementById('miloHelper'); if (hp) hp.remove(); // the corner orb would sit on the buttons
@@ -516,10 +539,9 @@ async function renderSetup(key) {
     try {
       if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
       if (key !== 'ai') S.suFound = '';
-      body = key === 'perms' ? (await deskPermsHtml()) + stripSettings(await vSettings('web')) : stripSettings(await vSettings(SU_INFO[key][2]));
+      body = key === 'ai' ? await suAiHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : stripSettings(await vSettings(SU_INFO[key][2]));
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
-    if (key === 'ai') body = `<section class="pn col" style="gap:6px;border-color:color-mix(in srgb,var(--a) 40%,transparent)"><span class="lb okc">ALREADY HAVE SOME?</span><span class="small">Milo looks for Claude Code, Codex, Gemini CLI and Antigravity on this computer by itself. Anything it finds shows as <b class="okc">✓ INSTALLED</b>. Installed one just now? Press <b>Check again</b>.</span><span class="muted small">The Claude and ChatGPT desktop apps are different from these. <b>Install</b> adds the version Milo can work with, and <b>Sign in</b> uses the same plan you already pay for. Nothing extra to buy.</span></section>` + body;
   }
   const scroll = document.querySelector('.su-main') ? document.querySelector('.su-main').scrollTop : 0;
   $app.innerHTML = suFrame(key, h(title), h(sub), body, foot);
@@ -540,20 +562,13 @@ async function suMark(key, how) {
 function renderOnboarding() {
   if (!OBL) langSelect('langSel', userLang()).then((x) => { OBL = x; if (S.ob && S.ob.step === 0) renderOnboarding(); });
   const o = S.ob;
-  const titles = ['Welcome to ' + sysName(), 'What do you already have?', 'A few preferences', 'Your Milo folder'];
-  const subs = ['Two quick questions so ' + sysName() + ' fits how you work.', 'Check everything you use. You’ll connect them in one guided step.', 'You can change all of this later in Settings.', 'Where your work lives, and what Milo’s own AI may do. Change it any time in Settings › Permissions.'];
+  const titles = ['Welcome to ' + sysName(), 'Your Milo folder'];
+  const subs = ['Let’s get you set up. It takes about two minutes, and you can skip anything.', 'One folder where everything Milo makes is saved. Milo can only touch folders you give it.'];
   let body = '';
-  if (o.step === 0) body = `<div class="field"><label class="lb" for="langSel">LANGUAGE</label>${OBL || ''}</div><div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp" data-ob="name" value="${h(o.name)}" placeholder="Your first name"></div>
-    <div class="field"><span class="lb">WHAT WILL YOU USE IT FOR? PICK ANY</span><div class="tabs">${USES.map((u) => `<button type="button" class="chip${o.uses.includes(u) ? ' on' : ''}" aria-pressed="${o.uses.includes(u)}" data-act="ob-use" data-v="${h(u)}">${h(u)}</button>`).join('')}</div></div>`;
-  if (o.step === 1) body = Object.entries(HAVE).map(([g, list]) => `<span class="lb">${h(g)}</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px">${list.map((x, i) => { const id = 'hv-' + g.replace(/\W/g, '') + i; const on = o.have.includes(x); return `<label class="check${on ? ' on' : ''}" for="${id}"><input type="checkbox" id="${id}" data-act="ob-have" data-v="${h(x)}" ${on ? 'checked' : ''}>${h(x)}</label>`; }).join('')}</div>`).join('') + `<span class="mono small okc">${o.have.length} SELECTED</span>`;
-  if (o.step === 2) {
-    const ch = (key, opts) => `<div class="tabs">${opts.map(([v, l]) => `<button type="button" class="chip${o.prefs[key] === v ? ' on' : ''}" aria-pressed="${o.prefs[key] === v}" data-act="ob-pref" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
-    body = `<div class="field"><span class="lb">HOW SHOULD I TALK TO YOU?</span>${ch('style', [['short', 'Short and simple'], ['detailed', 'More detail']])}</div>
-    <div class="field"><span class="lb">HOW MUCH SHOULD I DO ON MY OWN?</span>${ch('autonomy', [['ask', 'Ask me first'], ['suggest', 'Suggest, I approve'], ['auto', 'Just do it']])}</div>
-    <div class="field"><span class="lb">YOUR DEFAULT ENGINE</span>${ch('defaultEngine', [['claude', 'Claude Code'], ['codex', 'Codex']])}</div>
-    <div class="card"><span class="lb okc">WHERE YOUR DATA LIVES</span><span class="muted small">Everything runs and is saved on this computer: chats, projects, keys, reports and usage.</span></div>`;
-  }
-  if (o.step === 3) body = permsForm(o, true);
+  if (o.step === 0) body = `<div class="su-simple"><div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp su-big" data-ob="name" value="${h(o.name)}" placeholder="Your first name" autofocus></div>
+    <div class="field"><label class="lb" for="langSel">LANGUAGE</label>${OBL || ''}</div></div>`;
+  if (o.step === 1) body = `<div class="su-simple"><label class="su-choice${o.makeHome ? ' on' : ''}"><input type="checkbox" ${o.makeHome ? 'checked' : ''} data-act="ob-home"><span><b>Make a Milo folder</b> <span class="tag okc">RECOMMENDED</span><br><span class="muted small">Projects, research and anything Milo makes are saved here.</span></span></label>
+    ${o.makeHome ? `<div class="field"><label class="lb" for="obh">WHERE</label><input id="obh" class="inp mono" data-ob="home" value="${h(o.home || '')}"></div>` : ''}</div>`;
   const k = SU_OB[o.step];
   $app.innerHTML = suFrame(k, h(titles[o.step]), h(subs[o.step]), body, suFoot(o.step > 0 ? 'ob-back' : '', 'ob-skip', 'ob-next'));
 }
@@ -2368,8 +2383,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'ob-next') {
       const nm = document.querySelector('[data-ob=name]'); if (nm) S.ob.name = nm.value;
       const hp = document.querySelector('[data-ob=home]'); if (hp) S.ob.home = hp.value;
-      if (S.ob.step === 2 && !S.ob.homeSuggest) { try { const pr = await api('/api/perms'); S.ob.homeSuggest = pr.suggest; S.ob.parts = pr.parts; if (!S.ob.home) S.ob.home = pr.home || pr.suggest; } catch {} }
-      if (S.ob.step < 3) { S.ob.step++; renderOnboarding(); return; }
+      if (S.ob.step === 0 && !S.ob.homeSuggest) { try { const pr = await api('/api/perms'); S.ob.homeSuggest = pr.suggest; S.ob.parts = pr.parts; if (!S.ob.home) S.ob.home = pr.home || pr.suggest; } catch {} }
+      if (S.ob.step < 1) { S.ob.step++; renderOnboarding(); return; }
       let r;
       const skipped = S.ob.skipped.filter((x) => SU_OB.includes(x)), done = SU_OB.filter((x) => !skipped.includes(x));
       try { r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs, perms: S.ob.perms, home: S.ob.makeHome && !skipped.includes('home') ? S.ob.home : '', done, skipped } }); } catch (e) { toast(e.message); return; }

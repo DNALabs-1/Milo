@@ -550,3 +550,26 @@ button.aicard{background:transparent;color:inherit;font:inherit}.aicard .tag{max
 .su-ready{display:flex;flex-direction:column;gap:18px;align-items:center;padding:34px}
 .su-later{padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)}
 @media (max-width:820px){.setup{flex-direction:column}.su-rail{position:static;height:auto;flex:none;padding:18px}.su-steps{flex-direction:row;overflow-x:auto;gap:6px}.su-lab{display:none}.su-steps li.cur .su-lab{display:flex}.su-note{display:none}.su-main{max-height:none}.su-head,.su-body,.su-foot{padding-left:18px;padding-right:18px}.su-head{padding-top:22px}}
+/* setup, simpler */
+.su-simple{display:flex;flex-direction:column;gap:18px;max-width:520px}
+.su-big{font-size:18px;min-height:52px}
+.su-choice{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:16px;border:1px solid color-mix(in srgb,var(--a) 18%,transparent);background:var(--panel);cursor:pointer;line-height:1.5}
+.su-choice.on{border-color:color-mix(in srgb,var(--a) 55%,transparent)}.su-choice input{margin-top:5px;accent-color:var(--a);width:18px;height:18px}
+.su-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;max-width:760px}
+.su-tile{display:flex;flex-direction:column;gap:4px;padding:18px;border-radius:16px;border:1px solid color-mix(in srgb,var(--a) 15%,transparent);background:var(--panel);min-height:132px}
+.su-tile b{font-family:"Space Grotesk",sans-serif;font-size:17px;font-weight:500;color:#E9FFFB}
+.su-tile.on{border-color:color-mix(in srgb,var(--a) 55%,transparent);background:color-mix(in srgb,var(--a) 6%,var(--panel))}
+.su-tact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:10px}
+.su-good{padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--a) 10%,transparent);color:var(--ink);max-width:760px}
+.su-alt{margin:4px 0 0;max-width:760px}
+/* Milo's own window: dark title bar */
+#miloTitlebar{position:fixed;top:0;left:0;right:0;height:36px;z-index:10000;display:flex;align-items:center;gap:8px;padding:0 14px;background:#04080B;border-bottom:1px solid color-mix(in srgb,var(--a) 10%,transparent);-webkit-app-region:drag;user-select:none;font:500 12px Inter,system-ui,sans-serif;color:var(--mut);letter-spacing:.02em}
+#miloTitlebar img{width:16px;height:16px}
+html.mac #miloTitlebar{padding-left:84px}
+html.tb body{padding-top:36px;box-sizing:border-box}
+html.tb .setup{min-height:calc(100vh - 36px)}
+html.tb .su-rail{top:36px;height:calc(100vh - 36px)}
+html.tb .su-main{max-height:calc(100vh - 36px)}
+html.tb .landing{min-height:calc(100vh - 36px)}
+html.tb nav.side{top:56px;max-height:calc(100vh - 76px)}
+html.tb .overlay{top:36px}

@@ -2,7 +2,7 @@
 // then shows Milo in its own window. Closing the window keeps Milo running in the tray / menu bar so your
 // phone and scheduled jobs keep working; "Quit Milo" stops everything.
 // Started by the Milo app (Mac) or the Milo shortcut (Windows). It only ever talks to Milo on this computer.
-const { app, BrowserWindow, Tray, Menu, shell, ipcMain, nativeImage, session, desktopCapturer, systemPreferences, dialog, Notification } = require('electron');
+const { app, BrowserWindow, nativeTheme, Tray, Menu, shell, ipcMain, nativeImage, session, desktopCapturer, systemPreferences, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const MAC = process.platform === 'darwin', WIN = process.platform === 'win32';
 const arg = (k) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : ''; };
 app.setName('Milo');
+nativeTheme.themeSource = 'dark'; // dark window frames and menus everywhere
 app.setPath('userData', path.join(app.getPath('appData'), 'Milo', 'window'));
 if (WIN) app.setAppUserModelId('app.milo.desktop');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
@@ -101,7 +102,8 @@ function openMain() {
   const s = loadState();
   win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 880, minHeight: 600, ...(s.bounds || {}), show: false, title: 'Milo', icon: ICON,
-    backgroundColor: '#04080B', autoHideMenuBar: true, ...(MAC ? { titleBarStyle: 'default' } : {}),
+    backgroundColor: '#04080B', autoHideMenuBar: true,
+    ...(MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 11 } } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#04080B', symbolColor: '#B5D9D4', height: 35 } }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: true }
   });
   if (s.max) win.maximize();
