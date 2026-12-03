@@ -86,13 +86,14 @@ end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeU
 end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
 const zipBuf = Buffer.concat([...local, cd, end]);
 fs.writeFileSync(path.join(OUT, 'download/milo.zip'), zipBuf);
+fs.writeFileSync(path.join(OUT, `download/milo-${JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version}.zip`), zipBuf); // a name per version, so a notice and its download always match
 // Update notice that installed copies check: version, fingerprint and what's new.
 {
   const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
   let notes = [];
   try { notes = JSON.parse(fs.readFileSync(path.join(ROOT, 'release-notes.json'), 'utf8'))[version] || []; } catch {}
   const sha256 = (await import('node:crypto')).createHash('sha256').update(zipBuf).digest('hex');
-  const feed = { version, url: '/download/milo.zip', sha256, size: zipBuf.length, notes, date: new Date().toISOString().slice(0, 10) };
+  const feed = { version, url: `/download/milo-${version}.zip`, sha256, size: zipBuf.length, notes, date: new Date().toISOString().slice(0, 10) };
   // Signed when the signing key is set on the build server (never stored in the repo).
   if (process.env.MILO_SIGN_KEY) {
     const crypto = await import('node:crypto');

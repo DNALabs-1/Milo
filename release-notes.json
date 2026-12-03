@@ -347,5 +347,8 @@
   ],
   "1.18.14": [
     "Phone menu fits the screen: it scrolls as one piece, and Settings and Help stay pinned at the bottom above the iPhone’s home bar."
+  ],
+  "1.18.15": [
+    "Fixed: an update could fail with “didn’t install” if a newer version came out after Milo last checked. Milo now checks for the newest version right before it downloads, and every version has its own download file."
   ]
 }
