@@ -1232,3 +1232,14 @@ html.classic.phoneapp,html.classic.phoneapp body{background:var(--cbg)}
   body{top:0;left:0;right:0;bottom:auto!important;height:100vh!important}
   nav.side{height:100vh!important;bottom:auto!important}
 }
+/* Home Screen app: sit the top bar lower, clear of the iPhone's blurred status-bar area */
+@media (max-width:700px){
+  html.standalone .topbar{padding-top:calc(16px + env(safe-area-inset-top))!important;min-height:64px}
+  html.standalone nav.side{padding-top:calc(24px + env(safe-area-inset-top))!important}
+  html.standalone .srchwrap{padding-top:calc(20px + env(safe-area-inset-top))}
+  html.standalone .a2hs,html.standalone #app>.landing{padding-top:calc(36px + env(safe-area-inset-top))}
+}
+@media (display-mode: standalone) and (max-width:700px){
+  .topbar{padding-top:calc(16px + env(safe-area-inset-top))!important;min-height:64px}
+  nav.side{padding-top:calc(24px + env(safe-area-inset-top))!important}
+}

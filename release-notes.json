@@ -324,5 +324,8 @@
   ],
   "1.18.7": [
     "Workers has its own icon (a little team), so it no longer looks like the menu button."
+  ],
+  "1.18.8": [
+    "Home Screen app: the top bar and menu sit a little lower, clear of the iPhone’s blurred status-bar area."
   ]
 }
