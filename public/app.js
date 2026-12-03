@@ -491,7 +491,8 @@ async function deskPermsHtml() {
     rows.push(row('Screen', 'So Milo can look at your screen when you ask “what’s this?”.', on(st.screen), '<button class="btn sm" data-act="dp-pane" data-v="screen">Open settings</button>'));
     rows.push(row('Control the computer', 'Only if you want Milo to click and type for you in other apps. Off is fine.', on(st.control), '<button class="btn sm" data-act="dp-control">Allow</button>'));
   }
-  const login = D ? `<label class="su-perm" style="cursor:pointer"><span class="su-pi" aria-hidden="true">${st.loginItem ? '✓' : ''}</span><span class="su-pt"><b>Start Milo with my computer</b><span class="muted small">Milo starts quietly in the ${mac ? 'menu bar' : 'tray'}, so your phone and scheduled jobs always work.</span></span><span class="su-pb"><input type="checkbox" class="su-switch" data-act="dp-login" ${st.loginItem ? 'checked' : ''} aria-label="Start Milo with my computer"></span></label>` : '';
+  let al = null; if (S.user.role === 'admin') { try { al = await api('/api/always'); } catch {} }
+  const login = al ? `<label class="su-perm" style="cursor:pointer"><span class="su-pi" aria-hidden="true">${al.autostart ? '✓' : ''}</span><span class="su-pt"><b>Start Milo with my computer</b><span class="muted small">Milo starts quietly${D ? ` in the ${mac ? 'menu bar' : 'tray'}` : ' in the background'}, so your phone and scheduled jobs always work.</span></span><span class="su-pb"><input type="checkbox" class="su-switch" data-act="dp-login" ${al.autostart ? 'checked' : ''} aria-label="Start Milo with my computer"></span></label>` : '';
   return `<section class="pn col" style="gap:4px"><div class="spread"><span class="lb okc">ON THIS COMPUTER</span><button class="link small" data-act="dp-check">Check again</button></div>
     ${rows.join('')}${login}
     ${D && mac ? '<span class="muted small" style="margin-top:6px">For Files, Screen and Control, your Mac opens System Settings: switch Milo on in the list. If Milo isn’t listed, press +, or drag Milo in from the window that “Show Milo” opens.</span>' : ''}
@@ -2360,7 +2361,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'dp-pane') { if (window.miloDesktop) await window.miloDesktop.openPane(d.v); }
     else if (a === 'dp-reveal') { if (window.miloDesktop) await window.miloDesktop.reveal(); }
     else if (a === 'dp-control') { if (window.miloDesktop) await window.miloDesktop.askControl(); setTimeout(() => render(true), 1500); }
-    else if (a === 'dp-login') { if (window.miloDesktop) { await window.miloDesktop.setLoginItem(b.checked); toast(b.checked ? 'Milo will start with your computer.' : 'Milo won’t start on its own.'); } }
+    else if (a === 'dp-login') { await api('/api/always', { method: 'POST', body: { autostart: b.checked } }); toast(b.checked ? 'Milo will start with your computer.' : 'Milo won’t start on its own.'); render(true); }
     else if (a === 'ob-next') {
       const nm = document.querySelector('[data-ob=name]'); if (nm) S.ob.name = nm.value;
       const hp = document.querySelector('[data-ob=home]'); if (hp) S.ob.home = hp.value;

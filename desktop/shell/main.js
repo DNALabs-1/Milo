@@ -31,7 +31,7 @@ const TOKEN = crypto.randomBytes(24).toString('hex');
 const VERSION = (() => { try { return require(path.join(APP_DIR, 'package.json')).version; } catch { return ''; } })();
 const LOG = path.join(app.getPath('userData'), 'milo.log');
 const STATE = path.join(app.getPath('userData'), 'window.json');
-const HIDDEN = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAsHidden;
+const HIDDEN = process.argv.includes('--hidden');
 let splash = null, win = null, tray = null, child = null, ours = false, quitting = false, toldTray = false, restarting = false;
 
 // ---------- helpers ----------
@@ -140,7 +140,6 @@ function makeTray() {
     tray.setToolTip('Milo');
     const menu = () => Menu.buildFromTemplate([
       { label: 'Open Milo', click: openMain },
-      { label: 'Start Milo when my computer starts', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked, openAsHidden: true }) },
       { type: 'separator' },
       { label: 'Quit Milo', click: () => app.quit() }
     ]);
