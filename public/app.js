@@ -288,7 +288,7 @@ async function remoteBoot() {
   RL = new Relay({ url: window.MILO_RELAY.url, key: window.MILO_RELAY.key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName });
   RL.onEvent((msg) => { if (!S.user || (msg.uid && msg.uid !== S.user.id)) return; onEvent(msg.type, msg.data); });
   RL.onStatus((on) => { const b = document.getElementById('linkdot'); if (b) b.className = on ? 'linkdot on' : 'linkdot'; if (on && S.wasOffline) { S.wasOffline = false; render(true); } if (!on) S.wasOffline = true; });
-  $app.innerHTML = `<section class="landing">${orb(180)}<span class="mono" style="color:var(--a);letter-spacing:.2em">CONNECTING TO YOUR COMPUTER<span class="caret">_</span></span></section>`;
+  $app.innerHTML = `<section class="landing bootscr">${orb(180)}<span class="mono" style="color:var(--a);letter-spacing:.2em">CONNECTING TO YOUR COMPUTER<span class="caret">_</span></span></section>`;
   try { await RL.init(); const hh = await RL.call({ t: 'hello' }, 10000); if (hh.sysName) document.title = hh.sysName;
     if (hh.computer) { LS.set('pairs', pairs().map((p) => p.channel === pair.channel ? { ...p, name: hh.computer, platform: hh.platform } : p)); }
     return true; }

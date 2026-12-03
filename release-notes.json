@@ -331,5 +331,8 @@
   "1.18.9": [
     "Phone settings look like iPhone settings: full-width rows, names on the left, an arrow on the right, grouped in cards.",
     "Home Screen app: the top bar sits lower again, clear of the iPhone’s blurred status-bar area, and stays solid while you scroll."
+  ],
+  "1.18.10": [
+    "Phone: the “Connecting to your computer” screen stays dark the whole time and no longer switches colours before Milo opens."
   ]
 }

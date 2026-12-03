@@ -1262,3 +1262,7 @@ html.classic.phoneapp,html.classic.phoneapp body{background:var(--cbg)}
   .topbar{box-shadow:0 -200px 0 200px var(--bg,#04080B)}
   html.classic .topbar{box-shadow:0 -200px 0 200px var(--cbg)}
 }
+/* the "connecting" screen always uses Milo's dark look, whatever look you picked, so it doesn't flash between colours */
+.bootscr,html.classic .bootscr{position:fixed!important;inset:0;z-index:400;margin:0!important;max-width:none!important;background:#04080B!important;color:#E6FFFB!important;--a:#5CFFE0;--b:#4CC9F0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+.bootscr .orb{--a:#5CFFE0;--b:#4CC9F0}
+.bootscr .mono{color:#5CFFE0!important}
