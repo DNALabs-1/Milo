@@ -189,5 +189,12 @@
     "Fixed: Ctrl and + / − now zoom in every version of Milo's window, and Ctrl + mouse wheel zooms too.",
     "Zoom works like any app now: zooming out shrinks everything and the page uses the extra room.",
     "Milo fills the whole window: the sidebar sits on the left edge at full height, like Claude."
+  ],
+  "1.9.7": [
+    "Every AI in Settings › Engines has a Connect button. Agents install and open their sign-in; key-based AIs open a two-step guide with a link to get your key.",
+    "Milo finds the Claude Code inside the Claude desktop app and the Codex agent inside the Codex app on Windows.",
+    "Each Milo belongs to one person. Sign-ups and shared logins are gone (working together will come through Cowork). Admin is now Updates & system.",
+    "The Settings list stays put while the page scrolls.",
+    "Sidebar: recent chats scroll inside it and nothing overlaps."
   ]
 }

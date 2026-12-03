@@ -130,7 +130,7 @@ async function api(req, res, url, user, token, preBody) {
   let r;
 
   if (p === '/api/state' && m === 'GET') {
-    return ok(res, { version: VERSION, owner: feedback.isOwner(), hasUsers: db.users.length > 0, registration: db.settings.registration, sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
+    return ok(res, { version: VERSION, owner: feedback.isOwner(), hasUsers: db.users.length > 0, registration: db.users.length > 0 ? 'closed' : 'open', sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
   }
   // ---- bring a Milo over from another computer (only on a fresh, empty Milo) ----
   if (p === '/api/transfer/bring' && m === 'POST') { if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); r = transfer.bring(b); if (r.error) return bad(res, r.error); store.log('', 'devices', `Brought this Milo over from ${r.from}`); return ok(res, r); }

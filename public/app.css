@@ -736,3 +736,12 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 @media (min-width:701px){nav.side{height:calc(100vh - 40px)}nav.side .sbchats{flex:1 1 auto;min-height:0}}
 /* the app fills the window: sidebar on the left edge, page uses the rest (like Claude) */
 @media (min-width:701px){.shell{max-width:none;margin:0}main>*{max-width:1500px;width:100%;margin-left:auto;margin-right:auto}}
+/* settings list: stays put while the page scrolls (no scrolling of its own); on short windows it simply scrolls with the page */
+.setnav{max-height:none;overflow:visible;padding-right:0}
+@media (max-height:860px){.setnav{position:static}}
+.aicard .aiact{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px}
+.aicard{display:flex;flex-direction:column;gap:4px}
+.keysteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;color:var(--ink2)}
+.keysteps li{padding-left:4px}.keysteps li span{display:block;margin-bottom:6px}
+@media (min-width:701px){nav.side>*{flex-shrink:0}nav.side .sbchats{flex:1 1 auto;min-height:60px;overflow-y:auto}}
+.aicard .aiact{flex-wrap:wrap}.aicard .aiact .btn,.aicard .aiact .btn2{white-space:nowrap}
