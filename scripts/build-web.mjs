@@ -106,5 +106,5 @@ fs.writeFileSync(path.join(OUT, 'download/milo.zip'), zipBuf);
   fs.writeFileSync(path.join(OUT, `download/files-${version}.json`), JSON.stringify({ version, files: fp }));
 }
 // The installers (built with scripts/build-installers.mjs on the release machine).
-for (const f of ['Milo-Setup.exe', 'Milo-mac.zip', 'installers.json']) if (fs.existsSync(path.join(ROOT, 'installers', f))) fs.copyFileSync(path.join(ROOT, 'installers', f), path.join(OUT, 'download', f));
+for (const f of ['Milo-Setup.exe', 'Milo-mac.zip', 'Milo.dmg', 'installers.json', 'dmg.json']) if (fs.existsSync(path.join(ROOT, 'installers', f))) fs.copyFileSync(path.join(ROOT, 'installers', f), path.join(OUT, 'download', f));
 console.log(`Built dist/ (${SITE ? 'new' : 'old'} landing page, ${files.length} files in the download).`);

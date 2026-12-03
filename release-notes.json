@@ -79,5 +79,14 @@
   "1.7.1": [
     "Real installers: a setup wizard for Windows and a Milo app for Mac, with no Node.js to install yourself.",
     "Quit Milo from Settings › Admin (and from the Start menu on Windows)."
+  ],
+  "1.8.0": [
+    "Milo opens in its own app window with a branded loading screen. No browser needed.",
+    "Guided setup: Welcome, your tools, preferences, Milo folder, AIs, folders, permissions, accounts, phone and voice. Every step has Skip for now, and you can pick it back up from Home or Settings.",
+    "Computer permissions in one place: notifications, microphone, Photos and files, screen, computer control and starting with your computer.",
+    "Closing the window keeps Milo running in the tray (Windows) or menu bar (Mac) so your phone and scheduled jobs keep working. Quit Milo stops everything.",
+    "Branded Windows installer and a Mac disk image: drag Milo into Applications, like other apps.",
+    "The desktop orb now uses Milo's app window, so there's nothing extra to download.",
+    "Fixed: Antigravity CLI now shows up in Settings › Engines."
   ]
 }

@@ -1,6 +1,9 @@
 // Builds the installers people download:
 //   installers/Milo-Setup.exe   Windows: a normal setup wizard (no admin needed). Needs `makensis` (NSIS).
 //   installers/Milo-mac.zip     Mac: Milo.app. Double-click the download and Milo.app appears.
+//   installers/Milo.dmg         Mac disk image (drag Milo into Applications). Made on a Mac by the
+//                               "Mac disk image" workflow from the Milo.app this script leaves with --mac-only.
+// Both open Milo in its own branded window (desktop/shell); the brand pictures are in installer/brand.
 // Both carry Milo's app files; the engine (Node.js) is fetched from nodejs.org on first install/open and
 // checked against its official fingerprint, which keeps the downloads tiny.
 // Run on the release machine: node scripts/build-installers.mjs   (build-web then publishes them).
@@ -13,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'installers');
 const TMP = path.join(ROOT, '.installer-build');
+const MAC_ONLY = process.argv.includes('--mac-only');
+const BRAND = path.join(ROOT, 'installer', 'brand');
 const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(TMP, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
 
@@ -28,17 +33,20 @@ const png = path.join(ROOT, 'web', 'icon-512.png');
 const py = (code) => { const r = spawnSync('python3', ['-c', code], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
 
 // ---------- Windows ----------
+if (!MAC_ONLY) {
 const W = path.join(TMP, 'win');
 copyApp(path.join(W, 'app'));
 for (const f of ['Milo.nsi', 'Milo.vbs', 'Quit Milo.vbs', 'setup-runtime.ps1']) {
   const txt = fs.readFileSync(path.join(ROOT, 'installer', 'windows', f), 'utf8').replace(/\r?\n/g, '\r\n'); // Windows line endings
   fs.writeFileSync(path.join(W, f), f.endsWith('.ps1') ? '﻿' + txt : txt);
 }
+for (const f of ['side.bmp', 'header.bmp']) fs.copyFileSync(path.join(BRAND, f), path.join(W, f));
 py(`from PIL import Image; Image.open(${JSON.stringify(png)}).save(${JSON.stringify(path.join(W, 'milo.ico'))}, sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])`);
 const exe = path.join(OUT, 'Milo-Setup.exe');
 const mk = spawnSync('makensis', ['-V2', `-DVERSION=${version}`, `-DOUT=${exe}`, 'Milo.nsi'], { cwd: W, encoding: 'utf8' });
 if (mk.status !== 0) throw new Error('makensis failed:\n' + mk.stdout + mk.stderr);
 console.log('Built', path.relative(ROOT, exe), Math.round(fs.statSync(exe).size / 1024) + ' KB');
+}
 
 // ---------- Mac ----------
 const entries = []; // [name in zip, data, mode]
@@ -49,8 +57,16 @@ entries.push([appRoot + 'PkgInfo', Buffer.from('APPL????'), 0o100644]);
 const icns = path.join(TMP, 'Milo.icns');
 py(`from PIL import Image; Image.open(${JSON.stringify(png)}).convert('RGBA').resize((1024,1024)).save(${JSON.stringify(icns)})`);
 entries.push([appRoot + 'Resources/Milo.icns', fs.readFileSync(icns), 0o100644]);
+entries.push([appRoot + 'Resources/splash.js', fs.readFileSync(path.join(ROOT, 'installer', 'mac', 'splash.js')), 0o100644]);
+entries.push([appRoot + 'Resources/milo.png', fs.readFileSync(png), 0o100644]);
 for (const r of files) entries.push([appRoot + 'Resources/app/' + r, fs.readFileSync(path.join(ROOT, r)), r.endsWith('.command') ? 0o100755 : 0o100644]);
 entries.push(['How to open Milo.txt', Buffer.from('Double-click Milo.app (or drag it into Applications first).\n\nThe first time, your Mac may say it can\'t check Milo. Then open System Settings › Privacy & Security, scroll down and click "Open Anyway" next to Milo. You only do this once.\n'), 0o100644]);
+if (MAC_ONLY) { // leave Milo.app as a folder for the disk image
+  const dir = path.join(TMP, 'mac');
+  for (const [nm, data, mode] of entries) { if (!nm.startsWith('Milo.app/')) continue; const f = path.join(dir, nm); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); fs.chmodSync(f, mode & 0o777); }
+  fs.copyFileSync(icns, path.join(TMP, 'Milo.icns'));
+  console.log('Milo.app ready in', path.relative(ROOT, dir)); process.exit(0);
+}
 const local = [], central = []; let offset = 0;
 const d = new Date(); const t = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dd = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
 for (const [nm, data, mode] of entries) {

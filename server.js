@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as store from './lib/store.js';
 import * as auth from './lib/auth.js';
@@ -103,7 +104,7 @@ async function engineSummary(userId, force) {
   await refreshLocal(force);
   const d = engines.detect(force);
   const custom = engines.listCustom();
-  return { cli: { claude: d.claude, codex: d.codex, gemini: d.gemini }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
+  return { cli: { claude: d.claude, codex: d.codex, agy: d.agy, gemini: d.gemini }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
 }
 
 function setupChecklist(user) {
@@ -152,7 +153,8 @@ async function api(req, res, url, user, token, preBody) {
 
   if (p === '/api/events' && m === 'GET') return events.attach(req, res, user.id);
   if (p === '/api/onboarding' && m === 'POST') {
-    prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; prof.onboarded = true; store.save();
+    prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; prof.onboarded = true;
+    prof.setup = { done: (b.done || []).map(String).slice(0, 20), skipped: (b.skipped || []).map(String).slice(0, 20), finished: false, at: new Date().toISOString() }; store.save();
     if (b.perms) web.setPerms(user.id, b.perms);
     if (b.home) { const hr = home.setup(user.id, b.home); if (hr.error) return bad(res, hr.error); } return ok(res, { user: auth.publicUser(user) });
   }
@@ -160,6 +162,10 @@ async function api(req, res, url, user, token, preBody) {
     if ('name' in b) prof.name = String(b.name).slice(0, 60);
     if (b.prefs) prof.prefs = { ...prof.prefs, ...b.prefs };
     if ('tourDone' in b) prof.tourDone = !!b.tourDone;
+    if (b.setup && typeof b.setup === 'object') { // the guided setup: which steps were done or skipped
+      const keys = (a) => (Array.isArray(a) ? a : []).map(String).filter((k) => /^[a-z]{2,12}$/.test(k)).slice(0, 20);
+      prof.setup = { done: keys(b.setup.done), skipped: keys(b.setup.skipped), finished: !!b.setup.finished, at: new Date().toISOString() };
+    }
     store.save(); return ok(res, { user: auth.publicUser(user) });
   }
   if (p === '/api/home' && m === 'GET') {
@@ -561,6 +567,12 @@ const server = http.createServer(async (req, res) => {
       // The desktop orb signs its requests with its own private key.
       const bkey = req.headers['x-milo-buddy'];
       if (bkey) { const bu = buddy.userFor(bkey); if (!bu) return send(res, 403, { error: 'Unknown desktop orb.' }); req.buddy = true; return await api(req, res, url, bu, ''); }
+      // Milo's own app window asks Milo to stop when you choose Quit (with the secret it started Milo with).
+      if (url.pathname === '/api/shell-quit' && req.method === 'POST') {
+        const t = String(req.headers['x-milo-shell'] || ''), want = process.env.MILO_SHELL_TOKEN || '';
+        if (!want || t.length !== want.length || !crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want))) return send(res, 403, { error: 'No.' });
+        store.saveNow(); send(res, 200, { ok: true }); setTimeout(() => { try { fs.rmSync(path.join(store.dataDir(), 'milo.pid'), { force: true }); } catch {} process.exit(0); }, 150); return;
+      }
       if (req.method !== 'GET' && req.headers['x-milo'] !== '1') return send(res, 403, { error: 'Bad request origin.' });
       const token = cookies(req).jsid;
       const user = auth.userFromToken(token);
@@ -652,3 +664,4 @@ server.on('error', (e) => {
   else { console.error(e); process.exit(1); }
 });
 process.on('SIGINT', () => { store.saveNow(); process.exit(0); });
+process.on('SIGTERM', () => { store.saveNow(); process.exit(0); });

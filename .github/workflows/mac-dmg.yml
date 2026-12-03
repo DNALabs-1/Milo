@@ -1,0 +1,41 @@
+# Makes Milo's Mac disk image (Milo.dmg) on a Mac whenever a new version's installers are built,
+# and adds it to installers/ so the website offers it.
+name: Mac disk image
+on:
+  push:
+    branches: [main]
+    paths: ['installers/installers.json', 'installer/mac/**', 'installer/brand/**', '.github/workflows/mac-dmg.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mac-dmg
+  cancel-in-progress: true
+jobs:
+  dmg:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: python3 -m pip install --break-system-packages --quiet dmgbuild pillow || python3 -m pip install --quiet dmgbuild pillow
+      - name: Milo.app
+        run: node scripts/build-installers.mjs --mac-only
+      - name: Seal the app
+        run: codesign --force --deep --sign - .installer-build/mac/Milo.app && codesign --verify --deep .installer-build/mac/Milo.app
+      - name: Disk image
+        run: |
+          python3 -m dmgbuild -s installer/mac/dmg-settings.py -D app=.installer-build/mac/Milo.app -D bg=installer/brand/dmg-bg.png -D icon=.installer-build/Milo.icns Milo installers/Milo.dmg
+          hdiutil verify installers/Milo.dmg
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/milo-dmg installers/Milo.dmg && ls -la /tmp/milo-dmg && hdiutil detach /tmp/milo-dmg
+      - name: Add it to the website
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "{\"version\":\"$V\",\"built\":\"$(date -u +%FT%TZ)\"}" > installers/dmg.json
+          git config user.name "Milo build"
+          git config user.email "build@milo.local"
+          git add installers/Milo.dmg installers/dmg.json
+          git commit -m "Mac disk image for Milo $V" || exit 0
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done

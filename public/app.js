@@ -13,7 +13,7 @@ let RL = null;
 const pairs = () => LS.get('pairs') || [];
 const activePair = () => { const ps = pairs(); return ps.find((p) => p.channel === LS.get('active')) || ps[0] || null; };
 const tokKey = () => 'token.' + ((activePair() || {}).channel || '');
-const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' }, home: '', makeHome: true, perms: { web: 'ask', saveResearch: true } }, tour: -1, es: null, liveRun: null, mic: null };
+const S = { meta: null, user: null, cache: {}, signup: { step: 'email', email: '', needInvite: false, delivery: '' }, ob: { step: 0, skipped: [], name: '', uses: [], have: [], prefs: { style: 'short', autonomy: 'ask', defaultEngine: 'claude' }, home: '', makeHome: true, perms: { web: 'ask', saveResearch: true } }, tour: -1, es: null, liveRun: null, mic: null };
 
 const THEMES = { cyan: ['Holo Cyan', '#5CFFE0', '#4CC9F0'], blue: ['Arc Blue', '#6CCBFF', '#8C9EFF'], green: ['Matrix Green', '#5CFF8A', '#B6FF5C'], ember: ['Ember', '#FFB547', '#FF7A59'], violet: ['Violet Pulse', '#C3A6FF', '#6EE7FF'] };
 const ENG_BASE = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', agy: 'Antigravity CLI' };
@@ -247,6 +247,7 @@ async function render(soft) {
   if (!S.user) return renderPublic(r);
   if (!S.user.onboarded) return renderOnboarding();
   const view = r[0] || 'home';
+  if (view === 'setup') return renderSetup(r[1] || 'ai');
   let html = '';
   try {
     if (view === 'home') html = await vHome();
@@ -443,10 +444,99 @@ function permsForm(o, onboarding) {
     <label class="row small" style="gap:8px;align-items:center"><input type="checkbox" ${p.saveResearch ? 'checked' : ''} data-act="perm-save" aria-pressed="${p.saveResearch}"> Keep a copy of every page it reads in Milo/Research, so you can check its sources</label></div>`;
 }
 let OBL = '';
+// ---------- guided setup: one branded walk-through, every step can be skipped ----------
+const SU = [['welcome', 'Welcome'], ['tools', 'Your tools'], ['prefs', 'Preferences'], ['home', 'Milo folder'], ['ai', 'Connect AIs'], ['files', 'Folders'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['phone', 'Your phone'], ['voice', 'Voice'], ['done', 'All set']];
+const SU_OB = ['welcome', 'tools', 'prefs', 'home']; // the first four come before Milo saves your profile
+const SU_INFO = {
+  ai: ['Connect your AIs', 'Sign in to the AIs you already pay for, or start free. Milo can use any of them, and puts each on the jobs it’s best at.', 'engines'],
+  files: ['Which folders can Milo use?', 'Milo only sees the folders you add here. Choose read only, or let Milo change files in them.', 'files'],
+  perms: ['Permissions', 'What Milo may do on this computer and on the web. You can change any of this later in Settings.', 'web'],
+  accounts: ['Hook up your accounts', 'GitHub, Google Drive, Gmail, Calendar, Slack and 100+ more. Connect the ones you use.', 'connectors'],
+  phone: ['Milo on your phone', 'Scan the code with your phone’s camera. Your phone talks to this computer, encrypted end to end.', 'phone'],
+  voice: ['Milo’s voice', 'How Milo sounds, and how much it says out loud.', 'voice']
+};
+const suState = () => { const x = (S.user && S.user.setup) || {}; return { done: x.done || [], skipped: x.skipped || [], finished: !!x.finished }; };
+const suKeys = () => SU.map((x) => x[0]).filter((k) => k !== 'phone' || (S.user.role === 'admin' && !REMOTE));
+function suFrame(key, title, sub, body, foot) {
+  const keys = suKeys(); const st = S.user && S.user.onboarded ? suState() : { done: SU_OB.slice(0, S.ob.step).filter((k) => !S.ob.skipped.includes(k)), skipped: S.ob.skipped };
+  const i = keys.indexOf(key);
+  const rail = SU.filter((x) => keys.includes(x[0])).map(([k, l], n) => {
+    const done = st.done.includes(k) && k !== key, skip = st.skipped.includes(k) && !st.done.includes(k) && k !== key, cur = k === key;
+    const link = S.user && S.user.onboarded && !SU_OB.includes(k);
+    const inner = `<span class="su-dot">${done ? '✓' : skip ? '–' : n + 1}</span><span class="su-lab">${h(l)}${skip ? '<em>Skipped</em>' : ''}</span>`;
+    return `<li class="${cur ? 'cur' : ''}${done ? ' done' : ''}${skip ? ' skip' : ''}">${link && !cur ? `<a href="#/setup/${k}">${inner}</a>` : inner}</li>`;
+  }).join('');
+  return `<div class="setup"><aside class="su-rail"><div class="su-brand">${orb(44, 'mini')}<span><b>${h(sysName())}</b><span class="lb">SETUP</span></span></div>
+    <div class="su-prog" aria-hidden="true"><i style="width:${Math.round((i + 1) / keys.length * 100)}%"></i></div>
+    <ol class="su-steps">${rail}</ol><span class="muted small su-note">Skip anything. You can come back to it any time from Settings.</span></aside>
+    <main class="su-main"><div class="su-head"><span class="lb okc">STEP ${i + 1} OF ${keys.length}</span><h1 class="h1">${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>
+    <div class="su-body col">${body}</div><div class="su-foot">${foot}</div></main></div>`;
+}
+const suFoot = (back, skip, next, nextLabel) => `${back ? `<button class="btn2" data-act="${back}">Back</button>` : '<span></span>'}<span class="grow"></span>${skip ? `<button class="btn2 su-skip" data-act="${skip}">Skip for now</button>` : ''}<button class="btn" data-act="${next}">${nextLabel || 'Continue'}</button>`;
+const stripSettings = (html) => html.replace(/^<h1 class="h1">Settings<\/h1><div class="tabs"[^]*?<\/div>/, '');
+
+async function deskPermsHtml() {
+  const D = window.miloDesktop; let st = null; try { st = D ? await D.status() : null; } catch {}
+  const mac = st ? st.platform === 'darwin' : /Mac/i.test(navigator.platform || navigator.userAgent);
+  let mic = st && st.mic; if (!mic && navigator.permissions) { try { mic = (await navigator.permissions.query({ name: 'microphone' })).state; } catch {} }
+  const notif = 'Notification' in window ? Notification.permission : 'unsupported';
+  const on = (x) => x === 'granted';
+  const row = (title, why, granted, btns) => `<div class="su-perm${granted ? ' on' : ''}"><span class="su-pi" aria-hidden="true">${granted ? '✓' : ''}</span><span class="su-pt"><b>${title}</b><span class="muted small">${why}</span></span><span class="su-pb">${granted ? '<span class="tag okc">ON</span>' : btns}</span></div>`;
+  const rows = [
+    row('Notifications', 'So Milo can tell you when a job finishes or something needs you.', on(notif), notif === 'denied' ? (D && st.panes.includes('notifications') ? '<button class="btn2 sm" data-act="dp-pane" data-v="notifications">Open settings</button>' : '<span class="small muted">Turned off for Milo. Turn it on in your computer’s settings.</span>') : '<button class="btn sm" data-act="dp-notify">Allow</button>'),
+    row('Microphone', 'So you can talk to Milo. It only listens when you press the mic or say “Hey Milo”.', on(mic), mic === 'denied' && D && st.panes.includes('mic') ? '<button class="btn2 sm" data-act="dp-pane" data-v="mic">Open settings</button>' : '<button class="btn sm" data-act="dp-mic">Allow</button>')
+  ];
+  if (D && mac) {
+    rows.push(row('Files and Photos', 'Lets Milo read your Photos library and folders outside your Milo folder, when you ask it to (like finding every coffee photo).', on(st.files), '<button class="btn2 sm" data-act="dp-reveal">Show Milo</button><button class="btn sm" data-act="dp-pane" data-v="files">Open settings</button>'));
+    rows.push(row('Screen', 'So Milo can look at your screen when you ask “what’s this?”.', on(st.screen), '<button class="btn sm" data-act="dp-pane" data-v="screen">Open settings</button>'));
+    rows.push(row('Control the computer', 'Only if you want Milo to click and type for you in other apps. Off is fine.', on(st.control), '<button class="btn sm" data-act="dp-control">Allow</button>'));
+  }
+  const login = D ? `<label class="su-perm" style="cursor:pointer"><span class="su-pi" aria-hidden="true">${st.loginItem ? '✓' : ''}</span><span class="su-pt"><b>Start Milo with my computer</b><span class="muted small">Milo starts quietly in the ${mac ? 'menu bar' : 'tray'}, so your phone and scheduled jobs always work.</span></span><span class="su-pb"><input type="checkbox" class="su-switch" data-act="dp-login" ${st.loginItem ? 'checked' : ''} aria-label="Start Milo with my computer"></span></label>` : '';
+  return `<section class="pn col" style="gap:4px"><div class="spread"><span class="lb okc">ON THIS COMPUTER</span><button class="link small" data-act="dp-check">Check again</button></div>
+    ${rows.join('')}${login}
+    ${D && mac ? '<span class="muted small" style="margin-top:6px">For Files, Screen and Control, your Mac opens System Settings: switch Milo on in the list. If Milo isn’t listed, press +, or drag Milo in from the window that “Show Milo” opens.</span>' : ''}
+    ${D ? '' : '<span class="muted small" style="margin-top:6px">Open Milo from its app (not the browser) to set the rest of these.</span>'}</section>`;
+}
+
+async function renderSetup(key) {
+  if (REMOTE) { go('home'); return; }
+  const hp = document.getElementById('miloHelper'); if (hp) hp.remove(); // the corner orb would sit on the buttons
+  const keys = suKeys(); if (!keys.includes(key) || SU_OB.includes(key)) key = 'ai';
+  const i = keys.indexOf(key); const prev = keys[i - 1] && !SU_OB.includes(keys[i - 1]) ? keys[i - 1] : '';
+  let body = '', title, sub, foot;
+  if (key === 'done') {
+    const st = suState(); const later = keys.filter((k) => !SU_OB.includes(k) && k !== 'done' && st.skipped.includes(k) && !st.done.includes(k));
+    title = 'You’re all set'; sub = later.length ? 'Milo is ready. You skipped a few things: they’re waiting here whenever you want them.' : 'Milo is ready to work.';
+    body = `<section class="pn su-ready"><div style="margin:0 auto">${orb(130)}</div><p class="say" style="text-align:center">Ask anything in the bar at the top, start a project, or just say “Hey Milo”.</p></section>
+      ${later.length ? `<section class="pn col" style="gap:6px"><span class="lb">SKIPPED FOR NOW</span>${later.map((k) => `<div class="spread su-later"><span>${h(SU.find((x) => x[0] === k)[1])}</span><a class="btn2 sm" href="#/setup/${k}" style="text-decoration:none;display:inline-flex;align-items:center">Set it up</a></div>`).join('')}</section>` : ''}`;
+    foot = suFoot(prev ? 'su-back' : '', '', 'su-finish', 'Open Milo');
+  } else {
+    [title, sub] = SU_INFO[key];
+    try {
+      body = key === 'perms' ? (await deskPermsHtml()) + stripSettings(await vSettings('web')) : stripSettings(await vSettings(SU_INFO[key][2]));
+    } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
+    foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
+  }
+  const scroll = document.querySelector('.su-main') ? document.querySelector('.su-main').scrollTop : 0;
+  $app.innerHTML = suFrame(key, h(title), h(sub), body, foot);
+  $app.querySelector('.su-foot').dataset.k = key;
+  const m = document.querySelector('.su-main'); if (m && S.suKey === key) m.scrollTop = scroll; S.suKey = key;
+  if (I18N.lang() !== userLang()) I18N.set(userLang());
+}
+async function suMark(key, how) {
+  const st = suState(); const keys = suKeys();
+  if (how === 'done') { st.done = [...new Set([...st.done, key])]; st.skipped = st.skipped.filter((k) => k !== key); }
+  if (how === 'skip' && !st.done.includes(key)) st.skipped = [...new Set([...st.skipped, key])];
+  if (how === 'finish') st.finished = true;
+  try { const r = await api('/api/profile', { method: 'POST', body: { setup: st } }); S.user = r.user; } catch {}
+  if (how === 'finish') { go('home'); return; }
+  const next = keys[keys.indexOf(key) + 1] || 'done'; go('setup/' + next);
+}
+
 function renderOnboarding() {
   if (!OBL) langSelect('langSel', userLang()).then((x) => { OBL = x; if (S.ob && S.ob.step === 0) renderOnboarding(); });
   const o = S.ob;
-  const titles = ['Let’s get you set up', 'What do you already have?', 'A few preferences', 'Your Milo folder and permissions'];
+  const titles = ['Welcome to ' + sysName(), 'What do you already have?', 'A few preferences', 'Your Milo folder'];
   const subs = ['Two quick questions so ' + sysName() + ' fits how you work.', 'Check everything you use. You’ll connect them in one guided step.', 'You can change all of this later in Settings.', 'Where your work lives, and what Milo’s own AI may do. Change it any time in Settings › Permissions.'];
   let body = '';
   if (o.step === 0) body = `<div class="field"><label class="lb" for="langSel">LANGUAGE</label>${OBL || ''}</div><div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp" data-ob="name" value="${h(o.name)}" placeholder="Your first name"></div>
@@ -460,12 +550,8 @@ function renderOnboarding() {
     <div class="card"><span class="lb okc">WHERE YOUR DATA LIVES</span><span class="muted small">Everything runs and is saved on this computer: chats, projects, keys, reports and usage.</span></div>`;
   }
   if (o.step === 3) body = permsForm(o, true);
-  $app.innerHTML = `<div style="padding:20px"><section class="pn authbox" style="max-width:760px">
-  <div class="dots" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<span class="${i <= o.step ? 'on' : ''}"></span>`).join('')}</div>
-  <h1 class="h1">${titles[o.step]}</h1><p class="muted" style="margin:0">${subs[o.step]}</p>
-  <div class="col" style="gap:14px">${body}</div>
-  <div class="spread">${o.step > 0 ? '<button class="btn2" data-act="ob-back">Back</button>' : '<span></span>'}<button class="btn" data-act="ob-next">${o.step === 3 ? 'Finish' : 'Continue'}</button></div>
-  </section></div>`;
+  const k = SU_OB[o.step];
+  $app.innerHTML = suFrame(k, h(titles[o.step]), h(subs[o.step]), body, suFoot(o.step > 0 ? 'ob-back' : '', 'ob-skip', 'ob-next'));
 }
 
 // ---------- tour ----------
@@ -507,7 +593,9 @@ async function vHome() {
   const talkCard = REMOTE ? `<a href="#/talk" class="pn" style="display:flex;align-items:center;gap:18px;text-decoration:none;color:var(--ink);border-color:color-mix(in srgb,var(--a) 45%,transparent)">${orb(64, 'mini')}<span><b style="font-size:18px">Talk to ${h(sysName())}</b><br><span class="muted small">Your phone becomes the microphone. Your computer answers out loud.</span></span></a>`
     : `<section class="pn spread" style="gap:14px"><span style="display:flex;gap:14px;align-items:center">${orb(44, 'mini')}<span><b>Talk mode</b><br><span class="muted small">Open ${h(sysName())} on your phone and press <b>Talk</b>. Your phone becomes the mic, and this computer shows and speaks the answers. Or try it here.</span></span></span><a href="#/talk" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">Open talk mode</a></section>`;
   if (SHARED && !S.cache.shared) { S.cache.shared = true; setTimeout(shareToMilo, 0); }
-  return `${installCard()}${free}<section class="pn" style="padding:26px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;background:radial-gradient(circle at 16% 50%,color-mix(in srgb,var(--a) 12%,transparent),var(--panel) 50%)">
+  const su = S.user.setup; const suLeft = su && !su.finished && !REMOTE;
+  const suCard = suLeft ? `<section class="pn spread" style="gap:14px;border-color:color-mix(in srgb,var(--a) 45%,transparent)"><span style="display:flex;gap:14px;align-items:center">${orb(40, 'mini')}<span><b>Finish setting up ${h(sysName())}</b><br><span class="muted small">${(su.skipped || []).length ? `${su.skipped.length} step${su.skipped.length === 1 ? '' : 's'} skipped for now. Pick up where you left off.` : 'Pick up where you left off.'}</span></span></span><a href="#/setup/${(su.skipped || []).find((k) => !SU_OB.includes(k)) || 'ai'}" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Continue setup</a></section>` : '';
+  return `${suCard}${installCard()}${free}<section class="pn" style="padding:26px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;background:radial-gradient(circle at 16% 50%,color-mix(in srgb,var(--a) 12%,transparent),var(--panel) 50%)">
   <div style="margin:0 auto">${orb(170)}</div>
   <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:14px"><span class="lb">BRIEFING</span><p class="say" style="font-size:24px">${say}</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a><a href="#/chats" class="btn2" style="display:inline-flex;align-items:center;text-decoration:none">Start a chat</a></div></div></section>
@@ -1625,6 +1713,7 @@ async function vSettings(tab) {
     <div class="field"><label class="lb" for="as">ANSWER STYLE</label><select id="as" name="style" class="inp"><option value="short" ${pr.style !== 'detailed' ? 'selected' : ''}>Short and simple</option><option value="detailed" ${pr.style === 'detailed' ? 'selected' : ''}>More detail</option></select></div>
     <div><button class="btn">Save</button></div></form></section>
     <section class="pn col" style="max-width:720px"><span class="lb">PASSWORD</span><form data-form="chpw" class="col" style="gap:12px"><div class="field"><label class="lb" for="op">CURRENT PASSWORD</label><input id="op" name="old" type="password" class="inp" autocomplete="current-password"></div><div class="field"><label class="lb" for="np">NEW PASSWORD</label><input id="np" name="password" type="password" class="inp" autocomplete="new-password" minlength="8"></div><div class="err" id="formErr"></div><div><button class="btn2">Change password</button></div></form></section>
+    ${REMOTE ? '' : `<section class="pn spread" style="max-width:720px"><span><span class="lb">GUIDED SETUP</span><br><span class="muted small">Walk through AIs, folders, permissions, accounts, phone and voice again.</span></span><a href="#/setup/ai" class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none">Run setup again</a></section>`}
     <div><button class="btn2" data-act="logout">Sign out</button></div>`;
   } else if (tab === 'engines') {
     const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
@@ -1639,7 +1728,7 @@ async function vSettings(tab) {
     <section class="pn col" style="gap:10px"><span class="lb okc">EVERY AI ${h(sysName().toUpperCase())} WORKS WITH</span><span class="muted small">Green tags are free or have a free tier. Connect as many as you like: ${h(sysName())} can put each one on the jobs it’s best at (see the Playbook).</span>
     <div class="aicat">${MORE_AIS.map(([n, pay, w]) => { const on = e.list.some((x) => x.name.toLowerCase().startsWith(n.toLowerCase().split(' (')[0].replace(' key', '').replace('google ai studio', 'google ai'))) || (n === 'Local models' && e.list.some((x) => x.kind === 'local')); return `<div class="aicard${on ? ' on' : ''}"><b>${h(n)}${on ? ' <span class="okc">✓</span>' : ''}</b><span class="muted small">${h(w)}</span>${payTag(pay)}</div>`; }).join('')}</div></section>
     <section class="pn col"><span class="lb okc">AI AGENTS ON THIS COMPUTER</span><span class="muted small">They work inside your project folders on the plans you already pay for: read and edit files, run commands and, if you allow it, control the computer.</span>
-    <div class="grid">${['claude', 'codex', 'agy', 'gemini'].map(agentCard).join('')}</div></section>
+    <div class="grid">${['claude', 'codex', 'agy', 'gemini'].filter((k) => e.cli[k]).map(agentCard).join('')}</div></section>
     <section class="pn col"><span class="lb okc">ANY OTHER COMMAND-LINE AI</span><span class="muted small">${h(sysName())} looks for Aider, OpenCode, GitHub Copilot CLI, Cursor Agent, Qwen Code, Goose, Amp and Crush. You can also add any tool that takes a prompt.</span>
     ${e.extras.length ? `<div class="col" style="gap:8px">${e.extras.map((x) => `<div class="spread card" style="flex-direction:row"><span><b>Found: ${h(x.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(x.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn sm" data-act="custom-add" data-n="${h(x.name)}" data-v="${h(x.template)}">Add as engine</button>` : ''}</div>`).join('')}</div>` : ''}
     ${e.custom.length ? e.custom.map((c) => `<div class="spread" style="padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(c.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(c.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn-danger" data-act="custom-del" data-id="${h(c.id)}">Remove</button>` : ''}</div>`).join('') : ''}
@@ -2261,14 +2350,26 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'ob-home') { const hp = document.querySelector('[data-ob=home]'); if (hp) S.ob.home = hp.value; S.ob.makeHome = !S.ob.makeHome; renderOnboarding(); }
     else if (a === 'home-make') { const hp = document.getElementById('homePath'); try { const r = await api('/api/milo-folder', { method: 'POST', body: { path: hp ? hp.value : '' } }); toast('Milo folder ready at ' + r.home); S.user.prefs = { ...(S.user.prefs || {}), home: r.home }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'ob-back') { S.ob.step--; renderOnboarding(); }
+    else if (a === 'ob-skip') { const k = SU_OB[S.ob.step]; if (!S.ob.skipped.includes(k)) S.ob.skipped.push(k); document.querySelector('[data-act=ob-next]').click(); return; }
+    else if (a === 'su-next' || a === 'su-skip') { b.disabled = true; await suMark(b.closest('.su-foot').dataset.k, a === 'su-next' ? 'done' : 'skip'); }
+    else if (a === 'su-back') { const keys = suKeys(); const k = b.closest('.su-foot').dataset.k; go('setup/' + keys[Math.max(0, keys.indexOf(k) - 1)]); }
+    else if (a === 'su-finish') { await suMark('done', 'finish'); }
+    else if (a === 'dp-check') render(true);
+    else if (a === 'dp-notify') { const r = await Notification.requestPermission(); if (r === 'granted') { if (window.miloDesktop) window.miloDesktop.notify(sysName(), 'Notifications are on.'); else new Notification(sysName(), { body: 'Notifications are on.' }); } render(true); }
+    else if (a === 'dp-mic') { try { if (window.miloDesktop) await window.miloDesktop.askMic(); const ms = await navigator.mediaDevices.getUserMedia({ audio: true }); ms.getTracks().forEach((t) => t.stop()); toast('Microphone is on.'); } catch { toast('The microphone wasn’t allowed. You can turn it on in your computer’s settings.'); } render(true); }
+    else if (a === 'dp-pane') { if (window.miloDesktop) await window.miloDesktop.openPane(d.v); }
+    else if (a === 'dp-reveal') { if (window.miloDesktop) await window.miloDesktop.reveal(); }
+    else if (a === 'dp-control') { if (window.miloDesktop) await window.miloDesktop.askControl(); setTimeout(() => render(true), 1500); }
+    else if (a === 'dp-login') { if (window.miloDesktop) { await window.miloDesktop.setLoginItem(b.checked); toast(b.checked ? 'Milo will start with your computer.' : 'Milo won’t start on its own.'); } }
     else if (a === 'ob-next') {
       const nm = document.querySelector('[data-ob=name]'); if (nm) S.ob.name = nm.value;
       const hp = document.querySelector('[data-ob=home]'); if (hp) S.ob.home = hp.value;
       if (S.ob.step === 2 && !S.ob.homeSuggest) { try { const pr = await api('/api/perms'); S.ob.homeSuggest = pr.suggest; S.ob.parts = pr.parts; if (!S.ob.home) S.ob.home = pr.home || pr.suggest; } catch {} }
       if (S.ob.step < 3) { S.ob.step++; renderOnboarding(); return; }
       let r;
-      try { r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs, perms: S.ob.perms, home: S.ob.makeHome ? S.ob.home : '' } }); } catch (e) { toast(e.message); return; }
-      S.user = r.user; location.hash = '/home'; render();
+      const skipped = S.ob.skipped.filter((x) => SU_OB.includes(x)), done = SU_OB.filter((x) => !skipped.includes(x));
+      try { r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs, perms: S.ob.perms, home: S.ob.makeHome && !skipped.includes('home') ? S.ob.home : '', done, skipped } }); } catch (e) { toast(e.message); return; }
+      S.user = r.user; location.hash = REMOTE ? '/home' : '/setup/ai'; render();
     }
     else if (a === 'tour-next') tourGo(S.tour + 1);
     else if (a === 'tour-back') tourGo(S.tour - 1);

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Milo</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: file:">
+<style>
+:root{--a:#5CFFE0;--b:#4CC9F0;--bg:#04080B;--ink:#D6F5F1;--mut:#7FB5AE}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Space Grotesk",Inter,-apple-system,"Segoe UI",system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;cursor:default}
+.card{position:absolute;inset:10px;border-radius:22px;background:radial-gradient(circle at 50% 34%,rgba(92,255,224,.13),transparent 55%),linear-gradient(180deg,#071118,#04080B 70%);border:1px solid rgba(92,255,224,.16);box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden;-webkit-app-region:drag;animation:in .5s cubic-bezier(.2,.8,.2,1)}
+.card:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(92,255,224,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(92,255,224,.045) 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(circle at 50% 40%,#000,transparent 75%)}
+.orb{position:absolute;left:50%;top:44px;width:150px;height:150px;margin-left:-75px}
+.orb div{position:absolute;border-radius:50%}
+.o1{inset:0;border:1px dashed rgba(92,255,224,.38);animation:spin 22s linear infinite}
+.o2{inset:9%;border:2px solid transparent;border-top-color:var(--b);border-right-color:rgba(76,201,240,.25);animation:spin 3.2s linear infinite reverse}
+.o3{inset:18%;border:1px solid transparent;border-bottom-color:var(--a);border-left-color:rgba(92,255,224,.25);animation:spin 5s linear infinite}
+.oc{inset:31%;background:radial-gradient(circle at 40% 35%,#F2FFFC 0%,var(--a) 32%,#1d6f80 75%,#06262C 100%);box-shadow:0 0 40px rgba(92,255,224,.55),0 0 110px rgba(76,201,240,.3);animation:pulse 2.6s ease-in-out infinite}
+h1{position:absolute;left:0;right:0;top:206px;margin:0;text-align:center;font-weight:600;font-size:34px;letter-spacing:.02em;color:#E9FFFB}
+.st{position:absolute;left:40px;right:40px;top:256px;text-align:center;font-size:14px;color:var(--mut);min-height:20px;transition:opacity .2s}
+.bar{position:absolute;left:70px;right:70px;top:290px;height:4px;border-radius:4px;background:rgba(92,255,224,.12);overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;left:0;width:0;border-radius:4px;background:linear-gradient(90deg,var(--b),var(--a));box-shadow:0 0 12px rgba(92,255,224,.6);transition:width .25s}
+.bar.ind i{width:34%;animation:slide 1.3s ease-in-out infinite}
+.ft{position:absolute;left:0;right:0;bottom:16px;text-align:center;font:11px/1 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;color:rgba(127,181,174,.6)}
+.err{display:none;position:absolute;left:40px;right:40px;top:300px;text-align:center;-webkit-app-region:no-drag}
+.err button{margin:0 5px;font:inherit;font-size:13px;border-radius:10px;padding:8px 16px;cursor:pointer;border:1px solid rgba(92,255,224,.35);background:transparent;color:var(--ink)}
+.err button.pri{background:var(--a);color:#04201b;border-color:var(--a);font-weight:600}
+body.bad .bar{display:none}body.bad .err{display:block}body.bad .st{color:#FFC46B}
+body.out .card{opacity:0;transform:scale(.97);transition:all .35s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.07);filter:brightness(1.12)}}
+@keyframes slide{0%{left:-34%}100%{left:100%}}
+@keyframes in{from{opacity:0;transform:scale(.96)}}
+</style></head>
+<body>
+<div class="card">
+  <div class="orb"><div class="o1"></div><div class="o2"></div><div class="o3"></div><div class="oc"></div></div>
+  <h1>Milo</h1>
+  <div class="st" id="st">Starting Milo…</div>
+  <div class="bar ind" id="bar"><i id="fill"></i></div>
+  <div class="err"><button class="pri" id="retry">Try again</button><button id="log">Show details</button><button id="quit">Quit</button></div>
+  <div class="ft" id="ft">YOUR AI, ON YOUR COMPUTER</div>
+</div>
+<script>
+const st = document.getElementById('st'), bar = document.getElementById('bar'), fill = document.getElementById('fill');
+window.splash.on((m) => {
+  if (m.text) st.textContent = m.text;
+  if (typeof m.pct === 'number') { bar.classList.remove('ind'); fill.style.width = Math.max(2, Math.min(100, m.pct)) + '%'; }
+  else if (m.text) bar.classList.add('ind');
+  if (m.version) document.getElementById('ft').textContent = 'VERSION ' + m.version;
+  document.body.classList.toggle('bad', !!m.error);
+  if (m.out) document.body.classList.add('out');
+});
+document.getElementById('retry').onclick = () => window.splash.send('retry');
+document.getElementById('log').onclick = () => window.splash.send('log');
+document.getElementById('quit').onclick = () => window.splash.send('quit');
+</script>
+</body></html>

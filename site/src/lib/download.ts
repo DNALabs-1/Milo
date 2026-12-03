@@ -1,7 +1,7 @@
 /** The right download for this computer: a setup wizard on Windows, the Milo app on a Mac, the zip otherwise. */
 export type Dl = { os: "windows" | "mac" | "other"; href: string; label: string; steps: string };
 export const DOWNLOADS = {
-  windows: { os: "windows", href: "/download/Milo-Setup.exe", label: "Download for Windows", steps: "Open Milo-Setup.exe and click Install. If Windows says it protected your PC, click More info, then Run anyway." },
+  windows: { os: "windows", href: "/download/Milo-Setup.exe", label: "Download for Windows", steps: "Open Milo-Setup.exe and click Install. Milo opens in its own window and walks you through setup. If Windows says it protected your PC, click More info, then Run anyway." },
   mac: { os: "mac", href: "/download/Milo-mac.zip", label: "Download for Mac", steps: "Open the download and double-click Milo. The first time, your Mac may ask: go to System Settings › Privacy & Security and click Open Anyway." },
   other: { os: "other", href: "/download/milo.zip", label: "Download Milo", steps: "Unzip it and run the start file for your computer." },
 } satisfies Record<string, Dl>;
