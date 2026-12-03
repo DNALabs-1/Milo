@@ -51,7 +51,7 @@ export function Join({ footer }: { footer: RefObject<HTMLElement | null> }) {
       <div className={styles.dlNote}>
         <p>{dl.steps}</p>
         <p className={styles.dlAlt}>
-          Also for <a href={DOWNLOADS.windows.href}>Windows</a> · <a href={DOWNLOADS.mac.href}>Mac</a> · <a href={DOWNLOADS.other.href}>other computers (zip)</a>
+          Also for <a href={DOWNLOADS.windows.href}>Windows</a> · <a href={DOWNLOADS.mac.href}>Mac</a>
         </p>
       </div>
     </section>

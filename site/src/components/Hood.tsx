@@ -98,7 +98,7 @@ export function Hood() {
         ))}
         <section className={styles.end} data-rv>
           <h2>Ready when you are.</h2>
-          <a className={styles.dl} href="/download/milo.zip">
+          <a className={styles.dl} href="/#join">
             Download Milo, free for now
           </a>
         </section>

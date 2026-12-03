@@ -5,7 +5,7 @@ export const TAGLINE = ["One place where all your AIs live and work.", "Stop jug
 /** what Milo is, in three words each: shown under the hero buttons */
 export const ROLES = ["Workflow brain", "Multi-agent coordinator", "Personal agent"] as const;
 
-export const DOWNLOAD = "/download/milo.zip";
+export const DOWNLOAD = "/#join";
 export const PHONE_APP = "/app/";
 
 export const NAV_LINKS = [
@@ -243,8 +243,7 @@ export const FOOTER = {
       title: "Get it",
       links: [
         ["Download for Windows", "/download/Milo-Setup.exe"],
-        ["Download for Mac", "/download/Milo-mac.zip"],
-        ["Other computers (zip)", DOWNLOAD],
+        ["Download for Mac", "/download/Milo.dmg"],
       ],
     },
   ] as { title: string; links: [string, string][] }[],
