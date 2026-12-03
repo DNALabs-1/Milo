@@ -70,5 +70,10 @@
   "1.6.1": [
     "Connectors › Show more: 110+ more connectors with search and categories, including Outlook, Teams, Zoom, Dropbox, HubSpot, Salesforce, Shopify, QuickBooks, Canva, Asana, PayPal, Square and Resend.",
     "Official connections sign in with the company itself; others work through one Zapier connection."
+  ],
+  "1.7.0": [
+    "AI superpowers: posts on X (Grok), Google Maps and Google Search answers (Gemini), answers with sources (Perplexity) and image making (OpenAI or Gemini), each through the company’s official service with your key.",
+    "The orb sends X and places questions straight to the AI that can answer them.",
+    "Watchers read real X posts through Grok, and the Photo finder names places with Google Maps, when those keys are added."
   ]
 }

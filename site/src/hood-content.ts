@@ -141,6 +141,7 @@ export const CHAPTERS: Chapter[] = [
     cards: [
       { t: "Milo memory", d: "Milo remembers you, your businesses, your people and how you like things, and every AI you use through Milo gets it. Say \"remember that…\" anytime. See, edit or delete every line in Settings. It never keeps passwords, account numbers or health details." },
       { t: "Milo Minis", d: "Little Milos for one job each, with their own instructions, knowledge and files: a quote writer, a social post maker, an email helper, a market watcher. Start from a template or make your own." },
+      { t: "Every AI’s superpowers", d: "Some things only one AI can do. Milo uses each through the company’s official service with your key: posts on X through Grok, Google Maps and Google Search answers through Gemini, answers with sources through Perplexity, and images through OpenAI or Gemini. Ask the orb and it picks the right one." },
       { t: "The best AI for the job", d: "Research, reports, tools and notes go to the strongest AI you have connected. Quick jobs go to free ones. You can always pick." },
       { t: "Morning briefing", d: "At the time you choose, Milo writes your briefing and sends it to your phone: what finished overnight, what's running, what needs you." },
       { t: "Notifications you can trust", d: "Messages go straight from your computer to your phone, encrypted for your phone. Apple and Google only pass them along." },

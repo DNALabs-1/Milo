@@ -516,3 +516,5 @@ html.classic .probcard{background:var(--surf)!important}
 .camui{display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));background:rgba(4,10,14,.94)}.camans{margin:0;max-height:30vh;overflow:auto;color:#E6FFFB;line-height:1.5}
 @media (max-width:700px){.memrow{grid-template-columns:1fr}}
 .connmore>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.connmore>summary::-webkit-details-marker{display:none}.connmore>summary::before{content:'▸';color:var(--a)}.connmore[open]>summary::before{content:'▾'}
+.aicard.pick{box-shadow:0 0 0 2px var(--a) inset}.pwimg{max-width:min(520px,100%);border-radius:14px}
+button.aicard{background:transparent;color:inherit;font:inherit}.aicard .tag{max-width:100%;white-space:normal}

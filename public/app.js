@@ -260,7 +260,7 @@ async function render(soft) {
     else if (view === 'usage') html = await vUsage();
     else if (view === 'playbook') html = await vPlaybook();
     else if (view === 'suggestions') html = await vSuggestions();
-    else if (view === 'studio') html = await vStudio(r[1] || 'research', r[2]);
+    else if (view === 'studio') html = await vStudio(r[1] || 'powers', r[2]);
     else if (view === 'minis') html = await vMinis(r[1]);
     else if (view === 'tool') html = await vTool(r[1]);
     else if (view === 'settings') html = await vSettings(r[1] || 'account');
@@ -1374,13 +1374,21 @@ async function aiPick(name, need, value, label) {
   return `<div class="field" style="flex:1 1 220px"><label class="lb" for="ai-${name}">${label || 'AI'}</label><select id="ai-${name}" name="${name}" class="inp">${`<option value="auto" ${!value || value === 'auto' ? 'selected' : ''}>Best available${best ? ' (' + h(best.name) + ')' : ''}</option>`}${l.map((e) => `<option value="${h(e.id)}" ${value === e.id ? 'selected' : ''}>${h(e.name)}${e.free ? ' · free' : ''}</option>`).join('')}</select></div>`;
 }
 const stTag = (s) => s === 'running' || s === 'building' ? '<span class="tag" style="color:var(--b)">WORKING…</span>' : s === 'failed' ? '<span class="tag" style="color:var(--red)">DIDN’T FINISH</span>' : '<span class="tag okc">DONE</span>';
-const STUDIO = [['research', 'Deep research'], ['tasks', 'Hand-off tasks'], ['photos', 'Photo finder'], ['meetings', 'Meeting notes'], ['listen', 'Listen'], ['tools', 'Make a tool'], ['watchers', 'Watchers']];
+const STUDIO = [['powers', 'Superpowers'], ['research', 'Deep research'], ['tasks', 'Hand-off tasks'], ['photos', 'Photo finder'], ['meetings', 'Meeting notes'], ['listen', 'Listen'], ['tools', 'Make a tool'], ['watchers', 'Watchers']];
 async function vStudio(tab, id) {
+  if (!tab) tab = 'powers';
   const st = await api('/api/studio');
   const pr = await api('/api/projects').catch(() => ({ projects: [] }));
   const projSel = (name, label) => `<div class="field" style="flex:1 1 200px"><label class="lb" for="ps-${name}">${label || 'SAVE TO PROJECT'}</label><select id="ps-${name}" name="${name}" class="inp"><option value="">${label ? 'None' : 'Milo/Research'}</option>${pr.projects.map((p) => `<option value="${p.id}">${h(p.name)}</option>`).join('')}</select></div>`;
   let body = '';
-  if (tab === 'research') {
+  if (tab === 'powers') {
+    const pw = await api('/api/powers'); const sel = S.power || 'auto';
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">AI SUPERPOWERS</span><span class="muted small">Things only one AI company can do, used through that company’s official service with your key. Milo picks the right one from how you ask, or you choose. The orb uses them too: ask it “what are people saying on X about…” or “coffee shops open near me”.</span>
+    <div class="aicat">${pw.powers.map((x) => `<button class="aicard${x.on ? ' on' : ''}${sel === x.id ? ' pick' : ''}" data-act="power-pick" data-v="${x.id}" style="text-align:left;cursor:pointer"><b>${h(x.name)}${x.on ? ' <span class="okc">✓</span>' : ''}</b><span class="muted small">${h(x.what)}</span><span class="tag" style="color:${x.on ? 'var(--a)' : 'var(--amber)'}">${x.on ? h(x.who) : 'ADD A ' + h(x.needs.join(' OR ').toUpperCase()) + ' KEY'}</span></button>`).join('')}</div>
+    <form data-form="power" class="col" style="gap:10px"><div class="row" style="gap:8px;align-items:flex-end"><div class="field" style="flex:0 0 200px"><label class="lb" for="pwp">POWER</label><select id="pwp" name="power" class="inp"><option value="auto">Pick for me</option>${pw.powers.map((x) => `<option value="${x.id}" ${sel === x.id ? 'selected' : ''} ${x.on ? '' : 'disabled'}>${h(x.name)}${x.on ? '' : ' (needs a key)'}</option>`).join('')}</select></div><div class="field" style="flex:1 1 320px"><label class="lb" for="pwq">ASK</label><input id="pwq" name="question" class="inp" placeholder="What are people saying on X about flood barriers in Tampa?" required></div><button class="btn">Go</button></div><div class="err" id="formErr"></div></form>
+    ${pw.powers.some((x) => !x.on) ? '<span class="small"><a href="#/settings/engines">Add keys in Settings › Engines</a>. Google AI Studio and Grok have free or cheap tiers.</span>' : ''}</section>
+    ${pw.history.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span><b>${h(x.question.slice(0, 140))}</b><br><span class="mono small" style="color:var(--mut)">${h((pw.powers.find((p) => p.id === x.power) || {}).name || x.power)} · ${h(x.provider || '')} · ${ago(x.at)}</span></span></div>${x.file ? (REMOTE ? '<span class="muted small">Image saved on your computer.</span>' : `<img class="pwimg" alt="" src="/api/powers/${x.id}/image">`) : `<div class="mdx">${md(x.text || '')}</div>`}${(x.sources || []).length ? `<details><summary class="small">${x.sources.length} source${x.sources.length === 1 ? '' : 's'}</summary><ul class="small">${x.sources.map((s2) => `<li><a href="${h(s2.url)}" target="_blank" rel="noopener noreferrer">${h(s2.title || s2.url)}</a></li>`).join('')}</ul></details>` : ''}</section>`).join('')}`;
+  } else if (tab === 'research') {
     if (id) { const r = await api('/api/studio/research/' + id); body = `<a href="#/studio/research" class="btn2 sm" style="display:inline-flex;text-decoration:none;align-self:flex-start">← All research</a><section class="pn col"><div class="spread"><span class="lb">${h((r.engine || '').toUpperCase())} · ${ago(r.at)}</span><span style="display:flex;gap:6px"><button class="btn2 sm" data-act="listen-make" data-k="researchId" data-v="${r.id}">Listen</button>${r.file ? `<button class="btn2 sm" data-act="open-path" data-v="${h(r.file)}">Open file</button>` : ''}</span></div><div class="mdx">${r.text ? md(r.text) : h(r.error || 'Still working…')}</div></section>`; }
     else body = `<section class="pn col" style="gap:10px"><span class="lb okc">DEEP RESEARCH</span><span class="muted small">Ask a real question. Milo searches the web widely, reads the best sources, checks them against each other and writes a report with every source listed. It uses your strongest AI unless you pick one.</span>
     <form data-form="research" class="col" style="gap:10px"><label class="sr" for="rq">Question</label><textarea id="rq" name="question" class="inp" rows="3" placeholder="What are the best-selling flood barrier products in Florida, their prices, and who installs them?" required></textarea>
@@ -2028,6 +2036,7 @@ document.addEventListener('submit', async (ev) => {
   try {
     if (kind === 'pulse-setup') { const r = await api('/api/projects/' + f.dataset.id + '/pulse', { method: 'POST', body: v }); if (r.key) { PL.key = r.key; PL.pid = f.dataset.id; } toast('Milo Pulse is on.'); render(true); return; }
     if (kind === 'conn-key') { const r = await api('/api/connections', { method: 'POST', body: { preset: f.dataset.v, url: v.url, secret: v.secret, secretName: 'Authorization' } }); closeModal(); toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); return; }
+    if (kind === 'power') { if (btn) btn.textContent = 'Working…'; await api('/api/powers', { method: 'POST', body: v }); f.reset(); render(true); return; }
     if (kind === 'research') { const r = await api('/api/studio/research', { method: 'POST', body: v }); toast('Researching. Milo tells you when the report is ready.'); go('studio/research/' + r.id); return; }
     if (kind === 'handoff') { await api('/api/studio/handoff', { method: 'POST', body: { ...v, browser: !!v.browser } }); f.reset(); toast('Handed off. Milo reports back when it’s done.'); render(true); return; }
     if (kind === 'photos') { const r = await api('/api/photos', { method: 'POST', body: { what: v.what, library: v.src === 'library', folder: v.folder, from: v.from, to: v.to, limit: v.limit, engine: v.engine, places: !!v.places } }); go('studio/photos/' + r.id); return; }
@@ -2159,6 +2168,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pb-set') { await api('/api/problems/' + d.id, { method: 'POST', body: { status: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'pb-clear') { await api('/api/problems/clear', { method: 'POST' }); render(true); }
     else if (a === 'cam-open') camOpen();
+    else if (a === 'power-pick') { S.power = d.v; const sel = document.getElementById('pwp'); if (sel && !sel.querySelector(`option[value="${d.v}"]`).disabled) sel.value = d.v; document.querySelectorAll('[data-act=power-pick]').forEach((x) => x.classList.toggle('pick', x.dataset.v === d.v)); const q = document.getElementById('pwq'); if (q) q.focus(); }
     else if (a === 'conn-cat') { S.connCat = d.v; document.querySelectorAll('[data-act=conn-cat]').forEach((x) => x.classList.toggle('on', x.dataset.v === d.v)); filterConns(); }
     else if (a === 'conn-key') {
       const cn = await api('/api/connections'); const x = cn.presets.find((y) => y.key === d.v); if (!x) return;

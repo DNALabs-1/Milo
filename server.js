@@ -51,6 +51,7 @@ import * as studio from './lib/studio.js';
 import * as watchers from './lib/watchers.js';
 import * as push from './lib/push.js';
 import * as photos from './lib/photos.js';
+import * as powers from './lib/powers.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -418,6 +419,10 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/studio\/tools\/([^/]+)$/)) && m === 'DELETE') return ok(res, studio.toolRemove(user.id, mm[1]));
   if ((mm = p.match(/^\/api\/studio\/tools\/([^/]+)\/page$/)) && m === 'GET') { const html = studio.toolPage(user.id, mm[1]); if (!html) return send(res, 404, { error: 'Not found.' }); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; sandbox allow-scripts allow-forms allow-modals allow-downloads" }); return res.end(html); }
   if ((mm = p.match(/^\/api\/studio\/tools\/([^/]+)\/data$/)) && m === 'POST') { r = studio.toolData(user.id, mm[1], b.op, b.key, b.value); if (r.error) return bad(res, r.error); return ok(res, r); }
+  // ---- AI superpowers ----
+  if (p === '/api/powers' && m === 'GET') return ok(res, { powers: powers.status(user.id), history: powers.history(user.id) });
+  if (p === '/api/powers' && m === 'POST') { r = await powers.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/powers\/([^/]+)\/image$/)) && m === 'GET') { const f = powers.imageFile(user.id, mm[1]); if (!f) return send(res, 404, { error: 'Not found.' }); if (url.searchParams.get('b64')) return ok(res, { type: 'image/png', data: fs.readFileSync(f).toString('base64') }); res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400' }); return fs.createReadStream(f).pipe(res); }
   // ---- watchers ----
   if (p === '/api/watchers' && m === 'POST') { r = watchers.save(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/watchers\/([^/]+)$/))) { if (m === 'DELETE') return ok(res, watchers.remove(user.id, mm[1])); if (m === 'PATCH') { r = watchers.save(user.id, b, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); } }

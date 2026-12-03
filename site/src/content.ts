@@ -124,6 +124,7 @@ export const FEATURES = {
       k: "Any AI, any hardware",
       items: [
         ["20+ AIs", "Claude, ChatGPT, Gemini, Grok, Kimi, DeepSeek and more. Free ones marked."],
+        ["Every AI’s superpowers", "Posts on X, Google Maps, Google Search, sourced answers, images. Each from the AI that does it best."],
         ["Works from day one", "No AI yet? A free starter brain is one click away."],
         ["High-end local AI", "Powerful models on your own computer. Free, private, no limits."],
         ["Local swarms", "A whole team of AIs on your own graphics card."],
