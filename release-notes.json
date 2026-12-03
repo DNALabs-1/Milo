@@ -316,5 +316,10 @@
   ],
   "1.18.5": [
     "Phone: the “Put Milo on your Home Screen” page is cleaned up, and “Copy pairing link” now shows “Copied ✓” and what to do next (or the link to copy by hand if the phone blocks copying)."
+  ],
+  "1.18.6": [
+    "“Less” in the sidebar works again, even when you’re on one of the extra pages.",
+    "Phone: one menu button (top left). The bottom bar’s last tab is now Settings.",
+    "Home Screen app: fills the screen to the very bottom, with no gap under the menu or tab bar."
   ]
 }

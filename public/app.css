@@ -1226,3 +1226,9 @@ html.classic.phoneapp,html.classic.phoneapp body{background:var(--cbg)}
 .a2msg{font-size:14px;line-height:1.45;color:var(--mut)}
 .a2link{margin-top:8px;width:100%;font-size:14px;padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--a) 30%,transparent);background:transparent;color:inherit}
 .a2skip{background:none;border:0;color:var(--mut);font:500 14px Inter,sans-serif;text-decoration:underline;padding:8px}
+/* Home Screen app: fill the whole screen, down to the very bottom edge (no gap under the menu or tab bar) */
+@media (display-mode: standalone) and (max-width:700px){
+  html,body{height:100vh!important;min-height:100vh}
+  body{top:0;left:0;right:0;bottom:auto!important;height:100vh!important}
+  nav.side{height:100vh!important;bottom:auto!important}
+}

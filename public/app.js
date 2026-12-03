@@ -403,7 +403,7 @@ document.addEventListener('pointerdown', (e) => {
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
 });
 document.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('[data-grip]')) { const t = document.querySelector('[data-act=side-toggle]'); if (t) t.click(); } });
-const SB = { more: !!LS.get('sbMore'), collapsed: !!LS.get('sbCollapsed'), chats: [], projects: [], at: 0, problems: 0, menu: null };
+const SB = { more: LS.get('sbMore'), collapsed: !!LS.get('sbCollapsed'), chats: [], projects: [], at: 0, problems: 0, menu: null };
 async function sideLoad(force) {
   if (!force && Date.now() - SB.at < 8000) return;
   try { const [c, p, pb, stx] = await Promise.all([api('/api/chats'), api('/api/projects'), api('/api/problems').catch(() => ({ problems: [] })), api('/api/studio').catch(() => ({ tools: [] }))]); SB.tools = stx.tools || []; SB.chats = c.chats || []; SB.projects = p.projects || []; SB.problems = (pb.problems || []).filter((x) => x.status === 'open').length; SB.at = Date.now(); } catch {}
@@ -486,7 +486,7 @@ function ctxHtml(view) {
 function shell(view, inner) {
   const cur = view === 'tool' ? 'pods' : view === 'project' ? ((SB.projects.find((x) => x.id === route()[1]) || {}).kind === 'automation' ? 'automations' : 'projects') : view === 'run' ? 'workers' : view;
   const col = SB.collapsed && !REMOTE;
-  const more = NAV_MORE(); const moreOpen = SB.more || more.some(([k]) => k === cur);
+  const more = NAV_MORE(); const moreOpen = SB.more == null ? more.some(([k]) => k === cur) : !!SB.more;
   const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
   const nl = ([k, l], cls = '') => `<a href="#/${k}" class="${cur === k ? 'on' : ''}${cls}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${k === 'minis' ? `<span class="navorb" aria-hidden="true">${orb(18, 'mini', true)}</span>` : svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`;
   const desk = !!(window.miloDesktop && window.miloDesktop.newTab);
@@ -514,7 +514,7 @@ function shell(view, inner) {
   ${ctlBanner()}
   ${inner}
 </main>
-<nav class="mtabs" aria-label="Tabs">${[['home', 'Home'], ['chats', 'Chats']].map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}">${svg(ICON[k])}<span>${l}</span></a>`).join('')}<button type="button" class="mtorb${HP.open ? ' on' : ''}" data-act="mt-orb" aria-label="Talk to ${h(sysName())}">${orb(40, 'mini')}</button><a href="#/projects" class="${cur === 'projects' ? 'on' : ''}">${svg(ICON.projects)}<span>Projects</span></a><button type="button" data-act="drawer">${svg('M4 7h16M4 12h16M4 17h16')}<span>Menu</span></button></nav></div>`;
+<nav class="mtabs" aria-label="Tabs">${[['home', 'Home'], ['chats', 'Chats']].map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}">${svg(ICON[k])}<span>${l}</span></a>`).join('')}<button type="button" class="mtorb${HP.open ? ' on' : ''}" data-act="mt-orb" aria-label="Talk to ${h(sysName())}">${orb(40, 'mini')}</button><a href="#/projects" class="${cur === 'projects' ? 'on' : ''}">${svg(ICON.projects)}<span>Projects</span></a><a href="#/settings" class="${cur === 'settings' ? 'on' : ''}">${svg(ICON.settings)}<span>Settings</span></a></nav></div>`;
 }
 
 // ---------- public pages ----------
@@ -3137,7 +3137,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; if (REMOTE) LS.set(tokKey(), null); if (S.es) S.es.close(); location.hash = '/'; render(); }
     else if (a === 'mic') toggleMic();
     else if (a === 'chat-new') { S.clip = null; if (route()[0] === 'chats' && route()[1] === 'new') { const t = document.getElementById('cbIn'); if (t) t.focus(); } else go('chats/new'); }
-    else if (a === 'side-more') { SB.more = !(SB.more || document.querySelector('.nmorebtn.open')); LS.set('sbMore', SB.more || null); render(true); }
+    else if (a === 'side-more') { SB.more = !document.querySelector('.nmorebtn.open'); LS.set('sbMore', SB.more); const keep = S.drawer; render(true); if (keep) { S.drawer = true; const sh = document.querySelector('.shell'); if (sh) sh.classList.add('drawer'); } }
     else if (a === 'search') searchOpen();
     else if (a === 'newtab') { if (window.miloDesktop && window.miloDesktop.newTab) window.miloDesktop.newTab(location.hash && location.hash.length > 2 ? location.hash : '#/home'); else window.open(location.href, '_blank', 'noopener'); }
     else if (a === 'browser') { if (window.miloDesktop && window.miloDesktop.browser) window.miloDesktop.browser(''); }
