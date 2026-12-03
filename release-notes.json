@@ -235,5 +235,13 @@
     "Settings list stays put while the page scrolls. Boards have a + button again.",
     "Projects show their chats and Minis. Put a Mini in a project, start a chat in a project, or start a Think Tank session from the project or from any chat.",
     "Find AIs on this computer: a one-time, read-only look for Claude Code, Codex, GitHub Copilot CLI, Gemini and more, wherever they're installed."
+  ],
+  "1.12.1": [
+    "Updates come to the orb: it taps you once, then stays quiet. Open the orb any time to press Update.",
+    "If your AIs are working, Milo waits until they finish, then updates by itself, so nothing gets cut off.",
+    "Milo now looks for updates every 30 minutes.",
+    "Setup has new steps: find the AIs already on your computer, put the Milo orb on your computer, and bring your work from other AIs.",
+    "After setup, a one-minute tour highlights every part of Milo, then an optional 20-second tour of Settings. Replay both from How to use.",
+    "The orb now opens with “What can I help you with?” and a button for questions about the page you’re on."
   ]
 }

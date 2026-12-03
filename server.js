@@ -376,7 +376,11 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/cloud\/([^/]+)$/)) && m === 'DELETE') { cloud.remove(user.id, mm[1]); return ok(res); }
   if (p === '/api/update' && m === 'GET') return ok(res, { ...updater.status(), updated: UPDATED });
   if (p === '/api/update/check' && m === 'POST') return ok(res, await updater.check());
-  if (p === '/api/update/apply' && m === 'POST') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can update Milo.' }); r = await updater.apply(() => store.saveNow()); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/update/apply' && m === 'POST') {
+    if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can update Milo.' });
+    if (b.cancel) { updater.cancelWait(); return ok(res, updater.status()); }
+    r = b.now ? await updater.apply(() => store.saveNow()) : await updater.applyWhenIdle(busyCount, () => store.saveNow()); if (r.error) return bad(res, r.error); return ok(res, r);
+  }
   if (p === '/api/update/rollback' && m === 'POST') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can do that.' }); r = updater.rollback(() => store.saveNow()); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/starter' && m === 'GET') { const st = await local.status(); const have = (b) => st.models.some((x) => x.name === b.model || x.name === b.model + ':latest'); return ok(res, { job: starter.state(), ...starter.scan(), ready: st.running && starter.BRAINS.some(have), installed: st.installed, running: st.running }); }
   if (p === '/api/starter' && m === 'POST') { r = await starter.start(user.id, () => refreshLocal(true), String(b.brain || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
@@ -709,6 +713,8 @@ server.listen(PORT, HOST, () => {
   try { fs.writeFileSync(path.join(store.dataDir(), 'milo.pid'), String(process.pid)); } catch {}
 });
 updater.start();
+// how many things are mid-way right now (AI runs, chat replies being written), so an update can wait for them
+function busyCount() { const db = store.get(); const fresh = (t, h) => Date.now() - Date.parse(t || 0) < h * 3600e3; return db.runs.filter((x) => (x.status === 'running' || x.status === 'queued') && fresh(x.createdAt, 6)).length + db.chats.filter((c) => (c.messages || []).some((m) => m.pending && fresh(m.at, 0.5))).length; }
 cloud.startIdleWatch();
 problems.start((id) => engines.readLog(id));
 integrity.start();

@@ -135,7 +135,22 @@ const EVX = {};
 const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, lang: () => userLang(), onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done), open: (hash) => { location.hash = hash; } });
 function overlayOpen() { OVL.open().catch((e) => toast(e.message)); }
 try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
-function updAlert() { const u = UP.s; if (u && u.latest && !u.busy && !REMOTE && S.user && S.user.role === 'admin') orbAlert('update', `Milo ${u.latest} is ready to install.`, 'settings/admin', 'update:' + u.latest); }
+// A new version: the orb buzzes once. After you've looked at the orb it stays quiet, and the update waits
+// inside the orb (and in Settings › Updates & system) until you're ready.
+function updAlert() { const u = UP.s; if (u && u.latest && !u.busy && !u.waiting && !REMOTE && S.user && S.user.role === 'admin' && LS.get('updNoticed') !== u.latest) orbAlert('update', `Milo ${u.latest} is ready. Open the orb to update when you’re ready.`, 'orb', 'update:' + u.latest); }
+async function updStart(now) {
+  const u = UP.s || {}; if (!u.latest) return;
+  if (!now && !await confirmBox(`Update Milo to ${u.latest}? If your AIs are in the middle of something, Milo waits until they finish, then updates and restarts by itself. Your projects, chats, keys and settings aren’t touched.`)) return;
+  try { const r = await api('/api/update/apply', { method: 'POST', body: now ? { now: true } : {} }); if (r.waiting) { UP.s.waiting = r.waiting; toast(`Waiting for ${r.waiting} thing${r.waiting === 1 ? '' : 's'} to finish, then Milo updates by itself.`, 7000); } else { UP.s.busy = true; UP.s.step = 'Starting the update…'; } } catch (e) { toast(e.message); }
+  updPaint(); helperDraw();
+}
+function updOrbHtml() {
+  const u = UP.s; if (!u || REMOTE || !S.user || S.user.role !== 'admin') return '';
+  if (u.busy) return `<div class="mh-upd"><span class="spin"></span><span><b>${h(u.step || 'Updating…')}</b><br>Milo restarts by itself.</span></div>`;
+  if (u.waiting) return `<div class="mh-upd"><span class="spin"></span><span><b>Update ${h(u.latest || '')} is waiting</b><br>Your AIs are finishing ${u.waiting} thing${u.waiting === 1 ? '' : 's'}. Milo updates right after, so nothing gets cut off.</span><button class="link small" data-hp="upd-cancel">Cancel</button></div>`;
+  if (!u.latest) return '';
+  return `<div class="mh-upd">${svg('M12 3v12M7 10l5 5 5-5M5 21h14')}<span><b>Milo ${h(u.latest)} is ready</b>${u.notes && u.notes.length ? `<br><button class="link small" data-act="upd-notes">What’s new</button>` : ''}</span><button class="btn sm" data-hp="upd">Update</button></div>`;
+}
 async function updLoad() {
   UP.loaded = true;
   try { UP.s = await api('/api/update'); } catch { return; }
@@ -145,6 +160,8 @@ async function updLoad() {
 function updBanner() {
   const u = UP.s; if (!u || REMOTE || S.user.role !== 'admin') return '';
   if (u.busy) return `<div class="updbar" role="status"><span class="spin"></span><span><b>${h(u.step || 'Updating…')}</b> Milo restarts by itself when it’s done.</span></div>`;
+  if (u.waiting) return `<div class="updbar" role="status"><span class="spin"></span><span><b>Update waiting:</b> your AIs are finishing ${u.waiting} thing${u.waiting === 1 ? '' : 's'}. Milo updates right after.</span></div>`;
+  return ''; // a ready update lives in the orb, not across the top of every page
   if (!u.latest || UP.hide === u.latest) return u.error && u.step === '' && u.latestTried ? `<div class="updbar err"><span>${h(u.error)}</span></div>` : '';
   return `<div class="updbar"><span>${svg('M12 3v12M7 10l5 5 5-5M5 21h14')}</span><span><b>Milo ${h(u.latest)} is ready.</b> ${u.notes && u.notes.length ? `<button type="button" class="link" data-act="upd-notes">What’s new</button>` : ''}${u.error ? ` <span style="color:var(--amber)">${h(u.error)}</span>` : ''}</span>
     <span class="row" style="gap:8px;margin-left:auto"><button class="btn sm" data-act="upd-go">Update now</button><button class="btn2 sm" data-act="upd-later">Later</button></span></div>`;
@@ -296,6 +313,7 @@ async function render(soft) {
   const ms = document.querySelector('.msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
   const af = document.querySelector('[data-autofocus]'); if (af && !soft && !matchMedia('(pointer:coarse)').matches && !document.getElementById('srch')) af.focus();
   deskTheme();
+  if (TR.on) setTimeout(() => { const st = TOURS[TR.name][TR.i]; if (st && document.getElementById('tourx')) tourPlace(tourEl(st)); }, 50);
   helperMount();
 }
 
@@ -513,7 +531,7 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['ai', 'Connect an AI'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['phone', 'Your phone'], ['done', 'All set']];
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['ai', 'Connect an AI'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
 const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
   ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
@@ -521,10 +539,12 @@ const SU_INFO = {
   perms: ['Permissions', 'Turn on what you want. Everything else can wait.', 'web'],
   accounts: ['Connect your accounts', 'The most popular ones. 100+ more are in Settings › Connectors.', 'connectors'],
   phone: ['Milo on your phone', 'Use Milo from your phone, anywhere. Optional.', 'phone'],
-  voice: ['Milo’s voice', 'How Milo sounds, and how much it says out loud.', 'voice']
+  voice: ['Milo’s voice', 'How Milo sounds, and how much it says out loud.', 'voice'],
+  orb: ['Put the Milo orb on your computer', 'A small orb that floats over every app. Ask it anything, any time.', ''],
+  bring: ['Bring your work from other AIs', 'Projects you started in ChatGPT, Claude or Gemini can move into Milo. Optional.', '']
 };
 const suState = () => { const x = (S.user && S.user.setup) || {}; return { done: x.done || [], skipped: x.skipped || [], finished: !!x.finished }; };
-const suKeys = () => SU.map((x) => x[0]).filter((k) => k !== 'phone' || (S.user.role === 'admin' && !REMOTE));
+const suKeys = () => SU.map((x) => x[0]).filter((k) => (k !== 'phone' || (S.user.role === 'admin' && !REMOTE)) && (k !== 'orb' || !REMOTE));
 function suFrame(key, title, sub, body, foot) {
   const keys = suKeys(); const st = S.user && S.user.onboarded ? suState() : { done: SU_OB.slice(0, S.ob.step).filter((k) => !S.ob.skipped.includes(k)), skipped: S.ob.skipped };
   const i = keys.indexOf(key);
@@ -616,6 +636,7 @@ async function suAiHtml() {
   const have = new Set((e.keys || []).map((x) => x.provider));
   const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc">✓ READY</span></span></div>`).join('');
   return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
+    ${REMOTE ? '' : `<div class="su-scan">${svg(ICON.search)}<span><b>Already have AIs installed?</b><br><span class="muted small">Milo can look around this computer once (read only, names only) and find Claude Code, Codex, GitHub Copilot, Gemini and more, wherever they are.</span></span><button class="btn2 sm" data-act="scan-open">Find my AIs</button></div>`}
     <span class="lb su-sec">AI AGENTS · USE YOUR PLAN</span>
     <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}${extra}</div>
     <span class="lb su-sec">ANY AI WITH AN API KEY</span>
@@ -624,6 +645,21 @@ async function suAiHtml() {
     <span class="lb su-sec">FREE · RUNS ON THIS COMPUTER</span>
     <div class="su-tiles"><div class="su-tile"><b>Milo's own AI</b><span class="muted small">Free and private. No account needed.</span><span class="su-tact"><a class="btn2 sm" href="#/settings/local" style="text-decoration:none;display:inline-flex;align-items:center">Set up</a></span></div></div>
     <p class="muted small su-alt">Installed something just now? <button class="link small" data-act="eng-refresh">Check again</button>${REMOTE ? '' : ` · Have an AI Milo didn’t spot? <button class="link small" data-act="scan-open">Look around this computer</button>`}</p>`;
+}
+async function suOrbHtml() {
+  let bd = {}; try { bd = await api('/api/buddy'); } catch {}
+  return `<section class="pn su-explain"><div class="su-orbdemo">${orb(90)}</div><ul>
+    <li><b>Floats over every app</b>, not just Milo. Drag it anywhere.</li>
+    <li><b>Ask it anything</b> about Milo, your work, or what’s on your screen (only when you ask it to look).</li>
+    <li><b>It taps you</b> when something’s done, needs you, or an update is ready.</li></ul>
+    <div class="row" style="gap:10px;align-items:center">${bd.running ? '<span class="tag okc">✓ THE ORB IS ON</span><button class="btn2 sm" data-act="buddy-on" data-v="0">Turn it off</button>' : '<button class="btn" data-act="buddy-on" data-v="1">Put the orb on my computer</button>'}<span class="muted small">You can turn it off any time in Settings › Orb.</span></div></section>`;
+}
+function suBringHtml() {
+  return `<section class="pn su-explain"><ul>
+    <li><b>From ChatGPT, Claude or Gemini:</b> Milo asks that AI to pack up the whole project for you, then files everything into a Milo project.</li>
+    <li><b>From folders on this computer or GitHub:</b> point at the folder or repo and it becomes a project.</li>
+    <li>Nothing is deleted from the other AI. You can do this now or any time from <b>Projects › Bring projects in</b>.</li></ul>
+    <div><a class="btn2" href="#/migrate" style="display:inline-flex;align-items:center;text-decoration:none">Bring projects in now</a></div></section>`;
 }
 async function suAccountsHtml() {
   const [e, sy, cn] = await Promise.all([engineChoices(), api('/api/sync').catch(() => ({})), api('/api/connections').catch(() => null)]);
@@ -646,15 +682,15 @@ async function renderSetup(key) {
   if (key === 'done') {
     const st = suState(); const later = keys.filter((k) => !SU_OB.includes(k) && k !== 'done' && st.skipped.includes(k) && !st.done.includes(k));
     title = 'You’re all set'; sub = later.length ? 'Milo is ready. You skipped a few things: they’re waiting here whenever you want them.' : 'Milo is ready to work.';
-    body = `<section class="pn su-ready"><div style="margin:0 auto">${orb(130)}</div><p class="say" style="text-align:center">Ask anything in the bar at the top, start a project, or just say “Hey Milo”.</p></section>
+    body = `<section class="pn su-ready"><div style="margin:0 auto">${orb(130)}</div><p class="say" style="text-align:center">Next: a one-minute tour of everything in Milo. After that, ask the orb anything about Milo, any time.</p></section>
       ${later.length ? `<section class="pn col" style="gap:6px"><span class="lb">SKIPPED FOR NOW</span>${later.map((k) => `<div class="spread su-later"><span>${h(SU.find((x) => x[0] === k)[1])}</span><a class="btn2 sm" href="#/setup/${k}" style="text-decoration:none;display:inline-flex;align-items:center">Set it up</a></div>`).join('')}</section>` : ''}`;
-    foot = suFoot(prev ? 'su-back' : '', '', 'su-finish', 'Open Milo');
+    foot = suFoot(prev ? 'su-back' : '', 'su-finish-skip', 'su-finish', 'Start the tour').replace('Skip for now', 'Skip the tour');
   } else {
     [title, sub] = SU_INFO[key];
     try {
       if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
       if (key !== 'ai') S.suFound = '';
-      body = key === 'ai' ? await suAiHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : await vSettings(SU_INFO[key][2], true);
+      body = key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : await vSettings(SU_INFO[key][2], true);
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
   }
@@ -707,7 +743,7 @@ function tourGo(i) { if (i >= TOUR.length || i < 0) { S.tour = -1; api('/api/pro
 // ---------- home ----------
 async function vHome() {
   const d = await api('/api/home');
-  if (!d.tourDone && S.tour < 0 && !S.cache.tourShown) { S.cache.tourShown = true; S.tour = 0; }
+  if (!d.tourDone && !S.cache.tourShown && !(S.user.setup && !S.user.setup.finished)) { S.cache.tourShown = true; setTimeout(() => { if (!TR.on) tourStart('app'); }, 1200); }
   const doneN = d.checklist.filter((c) => c.done).length;
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
@@ -1187,7 +1223,7 @@ async function orbSound() {
 }
 const alNew = () => AL.list.filter((x) => !x.seen);
 const alTop = () => alNew().sort((a, b) => AL_RANK[b.kind] - AL_RANK[a.kind])[0];
-const alSeen = () => { let ch = false; for (const x of AL.list) if (!x.seen) { x.seen = true; ch = true; } return ch; }; // looking at them is enough
+const alSeen = () => { let ch = false; for (const x of AL.list) if (!x.seen) { x.seen = true; ch = true; if (x.kind === 'update' && UP.s && UP.s.latest) LS.set('updNoticed', UP.s.latest); } return ch; }; // looking at them is enough
 const AL_LABEL = { problem: 'Needs fixing', need: 'Needs you', update: 'Update ready', done: 'Done', info: 'From Milo' };
 function orbAlertsHtml() {
   const show = (AL.open ? AL.list.length : alNew().length) && (AL.open || Date.now() - AL.peek < 8500) && !HP.open; if (!show) return '';
@@ -1238,7 +1274,7 @@ function helperDraw() {
   const el = document.getElementById('miloHelper'); if (!el) return;
   const r = route(); const pid = r[0] === 'project' ? r[1] : '';
   const busy = HP.msgs.some((m) => m.pending);
-  const sugg = pid ? ['Add a step that checks everything before I approve', 'Rename the steps so they’re clearer', 'Make the slowest step a swarm', 'What does this project do?'] : r[0] === 'settings' ? ['What should I set up first?', 'How do I use Milo on my phone?'] : ['What can I do on this page?', 'Start a project for me', 'How do swarms work?'];
+  const sugg = pid ? ['Add a step that checks everything before I approve', 'What does this project do?'] : r[0] === 'settings' ? ['What should I set up first?'] : ['Start a project for me'];
   const msg = (m) => m.role === 'you' ? `<div class="mh-you">${m.target ? `<span class="mh-tgt sm">◎ ${h(tgtName(m.target))}</span>` : ''}${h(m.text)}</div>`
     : `<div class="mh-milo${m.error ? ' err' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
       ${m.proposal.applied ? `<span class="okc small">✓ Applied${m.proposal.result && m.proposal.result.errs.length ? ` · ${m.proposal.result.errs.length} couldn’t be done` : ''}</span>` : m.proposal.changes.length ? `<div style="display:flex;gap:8px"><button class="btn sm" data-hp="apply" data-id="${m.proposal.id}">Apply</button>${m.proposal.projectId !== pid ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${m.proposal.projectId}">Open project</a>` : ''}</div>` : ''}</div>` : ''}</div>`;
@@ -1249,7 +1285,7 @@ function helperDraw() {
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
     <div class="mh-head">${orb(26, 'mini')}<span class="mh-ttl"><b>Milo</b><span>${h(pageLabel())}</span></span>
       ${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
-    <div class="mh-msgs" id="mhMsgs">${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">Hi${S.user.name ? ' ' + h(S.user.name.split(' ')[0]) : ''}. I can see this page. Ask me anything about it${pid ? ', or tell me how to change this workflow: add steps, rename boxes, give a step to another AI, turn on a swarm' : ''}.</div><div class="mh-sugg">${sugg.slice(0, 3).map((x) => `<button class="mh-sg" data-hp="sugg" data-v="${h(x)}">${h(x)}<span aria-hidden="true">→</span></button>`).join('')}</div>`}</div>
+    <div class="mh-msgs" id="mhMsgs">${updOrbHtml()}${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">What can I help you with?</div><div class="mh-sugg"><button class="mh-sg" data-hp="pageq">I have a question about the page I’m on<span aria-hidden="true">→</span></button>${sugg.map((x) => `<button class="mh-sg" data-hp="sugg" data-v="${h(x)}">${h(x)}<span aria-hidden="true">→</span></button>`).join('')}<button class="mh-sg" data-hp="tour">Show me around Milo<span aria-hidden="true">→</span></button></div>`}</div>
     <form class="mh-form" data-hp-form="1">${pid && !(HP.target && HP.target.step) ? `<label class="mh-mode"><input type="checkbox" name="change" ${HP.change ? 'checked' : ''}> Change this project’s workflow</label>` : ''}
       ${HP.target ? `<div class="mh-tgt"><span>◎ Editing: <b>${h(tgtName(HP.target))}</b></span><button type="button" class="link" data-hp="untarget" aria-label="Stop pointing">×</button></div>` : ''}
       <div class="mh-in"><button type="button" class="btn2 mh-pick" data-hp="pick" title="Point at something: click this, then click anything in the app" aria-label="Point at something to edit">${svg('M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 1v3M12 20v3M1 12h3M20 12h3')}</button><textarea name="text" rows="1" class="inp" placeholder="${HP.target ? 'What should change here?' : pid ? 'e.g. add a step after the script that makes 3 thumbnails' : 'Ask Milo…'}" ${HP.sending ? 'disabled' : ''}></textarea><button class="btn mh-send" aria-label="Send" ${HP.sending ? 'disabled' : ''}>${svg('M12 19V5M6 11l6-6 6 6')}</button></div></form>
@@ -1270,12 +1306,16 @@ document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-hp]'); if (!b) return;
   const a = b.dataset.hp;
   if (a === 'hide') { HP.hidden = true; HP.open = false; try { localStorage.setItem('milo-orb-hidden', '1'); } catch {} helperDraw(); toast('Milo is hidden. Click the small orb at the edge to bring it back.'); return; }
+  if (a === 'upd') { updStart(); return; }
+  if (a === 'upd-cancel') { try { UP.s = { ...UP.s, ...(await api('/api/update/apply', { method: 'POST', body: { cancel: true } })) }; } catch {} helperDraw(); updPaint(); return; }
+  if (a === 'pageq') { HP.pageq = true; helperDraw(); setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) { ta.placeholder = `Your question about ${pageLabel()}…`; ta.focus(); } }, 30); return; }
+  if (a === 'tour') { HP.open = false; helperDraw(); tourStart('app'); return; }
   if (a === 'show') { HP.hidden = false; try { localStorage.removeItem('milo-orb-hidden'); } catch {} helperDraw(); return; }
   if (a === 'popout') { HP.open = false; helperDraw(); overlayOpen(); return; }
   if (a === 'toggle' && HP.dragged) { HP.dragged = false; return; }
   if (a === 'toggle' && alNew().length && !HP.open && !AL.open) { AL.open = true; alSeen(); helperDraw(); return; }
   if (a === 'toggle' && AL.open) { AL.open = false; helperDraw(); return; }
-  if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; S.bellOpen = false; helperDraw(); if (x && x.go) go(x.go); return; }
+  if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; S.bellOpen = false; helperDraw(); if (x && x.go === 'orb') { HP.open = true; helperDraw(); } else if (x && x.go) go(x.go); return; }
   if (a === 'al-x') { AL.list = AL.list.filter((y) => y.id !== b.dataset.id); if (!AL.list.length) AL.open = false; helperDraw(); return; }
   if (a === 'al-clear') { AL.list = []; AL.open = false; helperDraw(); return; }
   if (a === 'al-open') { AL.open = true; alSeen(); helperDraw(); return; }
@@ -2435,7 +2475,7 @@ function vHelp() {
     ['Admin', 'The first account is the admin. Admins manage users, sign-ups, invite codes, branding, phone access and guardrails in Settings.'],
     ['Phone and other devices', `Admins can turn on Settings, Phone and scan the QR code with a phone. ${n} then works from the phone anywhere, as long as this computer is on with ${n} running. Messages are encrypted end to end.`]
   ];
-  return `<div class="spread"><h1 class="h1">How to use ${h(n)}</h1><button class="btn2" data-act="tour-start">Replay the intro tour</button></div>
+  return `<div class="spread"><h1 class="h1">How to use ${h(n)}</h1><span class="row" style="gap:8px"><button class="btn2" data-act="tour-start">Replay the tour</button><button class="btn2" data-act="tour-settings">Tour of Settings</button></span></div>
   <div class="col" style="gap:8px">${items.map(([t, b]) => `<details class="pn"><summary class="hd" style="cursor:pointer;font-size:16px">${h(t)}</summary><p class="muted" style="margin:12px 0 0">${h(b)}</p></details>`).join('')}</div>`;
 }
 
@@ -2720,7 +2760,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'ob-skip') { const k = SU_OB[S.ob.step]; if (!S.ob.skipped.includes(k)) S.ob.skipped.push(k); document.querySelector('[data-act=ob-next]').click(); return; }
     else if (a === 'su-next' || a === 'su-skip') { b.disabled = true; await suMark(b.closest('.su-foot').dataset.k, a === 'su-next' ? 'done' : 'skip'); }
     else if (a === 'su-back') { const keys = suKeys(); const k = b.closest('.su-foot').dataset.k; go('setup/' + keys[Math.max(0, keys.indexOf(k) - 1)]); }
-    else if (a === 'su-finish') { await suMark('done', 'finish'); }
+    else if (a === 'su-finish' || a === 'su-finish-skip') { await suMark('done', 'finish'); if (a === 'su-finish') setTimeout(() => tourStart('app'), 900); else api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {}); }
     else if (a === 'dp-check') render(true);
     else if (a === 'dp-notify') { const r = await Notification.requestPermission(); if (r === 'granted') { if (window.miloDesktop) window.miloDesktop.notify(sysName(), 'Notifications are on.'); else new Notification(sysName(), { body: 'Notifications are on.' }); } render(true); }
     else if (a === 'dp-mic') { try { if (window.miloDesktop) await window.miloDesktop.askMic(); const ms = await navigator.mediaDevices.getUserMedia({ audio: true }); ms.getTracks().forEach((t) => t.stop()); toast('Microphone is on.'); } catch { toast('The microphone wasn’t allowed. You can turn it on in your computer’s settings.'); } render(true); }
@@ -2741,7 +2781,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tour-next') tourGo(S.tour + 1);
     else if (a === 'tour-back') tourGo(S.tour - 1);
     else if (a === 'tour-skip') tourGo(99);
-    else if (a === 'tour-start') { S.tour = 0; go('home'); render(); }
+    else if (a === 'tour-start') tourStart('app');
+    else if (a === 'tour-settings') tourStart('settings');
     else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; if (REMOTE) LS.set(tokKey(), null); if (S.es) S.es.close(); location.hash = '/'; render(); }
     else if (a === 'mic') toggleMic();
     else if (a === 'chat-new') { S.clip = null; if (route()[0] === 'chats' && route()[1] === 'new') { const t = document.getElementById('cbIn'); if (t) t.focus(); } else go('chats/new'); }
@@ -2807,7 +2848,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'cloud-del') { if (!await confirmBox('Remove this cloud AI from Milo? The server itself keeps running until you stop it on the provider’s site.')) return; await api('/api/cloud/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'upd-later') { UP.hide = UP.s.latest; try { localStorage.setItem('milo-upd-hide', UP.hide); } catch {} updPaint(); }
     else if (a === 'upd-notes') modal(`<h2 class="h2">What’s new in Milo ${h(UP.s.latest)}</h2>${updNotesHtml(UP.s)}<p class="muted small">Your projects, chats, keys and settings stay as they are. Milo backs up the current version first, so you can go back.</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn2" data-act="modal-close">Close</button><button class="btn" data-act="upd-go">Update now</button></div>`);
-    else if (a === 'upd-go') { if (!await confirmBox(`Update Milo to ${UP.s.latest}? Milo backs up this version first, swaps in the new app files and restarts. Your projects, chats, keys and settings aren’t touched.`)) return; closeModal(); UP.s.busy = true; UP.s.step = 'Starting the update…'; updPaint(); try { await api('/api/update/apply', { method: 'POST' }); } catch (e) { UP.s.busy = false; UP.s.error = e.message; updPaint(); toast(e.message); } }
+    else if (a === 'upd-go') { closeModal(); await updStart(); }
     else if (a === 'upd-check') { b.disabled = true; try { UP.s = await api('/api/update/check', { method: 'POST' }); UP.hide = ''; toast(UP.s.latest ? `Milo ${UP.s.latest} is ready.` : UP.s.error ? UP.s.error : 'You have the newest version.'); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'upd-back') { if (!await confirmBox('Go back to the version you had before the last update? Milo restarts.')) return; try { await api('/api/update/rollback', { method: 'POST' }); UP.s = { ...(UP.s || {}), busy: true, step: 'Going back…' }; updPaint(); setTimeout(updWaitBack, 2500); } catch (e) { toast(e.message); } }
     else if (a === 'local-pull' || a === 'local-team') { b.disabled = true; try { await api(a === 'local-pull' ? '/api/local/pull' : '/api/local/team', { method: 'POST', body: a === 'local-pull' ? { model: d.v } : { id: d.v } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; render(true); } catch (e) { toast(e.message); b.disabled = false; } }
@@ -2930,6 +2971,83 @@ function modal(html) {
 function closeModal() { const d = document.getElementById('mdl'); if (d) { try { d.close(); } catch {} d.remove(); } }
 
 // ---------- voice input (browser speech recognition, where available) ----------
+// ---------- the walkthrough: a spotlight on each part of Milo, short and to the point ----------
+const TOURS = {
+  app: [
+    { title: 'A one-minute tour', text: 'Here’s everything in Milo. Skip any time, and ask the orb about anything later.' },
+    { sel: '.sbnew .sbchat', route: 'home', title: 'Chats', text: 'Talk to any of your AIs. Pick which one in the message box. Every chat is kept in the sidebar.' },
+    { sel: '.navlist a[href="#/projects"]', title: 'Projects', text: 'A project is a folder on your computer. Give it steps, give each step an AI, and Milo runs them in order. Bring projects in from ChatGPT, Claude or Gemini from here too.' },
+    { sel: '.navlist a[href="#/minis"]', title: 'Milo Minis', text: 'Little Milos for one job, each with its own instructions and files. They can run on a schedule and belong to a project.' },
+    { sel: '.navlist a[href="#/studio"]', title: 'Studio', text: 'Deep research, hand-off jobs, photo finder, meeting notes, photo and video tools.' },
+    { sel: '.navlist a[href="#/thinktank"]', title: 'Think Tank', text: 'Send an idea, a chat or a whole project to several AIs at once. They pressure-test it and you get one clear report.' },
+    { sel: '.nmorebtn', title: 'More', text: 'Workers: what every AI is doing right now. Reports: finished work. Usage: what you’ve spent. Playbook: which AI is best at what. Suggestions: send ideas or problems.' },
+    { sel: '.sbboards', title: 'Boards', text: 'Your own pages for notes, numbers and tools. Press + to make one.' },
+    { sel: '#sbChats', title: 'Recent chats', text: 'Newest first, and it scrolls on its own. Press ⋯ on a chat to pin it, rename it or put it in a project.' },
+    { sel: '.topbar [data-act=search]', title: 'Search', text: 'Find any chat, project, Mini or setting. Shortcut: Ctrl+K.' },
+    { sel: '.topbar [data-act=newtab]', title: 'Tabs', text: 'Open more Milo screens, like browser tabs.' },
+    { sel: '.topbar [data-act=browser]', title: 'Web browser', text: 'A browser inside Milo. Press “Ask Milo about this page”, or “Let Milo do it” to hand over a job.' },
+    { sel: '#miloHelper .mh-orb', title: 'Your Milo orb', text: 'Ask it anything about Milo, any time. It can go back over any of this, or set things up for you. It also taps you when something needs you.' },
+    { sel: '.sbfoot .sbset', title: 'Settings', text: 'Want a 20-second look at Settings?', end: true }
+  ],
+  settings: [
+    { sel: '.setgrp', idx: 0, route: 'settings/account', title: 'General', text: 'Your name, the look, the orb’s sound, Milo’s voice, notifications and memory (what Milo knows about you).' },
+    { sel: '.setgrp', idx: 1, title: 'AI', text: 'Connect your AIs, free local models and cloud GPUs, plus connectors to your apps and GitHub. “Find AIs on this computer” is in Engines.' },
+    { sel: '.setgrp', idx: 2, title: 'This computer', text: 'What Milo may do: web access, which folders it can use, computer control and guardrails.' },
+    { sel: '.setgrp', idx: 3, title: 'Devices', text: 'Your phone, your other computers, and syncing between them.' },
+    { sel: '.setgrp', idx: 4, title: 'Help & data', text: 'Problems Milo found, your data and backups, and updates.' },
+    { sel: '#miloHelper .mh-orb', title: 'That’s it', text: 'Not sure where something is? Ask the orb. It knows all of Milo.' }
+  ]
+};
+const TR = { on: false, name: '', i: 0 };
+function tourStart(name) { TR.on = true; TR.name = name; TR.i = 0; HP.open = false; AL.open = false; try { helperDraw(); } catch {} tourShow(); }
+function tourEnd() {
+  TR.on = false; const el = document.getElementById('tourx'); if (el) el.remove();
+  api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {});
+}
+const tourEl = (st) => { if (!st.sel) return null; const all = [...document.querySelectorAll(st.sel)].filter((x) => x.offsetParent || x.getClientRects().length); const e = all[st.idx || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? e : null; };
+async function tourShow(dir = 1) {
+  const steps = TOURS[TR.name]; if (!TR.on) return;
+  if (TR.i < 0) TR.i = 0;
+  if (TR.i >= steps.length) return tourEnd();
+  const st = steps[TR.i];
+  if (st.route && route().join('/') !== st.route) { location.hash = '/' + st.route; }
+  if (st.sel === '.nmorebtn' || st.sel === '.sbboards' || st.sel === '#sbChats') { if (SB.collapsed) { SB.collapsed = false; LS.set('sbCollapsed', null); render(true); } }
+  let el = null; for (let k = 0; k < 25 && st.sel && !(el = tourEl(st)); k++) await new Promise((r) => setTimeout(r, 120));
+  if (st.sel && !el) { TR.i += dir; return tourShow(dir); } // not on this screen (phone, or the browser outside the Milo app)
+  tourDraw(el);
+}
+function tourDraw(el) {
+  const steps = TOURS[TR.name]; const st = steps[TR.i]; let box = document.getElementById('tourx');
+  if (!box) { box = document.createElement('div'); box.id = 'tourx'; document.body.appendChild(box); }
+  const n = steps.length;
+  box.innerHTML = `<div class="tspot${el ? '' : ' none'}"></div><div class="tcard pn" role="dialog" aria-label="Tour"><span class="lb okc">${TR.name === 'settings' ? 'SETTINGS' : 'TOUR'} · ${TR.i + 1} OF ${n}</span><b class="tct">${h(st.title)}</b><span class="tcx">${h(st.text)}</span>
+    <div class="tcb">${st.end || TR.i === n - 1 ? '' : '<button class="link small" data-tour="skip">Skip tour</button>'}<span class="grow"></span>${TR.i ? '<button class="btn2 sm" data-tour="back">Back</button>' : ''}${st.end ? '<button class="btn2 sm" data-tour="done">I’m good</button><button class="btn sm" data-tour="settings">Show me Settings</button>' : `<button class="btn sm" data-tour="next">${TR.i === n - 1 ? 'Done' : 'Next'}</button>`}</div></div>`;
+  tourPlace(el);
+}
+function tourPlace(el) {
+  const box = document.getElementById('tourx'); if (!box) return;
+  const spot = box.querySelector('.tspot'), card = box.querySelector('.tcard');
+  if (!el) { card.style.left = '50%'; card.style.top = '50%'; card.style.transform = 'translate(-50%,-50%)'; return; }
+  const r = el.getBoundingClientRect(), pad = 6;
+  Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+  const cw = Math.min(340, innerWidth - 24), ch = card.offsetHeight || 170; card.style.width = cw + 'px'; card.style.transform = 'none';
+  let x = r.right + 16, y = r.top;
+  if (x + cw > innerWidth - 12) { x = r.left - cw - 16; }
+  if (x < 12) { x = Math.max(12, Math.min(innerWidth - cw - 12, r.left)); y = r.bottom + 14; if (y + ch > innerHeight - 12) y = r.top - ch - 14; }
+  y = Math.max(12, Math.min(innerHeight - ch - 12, y));
+  card.style.left = x + 'px'; card.style.top = y + 'px';
+}
+addEventListener('resize', () => { if (TR.on) { const st = TOURS[TR.name][TR.i]; tourPlace(st && tourEl(st)); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tour]'); if (!b) return;
+  const a = b.dataset.tour;
+  if (a === 'next') { TR.i++; tourShow(1); }
+  else if (a === 'back') { TR.i--; tourShow(-1); }
+  else if (a === 'skip' || a === 'done') tourEnd();
+  else if (a === 'settings') { TR.name = 'settings'; TR.i = 0; tourShow(1); }
+});
+document.addEventListener('keydown', (e) => { if (TR.on && e.key === 'Escape') tourEnd(); });
+
 // ---------- one-time, read-only look around the computer for AI tools ----------
 let scanTimer = 0;
 async function scanModal() {
