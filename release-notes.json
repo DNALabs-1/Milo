@@ -106,5 +106,10 @@
   ],
   "1.8.5": [
     "Setup: one Connect button per AI. If it isn't on your computer yet, Milo installs it and then opens the sign-in for you."
+  ],
+  "1.8.6": [
+    "Setup shows every kind of AI: agents that use your plan, any AI with an API key (ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek and more), and Milo's free AI on your computer.",
+    "Milo now finds the Claude Code that comes with the Claude desktop app.",
+    "Check again now tells you what it found."
   ]
 }

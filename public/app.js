@@ -506,10 +506,19 @@ async function suAiHtml() {
   const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', gemini: 'Free with a Google account', agy: 'Free with a Google account' };
   const tile = (k) => { const c = e.cli[k]; if (!c) return ''; const run = inst && inst.tools[k] && inst.tools[k].job && inst.tools[k].job.status === 'running';
     return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed ? `<span class="tag okc">✓ ON THIS PC</span><button class="btn sm" data-act="tool-login" data-v="${k}">Connect</button>` : run ? '<span class="mono small" style="color:var(--b)">SETTING UP… SIGN-IN OPENS NEXT</span>' : toolBtn(inst, k, 'Connect').replace('data-act=', 'data-su="1" data-act=')}</span></div>`; };
-  const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length;
+  const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length + (e.extras || []).length;
+  const KEYS = [['openai', 'ChatGPT (OpenAI)'], ['anthropic', 'Claude (Anthropic)'], ['google', 'Gemini (Google)'], ['xai', 'Grok (xAI)'], ['perplexity', 'Perplexity'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['moonshot', 'Kimi'], ['meta', 'Meta']];
+  const have = new Set((e.keys || []).map((x) => x.provider));
+  const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc">✓ READY</span></span></div>`).join('');
   return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
-    <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}</div>
-    <p class="muted small su-alt">No AI subscription? <a href="#/settings/local">Start free on this computer</a> or <a href="#/settings/engines">paste an API key</a>. <button class="link small" data-act="eng-refresh">Check again</button></p>`;
+    <span class="lb su-sec">AI AGENTS · USE YOUR PLAN</span>
+    <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}${extra}</div>
+    <span class="lb su-sec">ANY AI WITH AN API KEY</span>
+    <div class="su-keys">${KEYS.map(([k, n]) => `<span class="chip${have.has(k) ? ' on' : ''}">${have.has(k) ? '✓ ' : ''}${h(n)}</span>`).join('')}</div>
+    <form data-form="add-key" class="su-keyform"><label for="suk" class="sr">API key</label><input id="suk" name="key" type="password" class="inp mono" placeholder="Paste any API key: Milo works out which AI it's for" autocomplete="off"><button class="btn2">Add</button></form>
+    <span class="lb su-sec">FREE · RUNS ON THIS COMPUTER</span>
+    <div class="su-tiles"><div class="su-tile"><b>Milo's own AI</b><span class="muted small">Free and private. No account needed.</span><span class="su-tact"><a class="btn2 sm" href="#/settings/local" style="text-decoration:none;display:inline-flex;align-items:center">Set up</a></span></div></div>
+    <p class="muted small su-alt">Installed something just now? <button class="link small" data-act="eng-refresh">Check again</button></p>`;
 }
 async function suAccountsHtml() {
   const [e, sy, cn] = await Promise.all([engineChoices(), api('/api/sync').catch(() => ({})), api('/api/connections').catch(() => null)]);
@@ -2459,7 +2468,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'upd-back') { if (!confirm('Go back to the version you had before the last update? Milo restarts.')) return; try { await api('/api/update/rollback', { method: 'POST' }); UP.s = { ...(UP.s || {}), busy: true, step: 'Going back…' }; updPaint(); setTimeout(updWaitBack, 2500); } catch (e) { toast(e.message); } }
     else if (a === 'local-pull' || a === 'local-team') { b.disabled = true; try { await api(a === 'local-pull' ? '/api/local/pull' : '/api/local/team', { method: 'POST', body: a === 'local-pull' ? { model: d.v } : { id: d.v } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; render(true); } catch (e) { toast(e.message); b.disabled = false; } }
     else if (a === 'starter-pick') { ST.pick = d.v; starterPaint(); }
-    else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
+    else if (a === 'eng-refresh') { b.disabled = true; b.textContent = 'Checking…'; S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); const n = ['claude', 'codex', 'gemini', 'agy'].filter((k) => S.cache.eng.cli[k] && S.cache.eng.cli[k].installed).length; toast(n ? `Checked: ${n} AI agent${n === 1 ? '' : 's'} on this computer.` : 'Checked: none of these are on this computer yet. Press Connect to add one.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'tool-install') { if (b.dataset.su) S.suConnect = d.v; const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }

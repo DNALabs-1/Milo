@@ -573,3 +573,8 @@ html.tb .su-main{max-height:calc(100vh - 36px)}
 html.tb .landing{min-height:calc(100vh - 36px)}
 html.tb nav.side{top:56px;max-height:calc(100vh - 76px)}
 html.tb .overlay{top:36px}
+.su-sec{margin-top:10px}
+.su-keys{display:flex;flex-wrap:wrap;gap:8px;max-width:760px}
+.su-keys .chip.on{border-color:var(--a);color:var(--a)}
+.su-keyform{display:flex;gap:10px;max-width:760px}.su-keyform .inp{flex:1}
+.su-keys .chip{display:inline-flex;align-items:center;cursor:default}
