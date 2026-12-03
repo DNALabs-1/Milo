@@ -43,3 +43,23 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 @keyframes alHue{0%{filter:hue-rotate(0deg) saturate(1.3)}50%{filter:hue-rotate(180deg) saturate(1.7) brightness(1.15)}100%{filter:hue-rotate(360deg) saturate(1.3)}}
 @keyframes alSpin{to{transform:rotate(360deg)}}
 @keyframes alBuzz{0%,40%,60%,100%{transform:translate(0,0) rotate(0)}42%,52%{transform:translate(-2px,1px) rotate(-5deg)}44%,54%{transform:translate(2px,-1px) rotate(5deg)}46%,56%{transform:translate(-2px,0) rotate(-3deg)}48%,58%{transform:translate(2px,1px) rotate(3deg)}50%{transform:translate(0,0)}}
+
+/* the orb, spiced up: a swirling core with a shine, a soft breathing glow, and a spark in orbit */
+.orb .oc,#orb .oc{overflow:hidden}
+.osw{position:absolute;inset:-35%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg,rgba(157,168,255,.65) 50deg,transparent 110deg,rgba(76,201,240,.7) 170deg,transparent 230deg,rgba(242,255,252,.55) 290deg,transparent 360deg);mix-blend-mode:screen;filter:blur(3px);animation:spin 5s linear infinite}
+.ohl{position:absolute;left:16%;top:10%;width:42%;height:28%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,255,255,.9),rgba(255,255,255,0) 70%);transform:rotate(-20deg)}
+.oglow{position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--a) 55%,transparent),transparent 70%);filter:blur(10px);animation:oBreath 4s ease-in-out infinite;pointer-events:none}
+.orb.mini .oglow{inset:0;filter:blur(6px)}
+.ospark{position:absolute;inset:4%;border-radius:50%;animation:spin 3.6s linear infinite;pointer-events:none}
+.ospark::before{content:"";position:absolute;top:-2px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#F2FFFC;box-shadow:0 0 8px 2px var(--a),0 0 16px var(--b)}
+.orb.mini .ospark{inset:-2px}.orb.mini .ospark::before{width:4px;height:4px;margin-left:-2px;top:-1px}
+@keyframes oBreath{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
+/* notification: the orb blinks through colours and pulses */
+@keyframes alBlink{0%{filter:hue-rotate(0deg) saturate(1.4) brightness(1.1)}20%{filter:hue-rotate(95deg) saturate(1.8) brightness(1.25)}40%{filter:hue-rotate(185deg) saturate(1.8) brightness(1.1)}60%{filter:hue-rotate(260deg) saturate(1.9) brightness(1.3)}80%{filter:hue-rotate(320deg) saturate(1.7) brightness(1.15)}100%{filter:hue-rotate(360deg) saturate(1.4) brightness(1.1)}}
+@keyframes alPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}
+@keyframes alGlow{0%,100%{opacity:.6;transform:scale(1)}50%{opacity:1;transform:scale(1.45)}}
+.oglow{inset:24px}.ospark{inset:10px}
+#app[data-alert] .orb{animation:alBuzz 2.6s ease-in-out infinite,alBlink 1.4s steps(5,jump-none) infinite}
+#app[data-alert] .oc{animation:alPulse .85s ease-in-out infinite}
+#app[data-alert] .oglow{background:radial-gradient(circle,var(--al),transparent 70%);animation:alGlow .85s ease-in-out infinite}
+#app[data-alert] .ospark{animation-duration:1.1s}

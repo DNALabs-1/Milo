@@ -1009,3 +1009,38 @@ main.branded .setbody,main.branded section{font-family:var(--bbody),Inter,system
 .mrow.on{border-color:color-mix(in srgb,var(--a) 45%,transparent)}
 .mrow-t{flex:1;min-width:0}.mrow-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .topbar .pcchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:15px;border:1px solid color-mix(in srgb,var(--a) 22%,transparent);color:var(--ink);text-decoration:none;font-size:12.5px;white-space:nowrap}
+/* icons inside buttons never blow up */
+.btn svg,.btn2 svg,.btn-danger svg,.hchip svg,.chip svg{width:16px;height:16px;flex:0 0 auto;vertical-align:-3px}
+.btn:has(svg),.btn2:has(svg){display:inline-flex;align-items:center;gap:6px}
+/* Home: AI health and boards */
+.ahbox{align-self:flex-end;width:min(300px,100%);display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--a) 16%,transparent);background:color-mix(in srgb,var(--panel) 90%,transparent);margin-bottom:-60px;position:relative;z-index:2}
+@media (max-width:1100px){.ahbox{align-self:stretch;width:auto;margin-bottom:0}}
+.ahr{display:grid;grid-template-columns:minmax(0,1fr) 80px 38px;gap:8px;align-items:center;font-size:12.5px}
+.ahr .tmbar{margin:0}.ahn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ahl{font-size:11px;color:var(--mut);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hboards{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
+.hboards .lb{margin-right:4px}
+.hadd{border-style:dashed;background:transparent;cursor:pointer;font:inherit}
+/* chat box: + and Think Tank */
+.cplus,.ctt{width:32px;height:32px}
+.ctt{color:var(--a)}
+
+/* the orb, spiced up: a swirling core with a shine, a soft breathing glow, and a spark in orbit */
+.orb .oc,#orb .oc{overflow:hidden}
+.osw{position:absolute;inset:-35%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg,rgba(157,168,255,.65) 50deg,transparent 110deg,rgba(76,201,240,.7) 170deg,transparent 230deg,rgba(242,255,252,.55) 290deg,transparent 360deg);mix-blend-mode:screen;filter:blur(3px);animation:spin 5s linear infinite}
+.ohl{position:absolute;left:16%;top:10%;width:42%;height:28%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,255,255,.9),rgba(255,255,255,0) 70%);transform:rotate(-20deg)}
+.oglow{position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--a) 55%,transparent),transparent 70%);filter:blur(10px);animation:oBreath 4s ease-in-out infinite;pointer-events:none}
+.orb.mini .oglow{inset:0;filter:blur(6px)}
+.ospark{position:absolute;inset:4%;border-radius:50%;animation:spin 3.6s linear infinite;pointer-events:none}
+.ospark::before{content:"";position:absolute;top:-2px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#F2FFFC;box-shadow:0 0 8px 2px var(--a),0 0 16px var(--b)}
+.orb.mini .ospark{inset:-2px}.orb.mini .ospark::before{width:4px;height:4px;margin-left:-2px;top:-1px}
+@keyframes oBreath{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
+/* notification: the orb blinks through colours and pulses */
+@keyframes alBlink{0%{filter:hue-rotate(0deg) saturate(1.4) brightness(1.1)}20%{filter:hue-rotate(95deg) saturate(1.8) brightness(1.25)}40%{filter:hue-rotate(185deg) saturate(1.8) brightness(1.1)}60%{filter:hue-rotate(260deg) saturate(1.9) brightness(1.3)}80%{filter:hue-rotate(320deg) saturate(1.7) brightness(1.15)}100%{filter:hue-rotate(360deg) saturate(1.4) brightness(1.1)}}
+@keyframes alPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}
+@keyframes alGlow{0%,100%{opacity:.6;transform:scale(1)}50%{opacity:1;transform:scale(1.45)}}
+.mh-orb.alert>*:not(.bellct){animation:alBlink 1.4s steps(5,jump-none) infinite}
+.mh-orb.alert .oc{animation:alPulse .85s ease-in-out infinite}
+.mh-orb.alert .oglow{background:radial-gradient(circle,var(--al),transparent 70%);animation:alGlow .85s ease-in-out infinite}
+.mh-orb.alert .ospark{animation-duration:1.1s}
+.mh-tab.alert .orb{animation:alBlink 1.4s steps(5,jump-none) infinite}
+@media (prefers-reduced-motion:reduce){.osw,.oglow,.ospark,.mh-orb.alert>*,.mh-orb.alert .oc,.mh-orb.alert .oglow{animation:none}}

@@ -77,7 +77,7 @@ function applyPrefsLook(pr) { pr = pr || {}; setLook(pr.look || 'milo', pr.mode 
 const route = () => (location.hash.replace(/^#\/?/, '') || '').split('/');
 const go = (r) => { if (location.hash === '#/' + r) render(); else location.hash = '/' + r; };
 const sysName = () => (S.meta && S.meta.sysName) || 'Milo';
-const orb = (size, mini) => `<div class="orb${mini ? ' mini' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oc"></div></div>`;
+const orb = (size, mini) => `<div class="orb${mini ? ' mini' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oglow"></div><div class="oc"><i class="osw"></i><i class="ohl"></i></div><div class="ospark"></div></div>`;
 const statusTag = (s) => `<span class="tag st-${h(s)}">${h(String(s || '').replace('-', ' ').toUpperCase())}</span>`;
 const sw = (on, attrs) => `<button type="button" role="switch" aria-checked="${on}" class="sw${on ? ' on' : ''}" ${attrs}></button>`;
 
@@ -413,7 +413,7 @@ function ctxHtml(view) {
     const pj = c.projectId ? SB.projects.find((p) => p.id === c.projectId) : null;
     return `<span class="ctx"><a href="#/chats" class="ctxsec">Chats</a><span class="ctxsl">/</span><b class="ctxname" title="${h(c.title)}">${h(c.title)}</b>${ib('sm-rename', ICON.pencil, 'Rename this chat', `data-k="chat" data-id="${c.id}"`)}
       <button type="button" class="ctxproj" data-act="sm-project" data-k="chat" data-id="${c.id}" title="${pj ? 'Move to another project' : 'Add this chat to a project'}">${pj && projLogo(pj.id, 15) || svg(ICON.projects)}<span>${pj ? h(pj.name) : 'Add to project'}</span></button>
-      <button type="button" class="ctxproj" data-act="tt-from-chat" data-id="${c.id}" title="Send this conversation to Think Tank: several AIs pressure-test it">${svg(ICON.thinktank)}<span>Send to Think Tank</span></button></span>`;
+      <button type="button" class="ctxproj" data-act="tt-panel" data-id="${c.id}" title="Send this conversation to Think Tank: several AIs pressure-test it">${svg(ICON.thinktank)}<span>Send to Think Tank</span></button></span>`;
   }
   if (c && c.k === 'project') return `<span class="ctx">${(SB.projects.find((x) => x.id === c.id) || {}).kind === 'automation' ? '<a href="#/automations" class="ctxsec">Automations</a>' : '<a href="#/projects" class="ctxsec">Projects</a>'}<span class="ctxsl">/</span>${projLogo(c.id, 22)}<b class="ctxname" title="${h(c.name)}">${h(c.name)}</b>${ib('sm-rename', ICON.pencil, 'Rename this project', `data-k="project" data-id="${c.id}"`)}
       <button type="button" class="ctxproj" data-act="tt-from-project" data-id="${c.id}" title="Start a Think Tank session about this project">${svg(ICON.thinktank)}<span>Think Tank session</span></button></span>`;
@@ -790,10 +790,16 @@ async function vHome() {
   const rest = say.replace(/^[^.]*\.\s*/, '');
   const chip = (href, icon, label, act) => `<a href="${href}" class="hchip"${act ? ` data-act="${act}"` : ''}>${icon}<span>${label}</span></a>`;
   const row = (href, title, meta) => `<a href="${href}" class="hrow"><span class="hrt">${title}</span><span class="hrm">${meta}</span></a>`;
-  return `${installCard()}<div class="homec">
+  let ah = []; try { ah = (await api('/api/team/all')).list; } catch {}
+  const hrow = (m) => { const hl = m.health || {}; const pct = hl.pct; return `<div class="ahr" title="${h(hl.label || '')}"><span class="ahn">${h(m.name)}</span><span class="tmbar t-${hl.tone || 'ok'}${pct == null ? ' unknown' : ''}"><i style="width:${pct == null ? 100 : Math.max(3, pct)}%"></i></span><span class="ahl">${pct == null ? (hl.kind === 'key' ? h(hl.label) : 'OK') : pct + '%'}</span></div>`; };
+  const health = ah.length ? `<section class="ahbox"><div class="spread"><span class="lb">AI HEALTH</span>${ah.length > 5 ? `<button class="link small" data-act="ah-more">${S.ahMore ? 'Show less' : `Show all ${ah.length}`}</button>` : ''}</div>${(S.ahMore ? ah : ah.slice(0, 5)).map(hrow).join('')}</section>` : '';
+  const hb = (S.boards || []).filter((b) => b.home);
+  const boardsRow = `<div class="hboards"><span class="lb">BOARDS</span>${hb.map((b) => `<a href="#/tab/${b.id}" class="hchip"><span>${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<button class="hchip hadd" data-act="home-board" title="Show a board here, or make one">${svg('M12 5v14M5 12h14')}<span>${hb.length ? 'Board' : 'Add a board'}</span></button></div>`;
+  return `${installCard()}<div class="homec">${health}
   ${suLeft ? `<div class="hsetup">${orb(26, 'mini')}<span><b>Finish setting up ${h(sysName())}</b> <span class="muted small">Pick up where you left off.</span></span><a href="#/setup/${h((su.skipped || [])[0] || 'ai')}" class="btn sm">Continue</a></div>` : ''}
   <div class="hhero">${orb(76)}<h1 class="hgreet">${greet}${d.name ? ', ' + h(d.name) : ''}</h1>${briefOn && rest ? `<p class="hsay">${rest}</p>` : ''}</div>
   ${composerHtml({ form: 'cmd', placeholder: `Talk to ${sysName()}: ask anything, or start a chat`, engines: eng.list || [], engine: newEngine(eng), autofocus: true })}
+  ${boardsRow}
   <div class="hchips">${chip('#/projects/new', svg(ICON.projects), 'New project')}${chip('#/studio', svg(ICON.studio), 'Studio')}${chip('#/thinktank', svg(ICON.thinktank), 'Think Tank')}${chip('#/minis', `<span class="navorb">${orb(16, 'mini')}</span>`, 'Milo Minis')}${next ? chip('#/' + next.where, svg('M5 12l4 4L19 6'), `Set up · ${doneN} of ${d.checklist.length}`) : ''}</div>
   ${free}
   ${d.projects.length || d.recent.length ? `<div class="hgrid">
@@ -817,7 +823,7 @@ async function vChats(id, sub) {
     if (!installed.length) return noAI;
     const pj = pid ? prj.projects.find((p) => p.id === pid) : null;
     return `<div class="newchatv"><div class="hhero">${orb(64)}<h1 class="hgreet">${pj ? 'New chat in ' + h(pj.name) : 'What can I help with?'}</h1></div>
-      ${composerHtml({ form: 'newchat', placeholder: S.clip ? 'Ask about this page…' : `Message ${sysName()}`, engines: installed, engine: newEngine(eng), engChange: 'new-engine', projects: prj.projects, projectId: pid, clip: S.clip, autofocus: true })}
+      ${composerHtml({ form: 'newchat', placeholder: S.clip ? 'Ask about this page…' : `Message ${sysName()}`, engines: installed, engine: newEngine(eng), engChange: 'new-engine', projects: prj.projects.filter((x) => x.kind !== 'automation'), projectId: pid, clip: S.clip, autofocus: true, plus: true, tt: true, mini: S.newMini, files: S.files })}
       <span class="muted small" style="text-align:center">Your chats are listed in the sidebar and under <a href="#/chats">Chats</a>.</span></div>`;
   }
   let chat = null;
@@ -834,10 +840,11 @@ async function vChats(id, sub) {
       <div class="cllist">${pins.length ? `<span class="lb">PINNED</span>${pins.map(item).join('')}<span class="lb" style="margin-top:8px">ALL CHATS</span>` : ''}${rest.map(item).join('')}</div>` : '<div class="empty"><span class="muted">No chats yet. Press New chat to start one.</span></div>'}</div>`;
   }
   // one chat, full width, message box at the bottom
+  if (chat.miniId && !(S.miniList || []).some((m) => m.id === chat.miniId)) { try { S.miniList = (await api('/api/minis')).minis; } catch {} }
   S.ctx = { k: 'chat', id: chat.id, title: chat.title, projectId: chat.projectId };
   const pending = chat.messages.find((m) => m.pending);
   return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai"><span class="typing" id="typing-${m.runId}">${h(ENG[m.engine] || '')} is working…</span></div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}</div>`).join('') : `<span class="muted small" style="text-align:center;margin:auto">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>`}</div>
-  ${composerHtml({ form: 'chat-send', id: chat.id, placeholder: `Message ${ENG[chat.engine] || chat.engine}`, engines: installed, engine: chat.engine, engChange: 'chat-engine', extraEng: installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`, disabled: !!pending, autofocus: true })}
+  ${composerHtml({ form: 'chat-send', id: chat.id, plus: true, tt: true, files: S.files, mini: chat.miniId ? (S.miniList || []).find((m) => m.id === chat.miniId) || { name: 'Mini' } : null, placeholder: `Message ${ENG[chat.engine] || chat.engine}`, engines: installed, engine: chat.engine, engChange: 'chat-engine', extraEng: installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`, disabled: !!pending, autofocus: true })}
   <div class="chatfoot"><button class="link small" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="link small" data-act="chat-del" data-id="${chat.id}">Delete chat</button></div></div>`;
 }
 
@@ -847,7 +854,9 @@ function composerHtml(o) {
   return `<form class="cbox" data-form="${o.form}" ${o.id ? `data-id="${o.id}"` : ''} autocomplete="off">
   ${o.clip ? `<div class="cclip">${svg(ICON.globe)}<span>Page attached: <b>${h(o.clip.title || o.clip.url)}</b></span><button type="button" class="link small" data-act="clip-x">Remove</button></div>` : ''}
   <label class="sr" for="cbIn">Message</label><textarea id="cbIn" name="text" class="cbin" rows="1" placeholder="${h(o.placeholder)}" ${o.disabled ? 'disabled' : ''} ${o.autofocus ? 'data-autofocus' : ''}></textarea>
-  <div class="cbar"><span class="cleft">${o.projects ? `<label class="sr" for="cbP">Project</label><select id="cbP" name="projectId" class="cbsel" title="Use a project’s knowledge in this chat"><option value="">No project</option>${o.projects.map((p) => `<option value="${p.id}" ${o.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select>` : ''}${o.engines && o.engines.length ? `<label class="sr" for="cbE">Which AI</label><select id="cbE" name="engine" class="cbsel engsel" ${o.engChange ? `data-change="${o.engChange}"` : ''} ${o.id ? `data-id="${o.id}"` : ''} title="Which AI answers">${o.extraEng || ''}${engOptions(o.engines, o.engine)}</select>` : ''}</span>
+  ${o.mini ? `<div class="cclip"><span>${h(o.mini.icon || '✨')} Using the Mini <b>${h(o.mini.name)}</b></span><button type="button" class="link small" data-act="mini-off" ${o.id ? `data-id="${o.id}"` : ''}>Remove</button></div>` : ''}
+  ${o.files && o.files.length ? `<div class="cclip"><span>📎 ${o.files.map((f) => h(f.name)).join(', ')}</span><button type="button" class="link small" data-act="files-x">Remove</button></div>` : ''}
+  <div class="cbar"><span class="cleft">${o.plus ? `<button type="button" class="cbtn cplus" data-act="chat-plus" ${o.id ? `data-id="${o.id}"` : ''} title="Add to this chat: a project, a Mini, a file" aria-label="Add to this chat">${svg('M12 5v14M5 12h14')}</button>` : ''}${o.projects ? `<label class="sr" for="cbP">Project</label><select id="cbP" name="projectId" class="cbsel" title="Use a project’s knowledge in this chat"><option value="">No project</option>${o.projects.map((p) => `<option value="${p.id}" ${o.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select>` : ''}${o.engines && o.engines.length ? `<label class="sr" for="cbE">Which AI</label><select id="cbE" name="engine" class="cbsel engsel" ${o.engChange ? `data-change="${o.engChange}"` : ''} ${o.id ? `data-id="${o.id}"` : ''} title="Which AI answers">${o.extraEng || ''}${engOptions(o.engines, o.engine)}</select>` : ''}${o.tt ? `<button type="button" class="cbtn ctt" data-act="tt-panel" ${o.id ? `data-id="${o.id}"` : ''} title="Turn this into a Think Tank session: several AIs pressure-test it" aria-label="Send to Think Tank">${svg(ICON.thinktank)}</button>` : ''}</span>
   <span class="cright"><button type="button" class="cbtn mic${S.mic ? ' live' : ''}" data-act="mic" aria-label="${S.mic ? 'Stop listening' : 'Speak'}" title="Speak">${MIC_SVG}</button><a href="#/talk" class="cbtn" title="Talk mode: talk back and forth out loud" aria-label="Talk mode">${svg(ICON.talk)}</a><button class="cbtn csend" aria-label="Send" title="Send (Enter)" ${o.disabled ? 'disabled' : ''}>${svg('M12 19V5M6 11l6-6 6 6')}</button></span></div></form>`;
 }
 document.addEventListener('keydown', (e) => {
@@ -1320,7 +1329,7 @@ function brandTheme() {
 // ---------- Automations: a small team of AIs that does a job on its own ----------
 async function vAutomations() {
   const { automations: list, starters } = await api('/api/automations');
-  const ICO = { news: '📰', inbox: '📥', social: '📣', leads: '🤝', watch: '👀', blank: '➕' };
+  const ICO = { news: '📰', inbox: '📥', social: '📣', leads: '🤝', watch: '👀', trends: '🔥', reviews: '⭐', repurpose: '♻️', invoices: '🧾', leadsfind: '🎯', blog: '📝', sitecheck: '🩺', receipts: '🗂️', blank: '➕' };
   return `<div class="spread"><h1 class="h1">Automations</h1><button class="btn" data-act="auto-new" data-k="blank">${svg('M12 5v14M5 12h14')} New automation</button></div>
   <section class="pn auhow"><div class="auflow"><span class="aust"><b>1</b>When it runs<small>a schedule, new files, or a button</small></span><span class="auarr">→</span><span class="aust"><b>2</b>AIs do the steps<small>each step on the AI you pick</small></span><span class="auarr">→</span><span class="aust"><b>3</b>A checker AI audits<small>sends it back until it’s right</small></span><span class="auarr">→</span><span class="aust"><b>4</b>You get the result<small>the orb taps you</small></span></div></section>
   ${list.length ? `<section class="col" style="gap:10px"><span class="lb">YOUR AUTOMATIONS</span><div class="grid">${list.map((x) => `<div class="pn col aucard" style="gap:8px"><div class="spread"><a href="#/project/${x.id}" class="hd" style="font-size:18px;text-decoration:none;color:var(--ink)">${h(x.name)}</a>${x.running ? '<span class="tag" style="color:var(--b)">RUNNING</span>' : x.waiting ? '<span class="tag" style="color:var(--amber)">NEEDS YOU</span>' : ''}</div>
@@ -1333,6 +1342,58 @@ async function autoNew(k) {
   const name = await askText(`Name your automation`, st.name); if (!name) return;
   const about = k === 'blank' ? '' : await askText('What should it focus on? (topics, competitors, the folder or list to use — optional)', '');
   try { const r = await api('/api/automations', { method: 'POST', body: { starter: k, name, about: about || '' } }); await sideRefresh(); toast('Automation made. Check the steps and when it runs, then press Run now to try it.'); go('project/' + r.id); } catch (e) { toast(e.message); }
+}
+
+// ---------- the + menu in the message box, files, Minis, and Think Tank from a chat ----------
+function filesText() { const fs_ = S.files || []; return fs_.length ? fs_.map((f) => `--- FILE: ${f.name} ---\n${f.text}\n--- END OF ${f.name} ---`).join('\n\n') : ''; }
+function chatPlus(btn) {
+  sideMenuClose(); const id = btn.dataset.id || '';
+  const it = (act, icon, label) => `<button type="button" role="menuitem" data-act="${act}" data-id="${id}">${svg(icon)}<span>${label}</span></button>`;
+  const m = document.createElement('div'); m.className = 'smenu pn'; m.id = 'sMenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = [id ? it('sm-project', ICON.projects, 'Add to a project').replace('data-act="sm-project"', 'data-act="sm-project" data-k="chat"') : '', it('cp-mini', ICON.minis, 'Use a Milo Mini'), it('cp-file', 'M6 3h9l4 4v14H6zM14 3v5h5', 'Attach a file'), it('tt-panel', ICON.thinktank, 'Send to Think Tank'), id ? it('sm-pin', 'M12 17v5M8 3h8l-1 6 3 4H6l3-4z', 'Pin this chat').replace('data-act="sm-pin"', 'data-act="sm-pin" data-k="chat"') : ''].join('');
+  document.body.appendChild(m); SB.menu = m;
+  const r = btn.getBoundingClientRect(); m.style.left = Math.max(8, r.left) + 'px'; m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
+}
+async function pickMini(chatId) {
+  let minis = []; try { minis = (await api('/api/minis')).minis; S.miniList = minis; } catch {}
+  if (!minis.length) { if (await confirmBox('You don’t have any Milo Minis yet. Make one?', { yes: 'Make a Mini' })) go('minis/new'); return; }
+  modal(`<span class="lb okc">USE A MILO MINI IN THIS CHAT</span><span class="muted small">The chat takes on the Mini’s instructions, knowledge and files.</span><div class="col" style="gap:6px">${minis.map((x) => `<button class="btn2" data-act="cp-mini-pick" data-id="${chatId}" data-v="${x.id}" style="justify-content:flex-start">${h(x.icon)} ${h(x.name)}</button>`).join('')}</div><div><button class="btn2 sm" data-act="modal-close">Cancel</button></div>`);
+}
+function pickFile() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.txt,.md,.csv,.json,.html,.htm,.js,.ts,.py,.css,.xml,.yaml,.yml,.log,text/*';
+  inp.onchange = async () => {
+    const out = S.files || [];
+    for (const f of [...inp.files].slice(0, 5)) { if (f.size > 400000) { toast(`${f.name} is too big to attach (400 KB max). Put it in a project folder instead.`); continue; } out.push({ name: f.name, text: (await f.text()).slice(0, 200000) }); }
+    S.files = out; render(true);
+  };
+  inp.click();
+}
+// Build a Think Tank panel from this chat (or from what you typed), then send it.
+async function ttPanel(chatId) {
+  const eng = await engineChoices(); const installed = eng.list || [];
+  if (!installed.length) { toast('Connect an AI first.'); return; }
+  let idea = '', projectId = '', title = '';
+  if (chatId) { const { chat } = await api('/api/chats/' + chatId); idea = chat.messages.filter((m) => !m.pending && !m.error).map((m) => `${m.role === 'you' ? 'Me' : 'AI'}: ${m.text}`).join('\n\n').slice(-20000); projectId = chat.projectId || ''; title = chat.title; }
+  else { const t = document.getElementById('cbIn'); idea = t ? t.value.trim() : ''; }
+  const pick = []; const seen = new Set();
+  for (const e of installed) { const fam = e.id.split(':')[0] + (e.id.startsWith('key:') ? e.name.split(' ')[0] : ''); if (!seen.has(fam) && pick.length < 3) { seen.add(fam); pick.push(e.id); } }
+  modal(`<div class="cf-head">${orb(36, 'mini')}<h2 class="h2" style="margin:0">Send to Think Tank</h2></div>
+    <span class="muted small">Each AI on your panel reviews it on its own, then they check each other’s work. You get one report with where they agree and where they don’t.</span>
+    <form id="ttpForm" class="col" style="gap:12px">
+      ${chatId ? `<span class="small">📎 This chat${idea ? ` (${idea.split(/\s+/).length.toLocaleString()} words)` : ''}</span>` : `<div class="field"><label class="lb" for="ttpI">THE IDEA OR PLAN</label><textarea id="ttpI" name="idea" class="inp" rows="4" placeholder="Say it in a few sentences">${h(idea)}</textarea></div>`}
+      <div class="field"><label class="lb" for="ttpF">WHAT SHOULD THE PANEL FOCUS ON? (OPTIONAL)</label><input id="ttpF" name="focus" class="inp" placeholder="e.g. Is the price right? What would make this fail?"></div>
+      <div class="field"><span class="lb">YOUR PANEL (TWO OR MORE IS BEST)</span><div class="ttpick">${installed.map((e) => `<label class="check${pick.includes(e.id) ? ' on' : ''}"><input type="checkbox" name="eng" value="${h(e.id)}" ${pick.includes(e.id) ? 'checked' : ''}>${h(e.name)}</label>`).join('')}</div></div>
+      <div class="err" id="ttpErr"></div>
+      <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Send to the panel</button></div></form>`);
+  const f = document.getElementById('ttpForm');
+  f.addEventListener('change', (e) => { const l = e.target.closest('label.check'); if (l) l.classList.toggle('on', e.target.checked); });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); const fd = new FormData(f); const engines = fd.getAll('eng');
+    const body = (chatId ? idea : String(fd.get('idea') || '').trim()); const focus = String(fd.get('focus') || '').trim();
+    if (!engines.length) { document.getElementById('ttpErr').textContent = 'Tick at least one AI.'; return; }
+    try { const r = await api('/api/thinktank', { method: 'POST', body: { idea: body, engines, projectId, title, kind: 'plan', answers: focus ? [['What should the panel focus on?', focus]] : [] } }); closeModal(); toast('Your panel is on it. The orb taps you when the report is ready.'); go('thinktank/' + (r.id || (r.tank && r.tank.id) || '')); }
+    catch (er) { document.getElementById('ttpErr').textContent = er.message; }
+  });
 }
 
 // ---------- Develop: optional power-ups for a project ----------
@@ -2733,10 +2794,13 @@ document.addEventListener('submit', async (ev) => {
       const text = (v.text || '').trim(); if (!text) return;
       const eng = await engineChoices(); const engine = (eng.list || []).some((e) => e.id === v.engine) ? v.engine : newEngine(eng);
       if (!engine) { toast('Connect an AI first.'); go('settings/engines'); return; }
-      const c = S.clip; const full = c ? `Here’s a web page I’m looking at.\nTitle: ${c.title || ''}\nAddress: ${c.url}\n\n--- PAGE TEXT ---\n${c.text || ''}\n--- END OF PAGE ---\n\n${text}` : text;
-      const r = await api('/api/chats', { method: 'POST', body: { engine, projectId: v.projectId || '', text: full } }); S.clip = null; await sideRefresh(); go('chats/' + r.id);
+      const c = S.clip; const att = filesText(); const body0 = att ? att + '\n\n' + text : text;
+      const full = c ? `Here’s a web page I’m looking at.\nTitle: ${c.title || ''}\nAddress: ${c.url}\n\n--- PAGE TEXT ---\n${c.text || ''}\n--- END OF PAGE ---\n\n${body0}` : body0;
+      const r = await api('/api/chats', { method: 'POST', body: { engine, projectId: v.projectId || '', text: S.newMini ? '' : full } });
+      if (S.newMini) { await api('/api/chats/' + r.id, { method: 'PATCH', body: { miniId: S.newMini.id } }); await api(`/api/chats/${r.id}/send`, { method: 'POST', body: { text: full } }); }
+      S.clip = null; S.files = null; S.newMini = null; await sideRefresh(); go('chats/' + r.id);
     } else if (kind === 'chat-send') {
-      await api(`/api/chats/${f.dataset.id}/send`, { method: 'POST', body: { text: v.text } }); render(true);
+      const att = filesText(); await api(`/api/chats/${f.dataset.id}/send`, { method: 'POST', body: { text: att ? att + '\n\n' + v.text : v.text } }); S.files = null; render(true);
     } else if (kind === 'new-project') {
       const r = await api('/api/projects', { method: 'POST', body: { name: v.name, parent: v.parent } }); toast('Project created.'); go('project/' + r.id);
     } else if (kind === 'adopt-project') {
@@ -2989,6 +3053,21 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'br-open') { try { await api(`/api/projects/${d.id}/brand/open`, { method: 'POST', body: { k: d.k } }); } catch (e) { toast(e.message); } }
     else if (a === 'br-uselogo') { await api(`/api/projects/${d.id}/brand`, { method: 'POST', body: { logo: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'quit') quitMilo();
+    else if (a === 'ah-more') { S.ahMore = !S.ahMore; render(true); }
+    else if (a === 'home-board') {
+      const all = S.boards || [];
+      if (!all.length) { if (await confirmBox('You don’t have any boards yet. Would you like to create one?', { yes: 'Create a board' })) { const name = await askText('Name your new board', 'My board'); if (!name) return; const r = await api('/api/boards', { method: 'POST', body: { name, icon: '\u25c6' } }); await api('/api/boards/' + r.id, { method: 'PATCH', body: { home: true } }).catch(() => {}); await loadBoards(); render(true); } return; }
+      modal(`<span class="lb okc">BOARDS ON HOME</span><span class="muted small">Pick which boards show under the message box.</span><div class="col" style="gap:6px">${all.map((x) => `<label class="check"><input type="checkbox" data-hb="${x.id}" ${x.home ? 'checked' : ''}> ${h(x.icon)} ${h(x.name)}</label>`).join('')}</div><div class="row" style="gap:8px;justify-content:space-between"><button class="btn2 sm" data-act="home-board-new">+ New board</button><button class="btn sm" data-act="home-board-save">Done</button></div>`);
+    }
+    else if (a === 'home-board-save') { const sel = [...document.querySelectorAll('#mdl [data-hb]')].map((x) => [x.dataset.hb, x.checked]); closeModal(); for (const [id, on] of sel) { const bb = (S.boards || []).find((y) => y.id === id); if (bb && !!bb.home !== on) await api('/api/boards/' + bb.id, { method: 'PATCH', body: { home: on } }); } await loadBoards(); render(true); }
+    else if (a === 'home-board-new') { closeModal(); const name = await askText('Name your new board', 'My board'); if (!name) return; const r = await api('/api/boards', { method: 'POST', body: { name, icon: '\u25c6' } }); await api('/api/boards/' + r.id, { method: 'PATCH', body: { home: true } }).catch(() => {}); await loadBoards(); render(true); }
+    else if (a === 'chat-plus') { ev.preventDefault(); if (SB.menu) sideMenuClose(); else chatPlus(b); }
+    else if (a === 'cp-mini') { sideMenuClose(); pickMini(d.id || ''); }
+    else if (a === 'cp-mini-pick') { closeModal(); if (d.id) { await api('/api/chats/' + d.id, { method: 'PATCH', body: { miniId: d.v } }); } else S.newMini = (S.miniList || []).find((m) => m.id === d.v) || null; render(true); }
+    else if (a === 'mini-off') { if (d.id) await api('/api/chats/' + d.id, { method: 'PATCH', body: { miniId: '' } }); else S.newMini = null; render(true); }
+    else if (a === 'cp-file') { sideMenuClose(); pickFile(); }
+    else if (a === 'files-x') { S.files = null; render(true); }
+    else if (a === 'tt-panel') { sideMenuClose(); ttPanel(d.id || ''); }
     else if (a === 'dev-add') { await devMark(d.id, d.k); if (d.k === 'brand') go(`project/${d.id}/brand`); else render(true); }
     else if (a === 'dev-make') { try { if (d.k === 'logo') { await devMark(d.id, 'brand'); await devMark(d.id, 'logo'); go(`project/${d.id}/brand`); return; } await api(`/api/projects/${d.id}/brand/make`, { method: 'POST', body: { what: d.k } }); await devMark(d.id, d.k); await devMark(d.id, 'brand'); toast('Writing it now. Milo taps you when it’s ready. It’s saved in the Brand & marketing tab.'); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'dev-mini' || (a === 'dev-sched' && d.k !== 's-run')) { try { await devMini(d.id, d.k); } catch (e) { toast(e.message); } }

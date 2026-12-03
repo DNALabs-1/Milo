@@ -269,5 +269,14 @@
     "If your computer is off or asleep, the phone keeps trying and opens Milo as soon as it answers.",
     "Your Milos on the phone: switch between Milos, sign out of one, forget one, and connect to another by scanning its QR code. Tap the computer name at the top to get there.",
     "Lock with Face ID on your phone (Settings › Your Milos & lock). It asks when you open Milo and after 5 minutes away. If Face ID doesn't work, use your phone's passcode or your Milo password."
+  ],
+  "1.16.0": [
+    "8 more automation starters: trend spotter, review responder, content repurposer, invoice chaser, new lead finder, weekly blog post, website health check and receipt organizer.",
+    "Fixed the giant + on the New automation button (and any icon in a button).",
+    "Home shows AI health: your top 5 AIs and how much room each has left, with Show all for the rest.",
+    "Home has a Boards row under the message box: show the boards you want there, or make one with +.",
+    "The message box has a + for adding a project, a Milo Mini or a file to a chat, and a Think Tank button next to the AI picker: build your panel, say what to focus on, and send.",
+    "A new Milo icon, and Milo fixes the icon on the taskbar (including a pinned Milo), desktop and Start menu.",
+    "The orb is livelier: a swirling core, a shine, a soft breathing glow and a spark in orbit. When something needs you, it blinks through colours and pulses."
   ]
 }

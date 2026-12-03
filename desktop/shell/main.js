@@ -307,13 +307,28 @@ ipcMain.handle('desk:clip', (e) => {
 // for this window and for Milo's shortcuts, all under one app id so they group as Milo.
 function winIcon() {
   if (!WIN || !win) return;
-  const ico = [path.resolve(APP_DIR, '..', 'milo.ico'), path.join(__dirname, 'icon.png')].find((p) => fs.existsSync(p));
+  // Milo's own icon file comes with each update (desktop/shell/milo.ico). Copy it next to the install so the
+  // shortcuts and Apps list use it too.
+  const fresh = path.join(__dirname, 'milo.ico'), inst = path.resolve(APP_DIR, '..', 'milo.ico');
+  try { if (fs.existsSync(fresh) && fs.existsSync(path.dirname(inst)) && (!fs.existsSync(inst) || fs.statSync(inst).size !== fs.statSync(fresh).size)) fs.copyFileSync(fresh, inst); } catch {}
+  const ico = [inst, fresh, path.join(__dirname, 'icon.png')].find((p) => fs.existsSync(p));
   try { if (ico) win.setIcon(nativeImage.createFromPath(ico)); } catch {}
   try { if (ico && ico.endsWith('.ico')) win.setAppDetails({ appId: 'app.milo.desktop', appIconPath: ico, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Milo' }); } catch {}
+  let changed = false;
   try {
+    const pinned = path.join(app.getPath('appData'), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar');
     const links = [path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Milo', 'Milo.lnk'), path.join(app.getPath('desktop'), 'Milo.lnk')];
-    for (const l of links) if (fs.existsSync(l)) shell.writeShortcutLink(l, 'update', { target: process.execPath, icon: ico && ico.endsWith('.ico') ? ico : undefined, iconIndex: 0, appUserModelId: 'app.milo.desktop', description: 'Milo' });
+    // a Milo pinned to the taskbar keeps its own copy of the shortcut (with the old icon): fix that one too
+    try { for (const f of fs.readdirSync(pinned)) if (f.toLowerCase().endsWith('.lnk')) { const full = path.join(pinned, f); try { const l = shell.readShortcutLink(full); if (l && l.target && path.resolve(l.target).toLowerCase() === path.resolve(process.execPath).toLowerCase()) links.push(full); } catch {} } } catch {}
+    for (const l of links) if (fs.existsSync(l)) {
+      let cur = {}; try { cur = shell.readShortcutLink(l); } catch {}
+      if (cur.icon === ico && cur.appUserModelId === 'app.milo.desktop') continue;
+      shell.writeShortcutLink(l, 'update', { target: process.execPath, icon: ico && ico.endsWith('.ico') ? ico : undefined, iconIndex: 0, appUserModelId: 'app.milo.desktop', description: 'Milo' }); changed = true;
+    }
   } catch {}
+  const mark = path.join(app.getPath('userData'), 'icon.txt'); let was = ''; try { was = fs.readFileSync(mark, 'utf8'); } catch {}
+  const sig = ico && fs.existsSync(ico) ? String(fs.statSync(ico).size) : '';
+  if (changed || (sig && was !== sig)) { try { fs.writeFileSync(mark, sig); spawn('ie4uinit.exe', ['-show'], { windowsHide: true, detached: true, stdio: 'ignore' }).unref(); } catch {} } // ask Windows to redraw icons
 }
 function openMain() {
   if (win) { win.show(); win.focus(); return; }

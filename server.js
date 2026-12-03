@@ -307,6 +307,12 @@ async function api(req, res, url, user, token, preBody) {
   // ---- projects ----
   // ---- the AI team on a project, and automations ----
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/team$/)) && m === 'GET') { r = team.forProject(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/team/all' && m === 'GET') { // every connected AI and how much room it has (Home's AI health box)
+    const wk = Date.now() - 7 * 864e5; const avail = engines.available(user.id);
+    const list = avail.map((e) => ({ id: e.id, name: e.name, kind: e.kind, recent: db.runs.filter((r) => r.userId === user.id && r.engine === e.id && Date.parse(r.startedAt || 0) > wk).length, health: team.health(user.id, e.id) }));
+    list.sort((a, b) => b.recent - a.recent || (a.health.pct ?? 100) - (b.health.pct ?? 100));
+    return ok(res, { list });
+  }
   if (p === '/api/team/budget' && m === 'POST') { const v = db.vault.find((x) => 'key:' + x.id === b.engine && x.userId === user.id); if (!v) return bad(res, 'Only API keys have a budget.'); v.budget = Math.max(0, Math.min(100000, Number(b.budget) || 0)); store.save(); return ok(res, team.health(user.id, b.engine)); }
   if (p === '/api/automations' && m === 'GET') return ok(res, { automations: automations.list(user.id).map((x) => ({ id: x.id, name: x.name, about: x.about || '', trigger: x.trigger || { type: 'manual', label: 'Only when you press Run' }, lastRun: x.lastRun || null, steps: x.tasks.length, running: x.tasks.some((t) => ['running', 'queued'].includes(t.status)), waiting: x.tasks.some((t) => t.status === 'needs-check'), brand: brand.summary(x) })), starters: Object.entries(automations.STARTERS).map(([k, v]) => ({ k, name: v.name, what: v.what })) });
   if (p === '/api/automations' && m === 'POST') { r = automations.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
