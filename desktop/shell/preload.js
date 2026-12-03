@@ -1,6 +1,6 @@
 // What Milo's pages may ask of the Milo app: only the computer's own permission screens and settings.
 // Inside a tab, it also tells the tab strip what this screen is showing.
-const { contextBridge, ipcRenderer, webFrame } = require('electron');
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('miloDesktop', {
   status: () => ipcRenderer.invoke('desk:status'),
   openPane: (k) => ipcRenderer.invoke('desk:pane', String(k)),
@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('miloDesktop', {
     const f = d === 0 ? 1 : Math.max(0.5, Math.min(2.5, Math.round((webFrame.getZoomFactor() + d * 0.1) * 10) / 10));
     webFrame.setZoomFactor(f); return Math.round(f * 100);
   },
+  filePath: (f) => { try { return webUtils.getPathForFile(f) || ''; } catch { return ''; } }, // where a picked file lives, for Studio tools
   newTab: (hash) => ipcRenderer.send('tab:new', typeof hash === 'string' && hash.startsWith('#/') ? hash.slice(0, 300) : '#/home')
 });
 const inTab = (process.argv || []).includes('--milo-tab'); // set by Milo's window for screens inside a tab

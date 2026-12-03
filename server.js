@@ -50,6 +50,7 @@ import * as memory from './lib/memory.js';
 import * as minis from './lib/minis.js';
 import * as studio from './lib/studio.js';
 import * as watchers from './lib/watchers.js';
+import * as video from './lib/video.js';
 import * as push from './lib/push.js';
 import * as photos from './lib/photos.js';
 import * as powers from './lib/powers.js';
@@ -200,6 +201,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/engines/custom' && m === 'POST') { if (!needAdmin()) return; r = engines.addCustom(b.name, b.template); if (r.error) return bad(res, r.error); store.log(user.id, 'engines', `Added engine ${r.engine.name}: ${r.engine.template}`); return ok(res, await engineSummary(user.id)); }
   if ((mm = p.match(/^\/api\/engines\/custom\/([^/]+)$/)) && m === 'DELETE') { if (!needAdmin()) return; engines.removeCustom(mm[1]); return ok(res); }
   if ((mm = p.match(/^\/api\/vault\/([^/]+)\/default$/)) && m === 'POST') { vault.setDefault(user.id, mm[1], b.model); return ok(res); }
+  if ((mm = p.match(/^\/api\/install\/([a-z]+)\/signed$/)) && m === 'GET') { engines.detect(true); const d = engines.detect(); return ok(res, { installed: !!(d[mm[1]] && d[mm[1]].installed), signedIn: installer.signedIn(mm[1]) }); }
   if (p === '/api/install' && m === 'GET') { const rc = installer.recipes(); return ok(res, { tools: Object.fromEntries(Object.entries(rc).map(([k, v]) => [k, { name: v.name, auto: !!v.steps, url: v.url || '', login: !!v.login, job: installer.job(k) }])) }); }
   if ((mm = p.match(/^\/api\/install\/([a-z]+)$/)) && m === 'POST') {
     if (!needAdmin()) return; const uid = user.id, tool = mm[1];
@@ -424,7 +426,13 @@ async function api(req, res, url, user, token, preBody) {
   // ---- best AI for a job ----
   if (p === '/api/ai/ranked' && m === 'GET') return ok(res, { ranked: ai.ranked(user.id, url.searchParams.get('need') || 'deep') });
   // ---- memory ----
-  if (p === '/api/memory' && m === 'GET') return ok(res, { on: memory.on(user.id), list: memory.list(user.id) });
+  if (p === '/api/blocked/allow' && m === 'POST') { // the person said yes to changing the setting that stopped Milo
+    if (b.setting === 'web') { web.setPerms(user.id, { web: 'ask' }); return ok(res, { ok: true }); }
+    if (b.setting === 'control') { if (user.role !== 'admin') return bad(res, 'Only the owner of this Milo can turn that on.'); control.setEnabled(true); return ok(res, { ok: true, setup: !control.usable() }); }
+    return bad(res, 'Unknown setting.');
+  }
+  if (p === '/api/memory/ask' && m === 'POST') { r = memory.answer(user.id, String(b.id || ''), !!b.yes); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/memory' && m === 'GET') return ok(res, { on: memory.on(user.id), list: memory.list(user.id), ask: memory.pending(user.id) });
   if (p === '/api/memory' && m === 'POST') { if ('on' in b) { prof.prefs = { ...(prof.prefs || {}), memory: !!b.on }; store.save(); return ok(res); } r = memory.add(user.id, b.text, 'you'); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/memory/clear' && m === 'POST') return ok(res, memory.clear(user.id));
   if ((mm = p.match(/^\/api\/memory\/([^/]+)$/))) { if (m === 'DELETE') return ok(res, memory.remove(user.id, mm[1])); if (m === 'PATCH') { r = memory.update(user.id, mm[1], String(b.text || '')); if (r.error) return bad(res, r.error); return ok(res); } }
@@ -451,6 +459,11 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/powers' && m === 'GET') return ok(res, { powers: powers.status(user.id), history: powers.history(user.id) });
   if (p === '/api/powers' && m === 'POST') { r = await powers.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/powers\/([^/]+)\/image$/)) && m === 'GET') { const f = powers.imageFile(user.id, mm[1]); if (!f) return send(res, 404, { error: 'Not found.' }); if (url.searchParams.get('b64')) return ok(res, { type: 'image/png', data: fs.readFileSync(f).toString('base64') }); res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400' }); return fs.createReadStream(f).pipe(res); }
+  if (p === '/api/powers/edit' && m === 'POST') { try { r = await powers.editImage(user.id, b); } catch (e) { return bad(res, e.message); } return ok(res, r); }
+  // ---- Studio: video tools ----
+  if (p === '/api/video' && m === 'GET') return ok(res, { ready: video.ready(), ops: video.OPS, jobs: video.list(user.id), installing: (installer.job('ffmpeg') || {}).status === 'running' });
+  if (p === '/api/video' && m === 'POST') { r = video.run(user.id, b); if (r.error) return bad(res, r.error, { needTool: r.needTool }); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/video\/([^/]+)\/show$/)) && m === 'POST') { const j = video.list(user.id).find((x) => x.id === mm[1]); if (!j) return bad(res, 'Not found.'); sys.openPath(path.dirname(j.out)); return ok(res, { ok: true }); }
   // ---- watchers ----
   if (p === '/api/watchers' && m === 'POST') { r = watchers.save(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/watchers\/([^/]+)$/))) { if (m === 'DELETE') return ok(res, watchers.remove(user.id, mm[1])); if (m === 'PATCH') { r = watchers.save(user.id, b, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); } }
@@ -476,7 +489,12 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/suggestions' && m === 'POST') { r = await feedback.send(user.id, { ...b, version: VERSION, name: b.anonymous ? '' : (prof.name || '') }); if (r.error) return bad(res, r.error); return ok(res); }
   if ((mm = p.match(/^\/api\/suggestions\/(\d+)$/)) && m === 'POST') { if (!needAdmin()) return; try { r = await feedback.mark(mm[1], b.status); } catch (e) { return bad(res, e.message); } if (r.error) return bad(res, r.error); return ok(res); }
   // ---- devices & connectors overview ----
-  if (p === '/api/devices' && m === 'GET') { const rs = relay.status(); return ok(res, { miloId: transfer.miloId(), owner: feedback.isOwner(), me: { ...sync.device(), kind: sync.kind(), platform: process.platform }, computers: sync.computers(user.id), syncOn: !!sync.status(user.id).root, phoneOn: rs.enabled, phones: user.role === 'admin' ? rs.devices : [], orb: (() => { try { return buddy.status(user.id); } catch { return null; } })() }); }
+  if (p === '/api/devices/nickname' && m === 'POST') { // your own names for your computers and phones
+    const key = String(b.key || '').slice(0, 120); if (!/^(pc|phone|orb):/.test(key)) return bad(res, 'Unknown device.');
+    const st = db.settings; st.nicknames = st.nicknames || {}; const nm = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (nm) st.nicknames[key] = nm; else delete st.nicknames[key]; store.save(); return ok(res, { nicknames: st.nicknames });
+  }
+  if (p === '/api/devices' && m === 'GET') { const rs = relay.status(); return ok(res, { nicknames: db.settings.nicknames || {}, miloId: transfer.miloId(), owner: feedback.isOwner(), me: { ...sync.device(), kind: sync.kind(), platform: process.platform }, computers: sync.computers(user.id), syncOn: !!sync.status(user.id).root, phoneOn: rs.enabled, phones: user.role === 'admin' ? rs.devices : [], orb: (() => { try { return buddy.status(user.id); } catch { return null; } })() }); }
 
   // ---- chats ----
   // ---- connections (MCP servers) ----
@@ -607,7 +625,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- phone access: requests that arrive through the encrypted relay ----------
 // Things that must be done on the computer itself are refused when they come from a phone.
-const PHONE_BLOCKED = [/^\/api\/transfer/, /^\/api\/integrity\/repair/, /^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/voice\/install$/, /^\/api\/buddy/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
+const PHONE_BLOCKED = [/^\/api\/video/, /^\/api\/transfer/, /^\/api\/integrity\/repair/, /^\/api\/events/, /^\/api\/export/, /^\/api\/auth\/register/, /^\/api\/phone/, /^\/api\/account$/, /^\/api\/admin\/users\//, /^\/api\/vault/, /^\/api\/folders/, /^\/api\/always/, /^\/api\/engines\/custom/, /^\/api\/control/, /^\/api\/install/, /^\/api\/starter/, /^\/api\/milo-folder$/, /^\/api\/voice\/install$/, /^\/api\/buddy/, /^\/api\/migrate\/[^/]+\/(project|ask|github|pack|find|gather)$/, /^\/api\/update\/(apply|rollback)/, /^\/api\/local\/(pull|team)/, /^\/api\/repos\/(install|uninstall|forget|open|mine\/clone)/, /^\/api\/connections/, /^\/api\/sync\/(setup|continue|device)/];
 const PHONE_READ_OK = [/^\/api\/vault\/providers$/, /^\/api\/folders$/];
 const loginTries = [];
 relay.start(async (msg) => {

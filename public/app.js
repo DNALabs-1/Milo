@@ -200,6 +200,13 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
   S_es.addEventListener('permission', (e) => permAsk(JSON.parse(e.data)));
+  S_es.addEventListener('blocked', async (e) => { // a permission or guardrail stopped Milo: say so, and offer to change it
+    const d = JSON.parse(e.data); const key = 'blk:' + d.setting; if (S[key] && Date.now() - S[key] < 20000) return; S[key] = Date.now();
+    const yes = await confirmBox(`Milo couldn’t ${d.what}. ${d.why}.`, { title: `${d.why}`, yes: 'Accept', no: 'Decline' }).catch(() => false);
+    if (!yes) { toast('Okay, nothing changed. You can change it any time in Settings.'); return; }
+    try { const r = await api('/api/blocked/allow', { method: 'POST', body: { setting: d.setting } }); toast(r.setup ? 'Turned on. Finish setting it up in Settings › Computer control.' : 'Done. Ask Milo again and it can go ahead.'); if (r.setup) go('settings/control'); } catch (err) { toast(err.message); }
+  });
+  S_es.addEventListener('memory-ask', (e) => { const d = JSON.parse(e.data); orbAlert('need', `Should I update my memory? I have “${d.was}”, but you said “${d.next}”.`, 'settings/memory', 'memask:' + d.id); if (route()[1] === 'memory') softRefresh(); });
   S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); orbAlert('info', d.text, d.go || ''); if (d.go === 'suggestions' && route()[0] === 'suggestions') softRefresh(); });
   S_es.addEventListener('studio', (e) => { const d = JSON.parse(e.data); if (route()[0] === 'studio') softRefresh(); if (d.kind === 'tool' && d.done) { SB.at = 0; sideRefresh(); if (route()[0] === 'tool') render(true); } });
   S_es.addEventListener('problem', (e) => { const d = JSON.parse(e.data); problemCard(d); orbAlert('problem', d.title || 'Something failed.', 'settings/problems', 'problem:' + (d.id || d.title)); sideRefresh(); if (route()[1] === 'problems') softRefresh(); });
@@ -532,12 +539,50 @@ async function deskPermsHtml() {
     ${D ? '' : '<span class="muted small" style="margin-top:6px">Open Milo from its app (not the browser) to set the rest of these.</span>'}</section>`;
 }
 
+// ---------- Connect an AI agent: a guided walk-through ----------
+const CG_HOW = {
+  claude: { plan: 'your Claude plan (Pro or Max)', steps: ['A sign-in window opens.', 'Choose “Claude account with subscription”.', 'Your browser opens claude.ai. Sign in and press <b>Authorize</b>.', 'Come back here. Milo checks it for you.'] },
+  codex: { plan: 'your ChatGPT plan', steps: ['Your browser opens ChatGPT.', 'Sign in with the ChatGPT account you pay for.', 'Press <b>Continue</b> to let Codex use it.', 'Come back here. Milo checks it for you.'] },
+  gemini: { plan: 'your Google account (free)', steps: ['A window opens and asks how to sign in.', 'Choose <b>Sign in with Google</b>.', 'Pick your Google account in the browser and press <b>Allow</b>.', 'Come back here. Milo checks it for you.'] },
+  agy: { plan: 'your Google account (free)', steps: ['A window opens and asks you to sign in.', 'Sign in with your Google account in the browser.', 'Press <b>Allow</b>.', 'Come back here. Milo checks it for you.'] }
+};
+const CG = { k: '', phase: '', timer: 0, note: '' };
+function cgDraw() {
+  const k = CG.k, how = CG_HOW[k] || { plan: 'your account', steps: ['Follow the sign-in window that opens.'] };
+  const name = (S.cache.eng && S.cache.eng.cli[k] && S.cache.eng.cli[k].name) || k;
+  const steps = [['install', 'Set it up on this computer'], ['signin', 'Sign in with ' + how.plan], ['done', 'Ready to use']];
+  const at = steps.findIndex((x) => x[0] === CG.phase);
+  const body = CG.phase === 'install' ? `<div class="cg-work"><span class="spin"></span><span>Setting up ${h(name)}… this takes a minute or two. You don’t need to do anything.</span></div>`
+    : CG.phase === 'signin' ? `<ol class="keysteps">${how.steps.map((x) => `<li><span>${x}</span></li>`).join('')}</ol><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="cg-login">Open the sign-in again</button><button class="btn sm" data-act="cg-check">I’m signed in</button></div>${CG.note ? `<span class="small" style="color:#FFC46B">${h(CG.note)}</span>` : ''}`
+    : CG.phase === 'done' ? `<div class="cg-work okc">✓ ${h(name)} is connected. Pick it in any chat or task, or let Milo choose.</div>` : '';
+  modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect ${h(name)}</h2></div>
+    <div class="cg-steps">${steps.map(([kk, l], i) => `<span class="${i < at ? 'done' : i === at ? 'cur' : ''}"><i>${i < at ? '✓' : i + 1}</i>${h(l)}</span>`).join('')}</div>
+    ${body}
+    <details class="cg-help"><summary>Stuck? Let Milo walk you through it</summary><span class="small">Turn on the desktop orb, then say “help me connect ${h(name)}”. It looks at your screen and tells you exactly what to click.</span><div><button class="btn2 sm" data-act="cg-orb">Turn on the desktop orb</button></div></details>
+    <div class="row" style="justify-content:flex-end"><button class="${CG.phase === 'done' ? 'btn' : 'btn2'}" data-act="modal-close">${CG.phase === 'done' ? 'Done' : 'Close'}</button></div>`);
+  const d = document.getElementById('mdl'); if (d) d.addEventListener('close', () => { if (document.getElementById('mdl')) return; clearInterval(CG.timer); CG.timer = 0; if (CG.phase === 'done') { S.cache.eng = null; render(true); } });
+}
+async function cgCheck(quiet) {
+  let r = null; try { r = await api(`/api/install/${CG.k}/signed`); } catch { return; }
+  if (CG.phase === 'install' && r.installed) { CG.phase = 'signin'; cgDraw(); cgLogin(); return; }
+  if (CG.phase === 'signin' && r.signedIn) { clearInterval(CG.timer); CG.phase = 'done'; cgDraw(); orbAlert('done', `${(S.cache.eng && S.cache.eng.cli[CG.k] || {}).name || CG.k} is connected.`, 'settings/engines'); return; }
+  if (!quiet && CG.phase === 'signin') { if (r.signedIn === null) { clearInterval(CG.timer); CG.phase = 'done'; cgDraw(); } else { CG.note = 'Milo can’t see the sign-in yet. Finish it in the window that opened, then press “I’m signed in” again.'; cgDraw(); } }
+}
+async function cgLogin() { try { await api(`/api/install/${CG.k}/login`, { method: 'POST' }); } catch (e) { CG.note = e.message; cgDraw(); } }
+async function cgOpen(k) {
+  CG.k = k; CG.note = ''; clearInterval(CG.timer);
+  try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); } catch {}
+  const c = S.cache.eng && S.cache.eng.cli[k];
+  if (c && c.installed) { CG.phase = 'signin'; cgDraw(); cgLogin(); }
+  else { CG.phase = 'install'; cgDraw(); try { const r = await api('/api/install/' + k, { method: 'POST' }); if (r.opened) { CG.note = 'Its download page opened. Install it, then come back.'; } } catch (e) { CG.phase = 'signin'; CG.note = e.message; cgDraw(); } }
+  CG.timer = setInterval(() => cgCheck(true), 3000);
+}
 async function suAiHtml() {
   const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
   let inst = null; try { inst = await api('/api/install'); } catch {}
   const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', gemini: 'Free with a Google account', agy: 'Free with a Google account' };
   const tile = (k) => { const c = e.cli[k]; if (!c) return ''; const run = inst && inst.tools[k] && inst.tools[k].job && inst.tools[k].job.status === 'running';
-    return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed ? `<span class="tag okc">✓ ON THIS PC</span><button class="btn sm" data-act="tool-login" data-v="${k}">Connect</button>` : run ? '<span class="mono small" style="color:var(--b)">SETTING UP… SIGN-IN OPENS NEXT</span>' : toolBtn(inst, k, 'Connect').replace('data-act=', 'data-su="1" data-act=')}</span></div>`; };
+    return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed ? `<span class="tag okc">✓ ON THIS PC</span><button class="btn sm" data-act="cg-open" data-v="${k}">Connect</button>` : run ? '<span class="mono small" style="color:var(--b)">SETTING UP… SIGN-IN OPENS NEXT</span>' : (canInstall() ? `<button class="btn sm" data-act="cg-open" data-v="${k}">Connect</button>` : '')}</span></div>`; };
   const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length + (e.extras || []).length;
   const KEYS = [['openai', 'ChatGPT (OpenAI)'], ['anthropic', 'Claude (Anthropic)'], ['google', 'Gemini (Google)'], ['xai', 'Grok (xAI)'], ['perplexity', 'Perplexity'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['moonshot', 'Kimi'], ['meta', 'Meta']];
   const have = new Set((e.keys || []).map((x) => x.provider));
@@ -656,10 +701,11 @@ async function vHome() {
   if (SHARED && !S.cache.shared) { S.cache.shared = true; setTimeout(shareToMilo, 0); }
   const su = S.user.setup; const suLeft = su && !su.finished && !REMOTE;
   const suCard = suLeft ? `<section class="pn spread" style="gap:14px;border-color:color-mix(in srgb,var(--a) 45%,transparent)"><span style="display:flex;gap:14px;align-items:center">${orb(40, 'mini')}<span><b>Finish setting up ${h(sysName())}</b><br><span class="muted small">${(su.skipped || []).length ? `${su.skipped.length} step${su.skipped.length === 1 ? '' : 's'} skipped for now. Pick up where you left off.` : 'Pick up where you left off.'}</span></span></span><a href="#/setup/${(su.skipped || []).find((k) => !SU_OB.includes(k)) || 'ai'}" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Continue setup</a></section>` : '';
-  return `${suCard}${installCard()}${free}<section class="pn" style="padding:26px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;background:radial-gradient(circle at 16% 50%,color-mix(in srgb,var(--a) 12%,transparent),var(--panel) 50%)">
+  const briefOn = ((S.user.prefs || {}).homeBrief !== false);
+  return `${suCard}${installCard()}${free}${briefOn ? `<section class="pn homebrief" style="padding:26px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;background:radial-gradient(circle at 16% 50%,color-mix(in srgb,var(--a) 12%,transparent),var(--panel) 50%)"><button class="mh-ib hb-off" data-act="brief-off" title="Turn off the morning brief" aria-label="Turn off the morning brief">${svg('M6 6l12 12M18 6L6 18')}</button>
   <div style="margin:0 auto">${orb(170)}</div>
   <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:14px"><span class="lb">BRIEFING</span><p class="say" style="font-size:24px">${say}</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a><a href="#/chats" class="btn2" style="display:inline-flex;align-items:center;text-decoration:none">Start a chat</a></div></div></section>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><a href="#/projects/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none">New project</a><a href="#/chats" class="btn2" style="display:inline-flex;align-items:center;text-decoration:none">Start a chat</a></div></div></section>` : ''}
   ${talkCard}
   ${doneN < d.checklist.length ? `<section class="pn col" style="border-color:color-mix(in srgb,var(--a) 45%,transparent)"><div class="spread"><span class="lb okc">SET UP · ${doneN} OF ${d.checklist.length} DONE</span></div><div class="bar"><div style="width:${Math.max(4, doneN / d.checklist.length * 100)}%"></div></div>
   <div class="grid">${d.checklist.map((c, i) => `<a href="#/${c.where}" class="card" style="text-decoration:none;color:var(--ink)"><span class="mono small ${c.done ? 'okc' : ''}">${c.done ? '✓ DONE' : 'STEP ' + (i + 1)}</span><span style="font-weight:500">${h(c.label)}</span></a>`).join('')}</div></section>` : ''}
@@ -1537,11 +1583,12 @@ document.addEventListener('toggle', (ev) => { if (ev.target.classList && ev.targ
 const DEV_ICON = { 'Windows PC': 'M3 5h18v11H3zM8 20h8M12 16v4', MacBook: 'M5 5h14v10H5zM2 18h20', 'Mac mini': 'M4 10h16v6H4zM7 13h2', iMac: 'M3 4h18v12H3zM9 20h6M12 16v4', 'Mac Studio': 'M5 8h14v10H5zM8 12h2', 'Mac Pro': 'M6 3h12v18H6z', Mac: 'M5 5h14v10H5zM2 18h20', 'Linux computer': 'M3 5h18v11H3zM8 20h8', phone: 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2', orb: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z' };
 async function devicesHtml() {
   let d = null; try { d = await api('/api/devices'); } catch { return ''; }
-  const row = (icon, name, kind, state, tone, note) => `<div class="devrow"><span class="devico">${svg(DEV_ICON[icon] || DEV_ICON.Mac)}</span><span style="min-width:0;flex:1"><b>${h(name)}</b> <span class="mono small" style="color:var(--mut)">${h(kind)}</span><br><span class="muted small">${note}</span></span><span class="tag" style="color:${tone}">${state}</span></div>`;
+  const nick = d.nicknames || {};
+  const row = (icon, name, kind, state, tone, note, key) => { const nn = key && nick[key]; return `<div class="devrow"><span class="devico">${svg(DEV_ICON[icon] || DEV_ICON.Mac)}</span><span style="min-width:0;flex:1"><b>${h(nn || name)}</b> <span class="mono small" style="color:var(--mut)">${h(nn ? name + ' · ' + kind : kind)}</span><br><span class="muted small">${note}</span></span>${key ? `<button class="mh-ib" data-act="dev-nick" data-k="${h(key)}" data-v="${h(nn || name)}" title="Give it a nickname" aria-label="Nickname ${h(nn || name)}">${svg('M4 20h4L19 9l-4-4L4 16zM14 6l4 4')}</button>` : ''}<span class="tag" style="color:${tone}">${state}</span></div>`; };
   const comps = d.computers.length ? d.computers : [{ ...d.me, me: true, online: true, projects: [] }];
   const list = [
-    ...comps.map((c) => row(c.kind, c.name, c.kind || '', c.me ? 'THIS COMPUTER' : c.online ? '● ONLINE' : 'OFFLINE', c.me || c.online ? 'var(--a)' : 'var(--mut)', c.me ? 'You’re using it now. Your AIs run here.' : `${c.online ? 'Running Milo now' : 'Last seen ' + ago(c.lastSeen)}${c.projects && c.projects.length ? ' · driving ' + c.projects.map(h).join(', ') : ''}${c.running ? ` · ${c.running} running` : ''}`)),
-    ...d.phones.map((p) => row('phone', p.name, 'Phone', d.phoneOn ? (p.lastSeen && Date.now() - new Date(p.lastSeen) < 10 * 60e3 ? '● CONNECTED' : 'PAIRED') : 'PHONE ACCESS OFF', d.phoneOn ? 'var(--a)' : 'var(--mut)', `Paired ${ago(p.pairedAt)}${p.lastSeen ? ' · last used ' + ago(p.lastSeen) : ''}. A remote for this computer.`)),
+    ...comps.map((c) => row(c.kind, c.name, c.kind || '', c.me ? 'THIS COMPUTER' : c.online ? '● ONLINE' : 'OFFLINE', c.me || c.online ? 'var(--a)' : 'var(--mut)', c.me ? 'You’re using it now. Your AIs run here.' : `${c.online ? 'Running Milo now' : 'Last seen ' + ago(c.lastSeen)}${c.projects && c.projects.length ? ' · driving ' + c.projects.map(h).join(', ') : ''}${c.running ? ` · ${c.running} running` : ''}`, 'pc:' + (c.id || c.name))),
+    ...d.phones.map((p) => row('phone', p.name, 'Phone', d.phoneOn ? (p.lastSeen && Date.now() - new Date(p.lastSeen) < 10 * 60e3 ? '● CONNECTED' : 'PAIRED') : 'PHONE ACCESS OFF', d.phoneOn ? 'var(--a)' : 'var(--mut)', `Paired ${ago(p.pairedAt)}${p.lastSeen ? ' · last used ' + ago(p.lastSeen) : ''}. A remote for this computer.`, 'phone:' + (p.id || p.name))),
     d.orb ? row('orb', 'Desktop orb', 'On this computer', d.orb.running ? '● ON' : d.orb.installed ? 'OFF' : 'NOT SET UP', d.orb.running ? 'var(--a)' : 'var(--mut)', 'The little Milo that floats over every app.') : ''
   ].join('');
   const add = [
@@ -1570,14 +1617,45 @@ async function aiPick(name, need, value, label) {
   return `<div class="field" style="flex:1 1 220px"><label class="lb" for="ai-${name}">${label || 'AI'}</label><select id="ai-${name}" name="${name}" class="inp">${`<option value="auto" ${!value || value === 'auto' ? 'selected' : ''}>Best available${best ? ' (' + h(best.name) + ')' : ''}</option>`}${l.map((e) => `<option value="${h(e.id)}" ${value === e.id ? 'selected' : ''}>${h(e.name)}${e.free ? ' · free' : ''}</option>`).join('')}</select></div>`;
 }
 const stTag = (s) => s === 'running' || s === 'building' ? '<span class="tag" style="color:var(--b)">WORKING…</span>' : s === 'failed' ? '<span class="tag" style="color:var(--red)">DIDN’T FINISH</span>' : '<span class="tag okc">DONE</span>';
-const STUDIO = [['powers', 'Superpowers'], ['research', 'Deep research'], ['tasks', 'Hand-off tasks'], ['photos', 'Photo finder'], ['meetings', 'Meeting notes'], ['listen', 'Listen'], ['tools', 'Make a tool'], ['watchers', 'Watchers']];
+const STUDIO = [['powers', 'Superpowers'], ['edit', 'Photo editor'], ['video', 'Video tools'], ['plug', 'Studio connectors'], ['research', 'Deep research'], ['tasks', 'Hand-off tasks'], ['photos', 'Photo finder'], ['meetings', 'Meeting notes'], ['listen', 'Listen'], ['tools', 'Make a tool'], ['watchers', 'Watchers']];
 async function vStudio(tab, id) {
   if (!tab) tab = 'powers';
   const st = await api('/api/studio');
   const pr = await api('/api/projects').catch(() => ({ projects: [] }));
   const projSel = (name, label) => `<div class="field" style="flex:1 1 200px"><label class="lb" for="ps-${name}">${label || 'SAVE TO PROJECT'}</label><select id="ps-${name}" name="${name}" class="inp"><option value="">${label ? 'None' : 'Milo/Research'}</option>${pr.projects.map((p) => `<option value="${p.id}">${h(p.name)}</option>`).join('')}</select></div>`;
   let body = '';
-  if (tab === 'powers') {
+  if (tab === 'edit') {
+    const pw = await api('/api/powers'); const can = pw.powers.find((x) => x.id === 'image');
+    const ideas = ['Remove the background', 'Make it look professional for my website', 'Brighter, sharper and more colorful', 'Put it on a clean white background for a product listing', 'Turn it into a bold poster', 'Make it look like a magazine cover'];
+    body = `<section class="pn col" style="gap:12px"><span class="lb okc">PHOTO EDITOR</span><span class="muted small">Pick a photo and say what to change. Milo edits it with OpenAI’s or Google’s image AI (your key) and saves the result in Milo/Research/Images. Your original isn’t changed.</span>
+      ${can && can.on ? '' : '<span class="small" style="color:#FFC46B">Needs an OpenAI or Google AI Studio key. <a href="#/settings/engines">Connect one in Engines</a> (Google’s has a free tier).</span>'}
+      <form data-form="photo-edit" class="col" style="gap:10px"><label class="dropzone" id="peDrop"><input type="file" accept="image/png,image/jpeg,image/webp" id="peFile" hidden><img id="pePrev" alt="" hidden><span id="peHint">${svg('M4 16l4-4 3 3 5-5 4 4M4 5h16v14H4z')}<b>Pick a photo</b><span class="muted small">or drop one here</span></span></label>
+      <div class="field"><label class="lb" for="peP">WHAT SHOULD CHANGE?</label><textarea id="peP" name="prompt" class="inp" rows="2" placeholder="e.g. remove the background and add a soft shadow"></textarea></div>
+      <div class="ideas">${ideas.map((x) => `<button type="button" class="chip" data-act="pe-idea" data-v="${h(x)}">${h(x)}</button>`).join('')}</div>
+      <div class="row" style="gap:8px;align-items:flex-end"><div class="field" style="flex:0 0 220px"><label class="lb" for="peV">USE</label><select id="peV" name="via" class="inp"><option value="">Pick for me</option><option value="openai">OpenAI</option><option value="google">Google Gemini</option></select></div><button class="btn" id="peGo">Edit photo</button></div></form></section>
+      ${pw.history.filter((x) => x.power === 'edit' || x.power === 'image').slice(0, 12).map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span><b>${h(x.question.slice(0, 140))}</b><br><span class="mono small" style="color:var(--mut)">${x.power === 'edit' ? 'EDIT' : 'NEW IMAGE'} · ${h(x.provider || '')} · ${ago(x.at)}</span></span></div>${x.file ? `<img src="/api/powers/${x.id}/image" alt="${h(x.question.slice(0, 80))}" style="max-width:100%;max-height:420px;border-radius:14px;align-self:flex-start">` : ''}</section>`).join('')}`;
+  } else if (tab === 'video') {
+    const v = await api('/api/video');
+    body = `<section class="pn col" style="gap:12px"><span class="lb okc">VIDEO TOOLS</span><span class="muted small">Quick edits to a video on your computer, done on your computer: trim, resize for any platform, shrink, GIF, audio. The new file is saved next to the original.</span>
+      ${!v.ready ? `<div class="spread" style="gap:12px;flex-wrap:wrap"><span>${v.installing ? '<span class="spin"></span> Setting up the video tools…' : 'Video tools need a one-time setup (about 70 MB).'}</span>${v.installing ? '' : '<button class="btn" data-act="tool-install" data-v="ffmpeg">Set up video tools</button>'}</div>` : `
+      <form data-form="video" class="col" style="gap:10px"><label class="dropzone" id="vdDrop"><input type="file" accept="video/*" id="vdFile" hidden><span id="vdHint">${svg('M4 6h12v12H4zM16 10l4-2v8l-4-2')}<b>Pick a video</b><span class="muted small">or drop one here</span></span></label>
+      <input type="hidden" name="file" id="vdPath">
+      <div class="ops">${v.ops.map(([k, l, w], i) => `<label class="opcard"><input type="radio" name="op" value="${k}" ${i === 0 ? 'checked' : ''}><b>${h(l)}</b><span class="muted small">${h(w)}</span></label>`).join('')}</div>
+      <div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:0 0 150px"><label class="lb" for="vdS">START (MM:SS)</label><input id="vdS" name="start" class="inp" placeholder="0:00"></div><div class="field" style="flex:0 0 150px"><label class="lb" for="vdE">END (MM:SS)</label><input id="vdE" name="end" class="inp" placeholder="0:30"></div><span class="muted small" style="flex:1 1 200px">Start and end are for Trim (and GIF start).</span><button class="btn">Make it</button></div></form>`}</section>
+      ${v.jobs.map((j) => `<section class="pn spread" style="gap:10px"><span style="min-width:0"><b>${h(j.op)}</b> <span class="muted small">· ${h(j.src.split(/[\\/]/).pop())}</span><br><span class="mono small" style="color:${j.status === 'failed' ? 'var(--red)' : 'var(--mut)'}">${j.status === 'running' ? 'WORKING…' : j.status === 'done' ? 'READY · ' + h(j.out.split(/[\\/]/).pop()) : 'DIDN’T WORK · ' + h(j.error || '')}</span></span>${j.status === 'done' && !REMOTE ? `<button class="btn2 sm" data-act="vd-show" data-id="${j.id}">Show in folder</button>` : j.status === 'running' ? '<span class="spin"></span>' : ''}</section>`).join('')}`;
+  } else if (tab === 'plug') {
+    const [cn, f] = await Promise.all([api('/api/connections').catch(() => null), api('/api/folders').catch(() => ({ folders: [] }))]);
+    const STUDIO_KEYS = ['canva', 'figma', 'cloudinary', 'huggingface', 'elevenlabs', 'replicate', 'runway', 'adobe', 'miro', 'framer', 'webflow', 'gamma', 'pexels', 'unsplash', 'spotify', 'youtube', 'vimeo', 'descript', 'heygen', 'synthesia'];
+    const items = cn ? cn.presets.filter((x) => x.cat === 'Design & media' || STUDIO_KEYS.includes(x.key)) : [];
+    const rw = (f.folders || []).filter((x) => x.access === 'rw');
+    const REPOS = [['comfyanonymous/ComfyUI', 'ComfyUI', 'Make images and video with AI models on your own graphics card, using building blocks.'], ['danielgatis/rembg', 'rembg', 'Remove backgrounds from photos, free and on your computer.'], ['xinntao/Real-ESRGAN', 'Real-ESRGAN', 'Make small or blurry photos and videos bigger and sharper.'], ['openai/whisper', 'Whisper', 'Turn speech in videos into text and subtitles.'], ['ahujasid/blender-mcp', 'Blender MCP', 'Let your AI build 3D scenes in Blender.'], ['AUTOMATIC1111/stable-diffusion-webui', 'Stable Diffusion WebUI', 'The classic way to make AI images on your own computer.']];
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">CREATIVE APPS</span><span class="muted small">Plug your creative tools into Milo so any AI you use can work with them: designs, photos, video, voice and 3D.</span>
+      <div class="aicat">${items.map((x) => `<div class="aicard${x.added ? ' on' : ''}"><b>${h(x.name)}${x.added ? ' <span class="okc">✓</span>' : ''}</b><span class="muted small">${h(x.what || '')}</span><span class="aiact"><span></span>${x.added ? '<span class="tag okc">CONNECTED</span>' : cn.ais.length ? `<button class="btn sm" data-act="conn-add" data-v="${x.key}">Connect</button>` : '<a class="small" href="#/settings/engines">Connect an AI first</a>'}</span></div>`).join('') || '<span class="muted small">Open Settings › Connectors to see every app.</span>'}</div>
+      <a class="small" href="#/settings/connectors">See all 120+ connectors →</a></section>
+      <section class="pn col" style="gap:10px"><span class="lb okc">CREATIVE TOOLS FROM GITHUB</span><span class="muted small">Free, open-source tools you can download into Milo. Then ask any AI to set them up and use them for you.</span>
+      <div class="aicat">${REPOS.map(([full, n, w]) => `<div class="aicard"><b>${h(n)}</b><span class="muted small">${h(w)}</span><span class="aiact"><a class="small" href="https://github.com/${full}" target="_blank" rel="noopener noreferrer">See it ↗</a>${rw.length && !REMOTE ? `<button class="btn sm" data-act="repo-clone" data-v="${full}">Download</button>` : ''}</span></div>`).join('')}</div>
+      ${rw.length ? `<select id="cloneParent" class="sr" aria-hidden="true">${rw.map((x) => `<option>${h(x.path)}</option>`).join('')}</select>` : '<span class="small muted">To download one, add a folder Milo can change in Settings › Files & folders.</span>'}</section>`;
+  } else if (tab === 'powers') {
     const pw = await api('/api/powers'); const sel = S.power || 'auto';
     body = `<section class="pn col" style="gap:10px"><span class="lb okc">AI SUPERPOWERS</span><span class="muted small">Things only one AI company can do, used through that company’s official service with your key. Milo picks the right one from how you ask, or you choose. The orb uses them too: ask it “what are people saying on X about…” or “coffee shops open near me”.</span>
     <div class="aicat">${pw.powers.map((x) => `<button class="aicard${x.on ? ' on' : ''}${sel === x.id ? ' pick' : ''}" data-act="power-pick" data-v="${x.id}" style="text-align:left;cursor:pointer"><b>${h(x.name)}${x.on ? ' <span class="okc">✓</span>' : ''}</b><span class="muted small">${h(x.what)}</span><span class="tag" style="color:${x.on ? 'var(--a)' : 'var(--amber)'}">${x.on ? h(x.who) : 'ADD A ' + h(x.needs.join(' OR ').toUpperCase()) + ' KEY'}</span></button>`).join('')}</div>
@@ -1678,10 +1756,15 @@ async function vMinis(id) {
 // ---------- settings: memory and notifications ----------
 async function memoryHtml() {
   const m = await api('/api/memory');
-  return `<section class="pn col" style="gap:10px;max-width:860px"><div class="spread"><span class="lb okc">MILO MEMORY · ${m.list.length}</span><span style="display:flex;gap:8px;align-items:center"><span class="small">${m.on ? 'On' : 'Off'}</span>${sw(m.on, `data-act="mem-on" data-v="${m.on ? 0 : 1}" aria-label="Milo memory"`)}</span></div>
+  const HEAD = `<section class="pn col" style="gap:10px;max-width:860px"><div class="spread"><span class="lb okc">MILO MEMORY · ${m.list.length}</span><span style="display:flex;gap:8px;align-items:center"><span class="small">${m.on ? 'On' : 'Off'}</span>${sw(m.on, `data-act="mem-on" data-v="${m.on ? 0 : 1}" aria-label="Milo memory"`)}</span></div>
   <span class="muted small">What Milo knows about you, used by every AI you talk to through Milo, so you don’t repeat yourself. It learns from what you say, and you can say “remember that…” anytime. It never keeps passwords, account numbers or health details. Stays on this computer.</span>
-  <form data-form="mem-add" class="row" style="gap:8px"><input name="text" class="inp" placeholder="Add something, like “I run FloodGuard USA with my partner Anthony”" style="flex:1"><button class="btn2">Add</button></form><div class="err" id="formErr"></div></section>
-  ${m.list.length ? `<section class="pn col" style="gap:2px;max-width:860px">${m.list.slice().reverse().map((x) => `<div class="memrow"><span>${h(x.text)}</span><span class="mono small" style="color:var(--mut)">${x.source === 'learned' ? 'LEARNED' : 'YOU'} · ${ago(x.at)}</span><span style="display:flex;gap:4px"><button class="btn2 sm" data-act="mem-edit" data-id="${x.id}" data-v="${h(x.text)}">Edit</button><button class="btn-danger" data-act="mem-del" data-id="${x.id}">Forget</button></span></div>`).join('')}<div style="margin-top:10px"><button class="btn-danger" data-act="mem-clear">Forget everything</button></div></section>` : ''}`;
+  <form data-form="mem-add" class="row" style="gap:8px"><input name="text" class="inp" placeholder="Add something, like “I run FloodGuard USA with my partner Anthony”" style="flex:1"><button class="btn2">Add</button></form><div class="err" id="formErr"></div></section>`;
+  const memRow = (x) => `<div class="memrow"><span>${h(x.text)}</span><span class="mono small" style="color:var(--mut)">${x.source === 'learned' ? 'LEARNED' : 'YOU'} · ${ago(x.at)}</span><span style="display:flex;gap:4px"><button class="btn2 sm" data-act="mem-edit" data-id="${x.id}" data-v="${h(x.text)}">Edit</button><button class="btn-danger" data-act="mem-del" data-id="${x.id}">Forget</button></span></div>`;
+  const mine = m.list.filter((x) => x.source !== 'learned').slice().reverse(), auto = m.list.filter((x) => x.source === 'learned').slice().reverse();
+  return `${m.ask && m.ask.length ? `<section class="pn col" style="gap:10px;max-width:860px;border-color:color-mix(in srgb,#FFC46B 55%,transparent)"><span class="lb" style="color:#FFC46B">SHOULD I UPDATE MY MEMORY?</span>${m.ask.map((a) => `<div class="memask"><span class="small"><span class="muted">I have:</span> “${h(a.was)}”<br><span class="muted">You said something different. Change it to:</span> “<b>${h(a.next)}</b>”</span><span style="display:flex;gap:6px"><button class="btn sm" data-act="mem-ask" data-id="${a.id}" data-v="1">Update it</button><button class="btn2 sm" data-act="mem-ask" data-id="${a.id}" data-v="0">Keep the old one</button></span></div>`).join('')}</section>` : ''}
+  ${HEAD}
+  <section class="pn col" style="gap:2px;max-width:860px"><span class="lb" style="margin-bottom:6px">ADDED BY YOU · ${mine.length}</span>${mine.length ? mine.map(memRow).join('') : '<span class="muted small">Nothing yet. Add something above, or say “remember that…” in any chat.</span>'}</section>
+  <section class="pn col" style="gap:2px;max-width:860px"><span class="lb" style="margin-bottom:6px">LEARNED BY MILO · ${auto.length}</span><span class="muted small" style="margin-bottom:6px">Things Milo picked up from your chats. When you correct Milo, it fixes these; when something clashes, it asks you first.</span>${auto.length ? auto.map(memRow).join('') : '<span class="muted small">Milo hasn’t learned anything yet. Just talk to it.</span>'}</section>`;
 }
 async function alertsHtml() {
   const p = await api('/api/push'); const b = p.briefing || {};
@@ -1689,6 +1772,7 @@ async function alertsHtml() {
   return `<section class="pn col" style="gap:10px;max-width:860px"><span class="lb okc">NOTIFICATIONS ON YOUR PHONE</span><span class="muted small">Milo can tap you on the shoulder: your morning briefing, watchers that found something, and jobs that finished. Messages are encrypted for your phone; Apple and Google only pass them along.</span>
   ${REMOTE ? (can ? `<div><button class="btn" data-act="push-on">Turn on notifications on this phone</button></div><span class="muted small">On iPhone, add Milo to your Home Screen first (Share › Add to Home Screen) and open it from there.</span>` : '<span class="err">This browser can’t get notifications. On iPhone, add Milo to your Home Screen and open it from there.</span>') : '<span class="small">Open Milo on your phone, go to Settings › Notifications and press <b>Turn on notifications</b>.</span>'}
   ${p.phones.length ? `<div class="col" style="gap:4px">${p.phones.map((x) => `<div class="spread small"><span>📱 ${h(x.name)} <span class="muted">· on since ${ago(x.at)}</span></span><button class="btn-danger" data-act="push-off" data-id="${x.id}">Turn off</button></div>`).join('')}<div><button class="btn2 sm" data-act="push-test">Send a test</button></div></div>` : ''}</section>
+  <section class="pn col" style="gap:10px;max-width:860px"><label class="spread" style="cursor:pointer"><span><span class="lb okc">MORNING BRIEF ON HOME</span><br><span class="muted small">The greeting card at the top of Home.</span></span><input type="checkbox" class="su-switch" data-act="brief-home" ${(S.user.prefs || {}).homeBrief !== false ? 'checked' : ''} aria-label="Morning brief on Home"></label></section>
   <section class="pn col" style="gap:10px;max-width:860px"><span class="lb okc">MORNING BRIEFING</span><span class="muted small">Every morning Milo writes a short briefing (what finished overnight, what’s running, what needs you, your numbers) and sends it to your phone.</span>
   <form data-form="briefing" class="row" style="gap:10px;align-items:flex-end"><label class="small" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="on" ${b.on ? 'checked' : ''}> Send it</label><div class="field" style="flex:0 0 140px"><label class="lb" for="bt">AT</label><input id="bt" name="time" type="time" class="inp" value="${h(b.time || '07:30')}"></div><div class="field" style="flex:0 0 180px"><label class="lb" for="bd">ON</label><select id="bd" name="days" class="inp"><option value="every" ${b.days !== 'weekdays' ? 'selected' : ''}>Every day</option><option value="weekdays" ${b.days === 'weekdays' ? 'selected' : ''}>Weekdays</option></select></div><button class="btn2">Save</button><button type="button" class="btn2" data-act="brief-now">Brief me now</button></form>
   ${p.last ? `<div class="small" style="white-space:pre-wrap;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--a) 6%,transparent)"><span class="lb">LAST BRIEFING · ${ago(p.last.at)}</span><br>${h(p.last.text)}</div>` : ''}</section>`;
@@ -1845,7 +1929,7 @@ async function vSettings(tab, bodyOnly) {
     <section class="pn col" style="gap:10px"><span class="lb okc">EVERY AI ${h(sysName().toUpperCase())} WORKS WITH</span><span class="muted small">Green tags are free or have a free tier. Connect as many as you like: ${h(sysName())} can put each one on the jobs it’s best at (see the Playbook).</span>
     <div class="aicat">${MORE_AIS.map(([n, pay, w]) => { const on = e.list.some((x) => x.name.toLowerCase().startsWith(n.toLowerCase().split(' (')[0].replace(' key', '').replace('google ai studio', 'google ai'))) || (n === 'Local models' && e.list.some((x) => x.kind === 'local'));
       const how = AI_HOW[n] || {}; const cli = how.cli && e.cli[how.cli];
-      const btn = on ? (cli ? `<button class="btn2 sm" data-act="tool-login" data-v="${how.cli}">Sign in again</button>` : '') : how.cli ? (cli && cli.installed ? `<button class="btn sm" data-act="tool-login" data-v="${how.cli}">Connect</button>` : `<button class="btn sm" data-act="tool-install" data-su="1" data-v="${how.cli}">Connect</button>`) : how.key ? `<button class="btn sm" data-act="key-connect" data-v="${how.key}" data-n="${h(n)}" data-u="${h((providers.find((p) => p.key === how.key || p.id === how.key) || {}).keyUrl || '')}">Connect</button>` : how.go ? `<a class="btn sm" href="#/${how.go}" style="display:inline-flex;align-items:center;text-decoration:none">Set up</a>` : '';
+      const btn = on ? (cli ? `<button class="btn2 sm" data-act="tool-login" data-v="${how.cli}">Sign in again</button>` : '') : how.cli ? `<button class="btn sm" data-act="cg-open" data-v="${how.cli}">Connect</button>` : how.key ? `<button class="btn sm" data-act="key-connect" data-v="${how.key}" data-n="${h(n)}" data-u="${h((providers.find((p) => p.key === how.key || p.id === how.key) || {}).keyUrl || '')}">Connect</button>` : how.go ? `<a class="btn sm" href="#/${how.go}" style="display:inline-flex;align-items:center;text-decoration:none">Set up</a>` : '';
       return `<div class="aicard${on ? ' on' : ''}"><b>${h(n)}${on ? ' <span class="okc">✓</span>' : cli && cli.installed ? ' <span class="tag okc" style="font-size:9px">ON THIS PC</span>' : ''}</b><span class="muted small">${h(w)}</span><span class="aiact">${payTag(pay)}${btn}</span></div>`; }).join('')}</div></section>
     <section class="pn col"><span class="lb okc">AI AGENTS ON THIS COMPUTER</span><span class="muted small">They work inside your project folders on the plans you already pay for: read and edit files, run commands and, if you allow it, control the computer.</span>
     <div class="grid">${['claude', 'codex', 'agy', 'gemini'].filter((k) => e.cli[k]).map(agentCard).join('')}</div></section>
@@ -2026,6 +2110,8 @@ async function vSettings(tab, bodyOnly) {
   } else if (tab === 'admin' && admin) {
     body = await vAdmin();
   }
+  const ASKS = { connectors: ['What kind of connector are you looking for?', 'e.g. “something that reads my QuickBooks” or “post to Instagram”'], repos: ['What kind of repo are you looking for?', 'e.g. “an open-source CRM I can run myself” or “a video editing tool”'] };
+  if (ASKS[tab]) body = `<form class="askbar" data-form="askbar" data-ctx="${tab}" autocomplete="off">${orb(34, 'mini')}<span class="askq"><b>${ASKS[tab][0]}</b><input name="text" class="inp" placeholder="${h(ASKS[tab][1])}" aria-label="${h(ASKS[tab][0])}"></span><button class="btn">Ask Milo</button></form>` + body;
   if (bodyOnly) return body;
   const GROUPS = [['General', ['account', 'look', 'orb', 'voice', 'alerts', 'memory']], ['AI', ['engines', 'local', 'cloud', 'connectors', 'repos']], ['This computer', ['web', 'files', 'control', 'guard']], ['Devices', ['sync', 'phone', 'connections', 'computers']], ['Help & data', ['problems', 'data', 'admin']]];
   const name = Object.fromEntries(tabs); const cur = name[tab] ? tab : 'account';
@@ -2310,6 +2396,19 @@ document.addEventListener('submit', async (ev) => {
       const r = await api('/api/profile', { method: 'POST', body: { name: v.name, prefs: { defaultEngine: v.defaultEngine, style: v.style } } }); S.user = r.user; toast('Saved.'); render(true);
     } else if (kind === 'chpw') {
       await api('/api/auth/password', { method: 'POST', body: { old: v.old, password: v.password } }); toast('Password changed.'); f.reset();
+    } else if (kind === 'photo-edit') {
+      const file = document.getElementById('peFile').files[0]; if (!file) { toast('Pick a photo first.'); return; }
+      if (!String(v.prompt || '').trim()) { toast('Say what should change.'); return; }
+      const btn = document.getElementById('peGo'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Editing… (up to a minute)';
+      const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+      try { await api('/api/powers/edit', { method: 'POST', body: { data, prompt: v.prompt, via: v.via } }); orbAlert('done', 'Your edited photo is ready.', 'studio/edit'); render(true); } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Edit photo'; }
+    } else if (kind === 'video') {
+      if (!v.file) { toast('Pick a video first.'); return; }
+      try { await api('/api/video', { method: 'POST', body: v }); toast('Working on it. Milo tells you when it’s ready.'); render(true); } catch (e) { toast(e.message); }
+    } else if (kind === 'askbar') {
+      const t = String(v.text || '').trim(); if (!t) return; HP.hidden = false; HP.open = true; helperDraw();
+      const what = f.dataset.ctx === 'repos' ? 'GitHub repo' : 'connector';
+      helperSend(`I'm looking for a ${what}: ${t}. Suggest the best options I can add in Milo (name, what it does, free or paid), and tell me how to add the one you recommend.`); f.reset();
     } else if (kind === 'add-key') {
       try { const r = await api('/api/vault', { method: 'POST', body: v }); closeModal(); orbAlert('done', `${r.entry.name} is connected. ${r.entry.models.length} models ready.`, 'settings/engines'); S.cache.eng = null; render(); }
       catch (e) { fail(e); }
@@ -2434,6 +2533,15 @@ document.addEventListener('click', async (ev) => {
         <span class="muted small">Your key is locked on this computer and only used when you pick ${h(d.n)}.</span>
         <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Connect</button></div></form>`);
     }
+    else if (a === 'brief-off' || a === 'brief-home') { const on = a === 'brief-home' ? b.checked : false; const r = await api('/api/profile', { method: 'POST', body: { prefs: { homeBrief: on } } }); S.user = r.user; if (a === 'brief-off') toast('Morning brief is off. Turn it back on in Settings › Notifications.'); render(true); }
+    else if (a === 'dev-nick') { const n = await askText('Nickname for this device', d.v); if (n === null) return; await api('/api/devices/nickname', { method: 'POST', body: { key: d.k, name: n } }); toast(n.trim() ? 'Renamed.' : 'Nickname removed.'); render(true); }
+    else if (a === 'mem-ask') { await api('/api/memory/ask', { method: 'POST', body: { id: d.id, yes: d.v === '1' } }); toast(d.v === '1' ? 'Memory updated.' : 'Kept it as it was.'); render(true); }
+    else if (a === 'cg-open') cgOpen(d.v);
+    else if (a === 'cg-login') { CG.note = ''; cgLogin(); toast('Opened the sign-in again.'); }
+    else if (a === 'cg-check') cgCheck(false);
+    else if (a === 'cg-orb') { try { await api('/api/buddy', { method: 'POST', body: { on: true } }); toast('The desktop orb is starting. Say “help me connect” to it.'); } catch (e) { toast(e.message); } }
+    else if (a === 'pe-idea') { const t = document.getElementById('peP'); if (t) { t.value = d.v; t.focus(); } }
+    else if (a === 'vd-show') { await api('/api/video/' + d.id + '/show', { method: 'POST' }); }
     else if (a === 'bell') { S.bellOpen = !S.bellOpen; bellPaint(); if (S.bellOpen && alSeen()) { const keep = true; helperDraw(); bellPaint(); } }
     else if (a === 'side-toggle') { SB.collapsed = !SB.collapsed; LS.set('sbCollapsed', SB.collapsed || null); document.querySelector('.shell').classList.toggle('sbcol', SB.collapsed); render(true); }
     else if (a === 'side-menu') { ev.preventDefault(); if (SB.menu) sideMenuClose(); else sideMenu(b); }
@@ -2786,3 +2894,21 @@ document.addEventListener('change', async (e) => {
   }, true);
   document.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); step(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 })();
+
+// Studio: pick or drop a photo / video
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'peFile' && t.files[0]) { const r = new FileReader(); r.onload = () => { const im = document.getElementById('pePrev'); im.src = r.result; im.hidden = false; document.getElementById('peHint').hidden = true; }; r.readAsDataURL(t.files[0]); }
+  if (t.id === 'vdFile' && t.files[0]) vdPicked(t.files[0]);
+});
+function vdPicked(f) {
+  const p = window.miloDesktop && window.miloDesktop.filePath ? window.miloDesktop.filePath(f) : '';
+  if (!p) { toast('Open Milo from its app to pick a video (the browser can’t see where files are).'); return; }
+  document.getElementById('vdPath').value = p; document.getElementById('vdHint').innerHTML = `<b>${h(f.name)}</b><span class="muted small">${(f.size / 1048576).toFixed(1)} MB · ready</span>`;
+}
+['dragover', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => {
+  const z = e.target.closest && e.target.closest('.dropzone'); if (!z) return; e.preventDefault(); if (ev === 'dragover') return;
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (z.id === 'peDrop') { const inp = document.getElementById('peFile'); const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+  if (z.id === 'vdDrop') vdPicked(f);
+}));
