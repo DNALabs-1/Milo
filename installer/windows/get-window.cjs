@@ -33,6 +33,10 @@ const stub = (dir) => { const to = path.join(dir, 'resources', 'app'); fs.mkdirS
     fs.renameSync(path.join(x, 'electron.exe'), path.join(x, 'Milo.exe'));
     fs.rmSync(path.join(x, 'resources', 'default_app.asar'), { force: true });
     stub(x); fs.writeFileSync(path.join(x, 'milo-shell.txt'), EV);
+    try { // Milo's icon and name on the program itself, so Windows never shows "Electron"
+      const ico = [path.join(APP, '..', 'milo.ico'), path.join(APP, 'desktop', 'shell', 'milo.ico')].find((f) => fs.existsSync(f));
+      if (ico) { say('Adding Milo\u2019s icon...'); require(path.join(APP, 'desktop', 'shell', 'brand-exe.js')).brandFile(path.join(x, 'Milo.exe'), ico); }
+    } catch (e) { say('Icon: ' + e.message); }
     fs.rmSync(SHELL, { recursive: true, force: true }); fs.renameSync(x, SHELL);
     fs.rmSync(tmp, { recursive: true, force: true });
     say('Milo app window ready.');

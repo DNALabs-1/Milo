@@ -305,6 +305,23 @@ ipcMain.handle('desk:clip', (e) => {
 
 // Windows shows the taskbar icon of the program file (Electron's) unless told otherwise: use Milo's orb
 // for this window and for Milo's shortcuts, all under one app id so they group as Milo.
+// Rewrites the window program's own icon and name to Milo (once per icon), so Windows stops calling it
+// Electron. Shows from the next time Milo opens.
+function brandExe(ico) {
+  if (!WIN || !ico || !ico.endsWith('.ico')) return;
+  const exe = process.execPath; if (path.basename(exe).toLowerCase() !== 'milo.exe') return;
+  try { fs.rmSync(exe + '.old', { force: true }); } catch {}
+  const mark = path.join(app.getPath('userData'), 'exe-brand.txt'); const sig = 'v1:' + fs.statSync(ico).size;
+  let was = ''; try { was = fs.readFileSync(mark, 'utf8'); } catch {} if (was === sig) return;
+  setTimeout(() => {
+    try {
+      require('./brand-exe.js').brandFile(exe, ico, VERSION);
+      fs.writeFileSync(mark, sig);
+      try { spawn('ie4uinit.exe', ['-show'], { windowsHide: true, detached: true, stdio: 'ignore' }).unref(); } catch {}
+      if (Notification.isSupported()) new Notification({ title: 'Milo has its own icon now', body: 'The taskbar shows the Milo orb from the next time you open Milo.', icon: ICON }).show();
+    } catch (e) { try { fs.appendFileSync(LOG, `${new Date().toISOString()} icon: ${e.message}\n`); } catch {} }
+  }, 6000);
+}
 function winIcon() {
   if (!WIN || !win) return;
   // Milo's own icon file comes with each update (desktop/shell/milo.ico). Copy it next to the install so the
@@ -328,6 +345,7 @@ function winIcon() {
   } catch {}
   const mark = path.join(app.getPath('userData'), 'icon.txt'); let was = ''; try { was = fs.readFileSync(mark, 'utf8'); } catch {}
   const sig = ico && fs.existsSync(ico) ? String(fs.statSync(ico).size) : '';
+  brandExe(ico);
   if (changed || (sig && was !== sig)) { try { fs.writeFileSync(mark, sig); spawn('ie4uinit.exe', ['-show'], { windowsHide: true, detached: true, stdio: 'ignore' }).unref(); } catch {} } // ask Windows to redraw icons
 }
 function openMain() {

@@ -13,6 +13,7 @@ import * as scan from './lib/scan.js';
 import * as brand from './lib/brand.js';
 import * as team from './lib/team.js';
 import * as automations from './lib/automations.js';
+import * as diagnose from './lib/diagnose.js';
 import * as engines from './lib/engines.js';
 import * as local from './lib/local.js';
 import * as projects from './lib/projects.js';
@@ -307,6 +308,7 @@ async function api(req, res, url, user, token, preBody) {
   // ---- projects ----
   // ---- the AI team on a project, and automations ----
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/team$/)) && m === 'GET') { r = team.forProject(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/diagnose' && m === 'POST') { if (!needAdmin()) return; return ok(res, await diagnose.run(user.id)); }
   if (p === '/api/team/all' && m === 'GET') { // every connected AI and how much room it has (Home's AI health box)
     const wk = Date.now() - 7 * 864e5; const avail = engines.available(user.id);
     const list = avail.map((e) => ({ id: e.id, name: e.name, kind: e.kind, recent: db.runs.filter((r) => r.userId === user.id && r.engine === e.id && Date.parse(r.startedAt || 0) > wk).length, health: team.health(user.id, e.id) }));

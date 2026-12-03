@@ -1049,3 +1049,29 @@ main.branded .setbody,main.branded section{font-family:var(--bbody),Inter,system
 .updico.busy svg{animation:updBob 1s ease-in-out infinite}.updico.busy i{background:var(--a);box-shadow:0 0 8px var(--a)}
 @keyframes updBob{50%{transform:translateY(2px)}}
 .mh-ib.updico i{top:3px;right:3px;width:7px;height:7px}
+/* calm orbs (everything but the one live orb) */
+.orb.calm .osw,.orb.calm .ospark,.orb.calm .oglow{display:none}
+.orb.calm>div,.orb.calm .oc{animation:none!important}
+.orb.calm .oc{box-shadow:0 0 14px color-mix(in srgb,var(--a) 45%,transparent)}
+/* the orb by the Milo name: calm, or live when it stands in for the corner orb */
+.brandorb{position:relative;border:0;background:transparent;padding:0;cursor:pointer;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}
+.brandorb.live{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a) 55%,transparent))}
+.brandorb.alert{animation:orbBuzz 2.6s ease-in-out infinite}
+.brandorb.alert>.orb{animation:alBlink 1.4s steps(5,jump-none) infinite}
+.brandorb.alert .oc{animation:alPulse .85s ease-in-out infinite}
+.brandorb.alert .oglow{display:block;background:radial-gradient(circle,var(--al),transparent 70%);animation:alGlow .85s ease-in-out infinite}
+#miloHelper.noorb .mh-panel{margin-bottom:0}
+.mh-milo.pre{white-space:pre-line;font-size:13px;line-height:1.55}
+/* Pods */
+.podnew{display:flex;flex-direction:column;gap:12px}
+.podkinds{display:flex;flex-wrap:wrap;gap:6px}
+.podgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.podcard{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;border:1px solid color-mix(in srgb,var(--a) 16%,transparent);background:var(--panel);text-decoration:none;color:var(--ink);transition:transform .15s,border-color .15s}
+.podcard:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--a) 45%,transparent)}
+.podthumb{position:relative;height:160px;overflow:hidden;background:#0b0f14}
+.podthumb iframe{position:absolute;left:0;top:0;width:1000px;height:640px;border:0;transform:scale(.25);transform-origin:0 0;pointer-events:none;background:#fff}
+@supports (width:1cqw){.podthumb{container-type:inline-size}.podthumb iframe{transform:scale(calc(100cqw / 1000px))}}
+.podph{position:absolute;inset:0;display:grid;place-items:center;font-size:52px}
+.podmeta{display:flex;flex-direction:column;gap:3px;padding:12px 14px}
+.podchange{display:flex;gap:8px}.podchange .inp{flex:1}
+.podwait{display:flex;flex-direction:column;align-items:center;gap:10px;padding:40px}

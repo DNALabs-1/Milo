@@ -281,5 +281,11 @@
   ],
   "1.16.1": [
     "When an update is ready, an update button with a glowing dot sits in the orb’s top bar and next to the bell. Click it to update (Milo waits for any running work first)."
+  ],
+  "1.17.0": [
+    "Windows: Milo’s app window is now called Milo with the orb icon everywhere (taskbar, right-click, Alt-Tab, Task Manager) instead of Electron. It changes from the next time you open Milo.",
+    "One live orb at a time: the corner orb is the lively one, the others stay calm. Hide the corner orb (or put the orb on your desktop) and the orb next to the Milo name takes over: it lights up for notifications, and clicking it brings Milo up.",
+    "Ask the orb to “check for updates” or to “run a diagnostic”: it checks every AI, API key, local model, connector, folder and phone link and tells you what to fix.",
+    "Pods (Personal On-Demand Software) in the sidebar: describe a game, tool, calculator, tracker, dashboard, quiz, visual or story and an AI builds it right inside Milo. Say what to change and it changes it. Play full screen or in its own tab."
   ]
 }

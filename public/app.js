@@ -77,7 +77,7 @@ function applyPrefsLook(pr) { pr = pr || {}; setLook(pr.look || 'milo', pr.mode 
 const route = () => (location.hash.replace(/^#\/?/, '') || '').split('/');
 const go = (r) => { if (location.hash === '#/' + r) render(); else location.hash = '/' + r; };
 const sysName = () => (S.meta && S.meta.sysName) || 'Milo';
-const orb = (size, mini) => `<div class="orb${mini ? ' mini' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oglow"></div><div class="oc"><i class="osw"></i><i class="ohl"></i></div><div class="ospark"></div></div>`;
+const orb = (size, mini, calm) => `<div class="orb${mini ? ' mini' : ''}${calm ? ' calm' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oglow"></div><div class="oc"><i class="osw"></i><i class="ohl"></i></div><div class="ospark"></div></div>`;
 const statusTag = (s) => `<span class="tag st-${h(s)}">${h(String(s || '').replace('-', ' ').toUpperCase())}</span>`;
 const sw = (on, attrs) => `<button type="button" role="switch" aria-checked="${on}" class="sw${on ? ' on' : ''}" ${attrs}></button>`;
 
@@ -102,7 +102,7 @@ async function boot() {
   if (S.user) applyPrefsLook(S.user.prefs);
   document.title = sysName();
   if (REMOTE && S.user) await lockCheck();
-  if (S.user) { connect(); seedCtl(); await loadBoards(); }
+  if (S.user) { connect(); seedCtl(); await loadBoards(); buddyCheck(true); }
   render();
 }
 
@@ -221,7 +221,7 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { sideRefresh(); if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
-  S_es.addEventListener('buddy', (e) => { const d = JSON.parse(e.data); BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null; const el = document.getElementById('buddyMsg'); if (el && d.job) el.textContent = d.job.msg; if (!d.job || d.job.done) { if (d.job && d.job.done && !d.job.error) toast('Milo is on your desktop.'); if (route()[1] === 'voice') render(true); } });
+  S_es.addEventListener('buddy', (e) => { setTimeout(() => buddyCheck(true), 1500); const d = JSON.parse(e.data); BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null; const el = document.getElementById('buddyMsg'); if (el && d.job) el.textContent = d.job.msg; if (!d.job || d.job.done) { if (d.job && d.job.done && !d.job.error) toast('Milo is on your desktop.'); if (route()[1] === 'voice') render(true); } });
   S_es.addEventListener('voice', (e) => { VO.job = JSON.parse(e.data); const el = document.getElementById('voiceMsg'); if (el) el.textContent = VO.job.msg; if (VO.job.done) { if (!VO.job.error) { VO.job = null; toast('Milo’s voice is ready.'); } if (route()[1] === 'voice') render(true); } });
   S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
@@ -305,6 +305,7 @@ async function render(soft) {
     else if (view === 'studio') html = await vStudio(r[1] || 'powers', r[2]);
     else if (view === 'minis') html = await vMinis(r[1]);
     else if (view === 'automations') html = await vAutomations();
+    else if (view === 'pods') html = await vPods();
     else if (view === 'tool') html = await vTool(r[1]);
     else if (view === 'settings') html = await vSettings(r[1] || 'account');
     else if (view === 'help') html = vHelp();
@@ -402,9 +403,10 @@ function bellHtml() {
 }
 function bellPaint() { const b = document.getElementById('bellSlot'); if (b) b.innerHTML = bellHtml(); }
 document.addEventListener('click', (e) => { if (S.bellOpen && !e.target.closest('#bellSlot')) { S.bellOpen = false; bellPaint(); } }, true);
-const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
+const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['pods', 'Pods'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
 const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];
-const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', tool: 'Tool', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
+const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', pods: 'Pods', tool: 'Pods', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', tool: 'Tool', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
+ICON.pods = 'M12 2l8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 4.5 8-4.5M12 11v9';
 ICON.automations = 'M13 3L4 14h7l-1 7 9-11h-7z';
 ICON.search = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4';
 ICON.newtab = 'M3 6h18v14H3zM3 10h18M12 13v4M10 15h4';
@@ -424,24 +426,24 @@ function ctxHtml(view) {
   if (c && c.k === 'project') return `<span class="ctx">${(SB.projects.find((x) => x.id === c.id) || {}).kind === 'automation' ? '<a href="#/automations" class="ctxsec">Automations</a>' : '<a href="#/projects" class="ctxsec">Projects</a>'}<span class="ctxsl">/</span>${projLogo(c.id, 22)}<b class="ctxname" title="${h(c.name)}">${h(c.name)}</b>${ib('sm-rename', ICON.pencil, 'Rename this project', `data-k="project" data-id="${c.id}"`)}
       <button type="button" class="ctxproj" data-act="tt-from-project" data-id="${c.id}" title="Start a Think Tank session about this project">${svg(ICON.thinktank)}<span>Think Tank session</span></button></span>`;
   const nm = view === 'settings' ? 'Settings' : view === 'tab' ? ((S.boards || []).find((b) => b.id === route()[1]) || {}).name || 'Board' : NAV_NAMES[view] || h(sysName());
-  return `<span class="ctx"><span class="ctxico">${view === 'minis' ? orb(18, 'mini') : svg(ICON[view === 'project' ? 'projects' : view === 'run' ? 'workers' : view] || ICON.home)}</span><b class="ctxname">${h(nm)}</b>${c && c.sub ? `<span class="ctxsl">/</span><span class="ctxsub">${h(c.sub)}</span>` : ''}</span>`;
+  return `<span class="ctx"><span class="ctxico">${view === 'minis' ? orb(18, 'mini', true) : svg(ICON[view === 'project' ? 'projects' : view === 'run' ? 'workers' : view === 'tool' ? 'pods' : view] || ICON.home)}</span><b class="ctxname">${h(nm)}</b>${c && c.sub ? `<span class="ctxsl">/</span><span class="ctxsub">${h(c.sub)}</span>` : ''}</span>`;
 }
 function shell(view, inner) {
-  const cur = view === 'project' ? ((SB.projects.find((x) => x.id === route()[1]) || {}).kind === 'automation' ? 'automations' : 'projects') : view === 'run' ? 'workers' : view;
+  const cur = view === 'tool' ? 'pods' : view === 'project' ? ((SB.projects.find((x) => x.id === route()[1]) || {}).kind === 'automation' ? 'automations' : 'projects') : view === 'run' ? 'workers' : view;
   const col = SB.collapsed && !REMOTE;
   const more = NAV_MORE(); const moreOpen = SB.more || more.some(([k]) => k === cur);
   const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
-  const nl = ([k, l], cls = '') => `<a href="#/${k}" class="${cur === k ? 'on' : ''}${cls}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${k === 'minis' ? `<span class="navorb" aria-hidden="true">${orb(18, 'mini')}</span>` : svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`;
+  const nl = ([k, l], cls = '') => `<a href="#/${k}" class="${cur === k ? 'on' : ''}${cls}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${k === 'minis' ? `<span class="navorb" aria-hidden="true">${orb(18, 'mini', true)}</span>` : svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`;
   const desk = !!(window.miloDesktop && window.miloDesktop.newTab);
   return `<div class="shell${col ? ' sbcol' : ''}">
 <nav class="side pn" aria-label="Main" id="sideNav">
-  <div class="brand">${orb(col ? 30 : 36, true)}<div class="brandtx"><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.meta && S.meta.owner && S.user.role === 'admin' ? 'OWNER' : 'YOUR AI'}</div></div><button type="button" class="sbtog" data-act="side-toggle" aria-label="${col ? 'Expand the sidebar' : 'Hide the sidebar'}" title="${col ? 'Expand sidebar' : 'Hide sidebar'}">${svg('M4 4h16v16H4zM9 4v16' + (col ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'))}</button></div>
+  <div class="brand">${brandOrbHtml(col)}<div class="brandtx"><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.meta && S.meta.owner && S.user.role === 'admin' ? 'OWNER' : 'YOUR AI'}</div></div><button type="button" class="sbtog" data-act="side-toggle" aria-label="${col ? 'Expand the sidebar' : 'Hide the sidebar'}" title="${col ? 'Expand sidebar' : 'Hide sidebar'}">${svg('M4 4h16v16H4zM9 4v16' + (col ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'))}</button></div>
   <div class="sbnew"><button type="button" data-act="chat-new" class="btn sm sbchat" title="New chat">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><a href="#/projects/new" class="btn2 sm sbproj" title="New project" aria-label="New project">${svg(ICON.projects)}<span class="pl">Project</span></a></div>
   <div class="navlist">${NAV_MAIN.map((x) => nl(x)).join('')}
     ${moreOpen ? '' : `<button type="button" class="nmorebtn" data-act="side-more" aria-expanded="false" title="More">${svg('M6 9l6 6 6-6')}<span>More</span></button>`}
     ${more.map((x) => nl(x, ' nmore' + (moreOpen ? ' show' : ''))).join('')}${moreOpen ? `<button type="button" class="nmorebtn open" data-act="side-more" aria-expanded="true" title="Less">${svg('M6 15l6-6 6 6')}<span>Less</span></button>` : ''}${nl(['settings', 'Settings'], ' nset')}</div>
   <div class="sbboards"><span class="navsec lb sbhead">BOARDS<button type="button" class="sbadd" data-act="tab-new" title="New board" aria-label="New board">${svg('M12 5v14M5 12h14')}</button></span>
-    ${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}${(SB.tools || []).filter((t) => t.status !== 'failed').map((t) => `<a href="#/tool/${t.id}" class="mytab${view === 'tool' && route()[1] === t.id ? ' on' : ''}" title="${h(t.name)}"><span class="tabico" aria-hidden="true">${h(t.icon)}</span><span>${h(t.name)}</span></a>`).join('')}${(S.boards || []).length ? '' : '<a href="#" data-act="tab-new" class="mytab add" title="New board"><span class="tabico" aria-hidden="true">+</span><span>New board</span></a>'}</div>
+    ${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}${(S.boards || []).length ? '' : '<a href="#" data-act="tab-new" class="mytab add" title="New board"><span class="tabico" aria-hidden="true">+</span><span>New board</span></a>'}</div>
   <div class="sbchats" id="sbChats">${sideListHtml()}</div>
   <div class="sbfoot">${nl(['settings', 'Settings'], ' sbset')}<a href="#/help" class="sbhelp" title="How to use" aria-label="How to use">${svg(ICON.help)}</a>${!REMOTE && S.user.role === 'admin' ? `<button type="button" class="sbhelp sbquit" data-act="quit" title="Quit Milo" aria-label="Quit Milo">${svg('M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0')}</button>` : ''}</div>
   <div class="sbgrip" data-grip title="Drag to resize. Double-click to ${col ? 'open' : 'close'}." aria-hidden="true"></div>
@@ -803,10 +805,10 @@ async function vHome() {
   const boardsRow = `<div class="hboards"><span class="lb">BOARDS</span>${hb.map((b) => `<a href="#/tab/${b.id}" class="hchip"><span>${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<button class="hchip hadd" data-act="home-board" title="Show a board here, or make one">${svg('M12 5v14M5 12h14')}<span>${hb.length ? 'Board' : 'Add a board'}</span></button></div>`;
   return `${installCard()}<div class="homec">${health}
   ${suLeft ? `<div class="hsetup">${orb(26, 'mini')}<span><b>Finish setting up ${h(sysName())}</b> <span class="muted small">Pick up where you left off.</span></span><a href="#/setup/${h((su.skipped || [])[0] || 'ai')}" class="btn sm">Continue</a></div>` : ''}
-  <div class="hhero">${orb(76)}<h1 class="hgreet">${greet}${d.name ? ', ' + h(d.name) : ''}</h1>${briefOn && rest ? `<p class="hsay">${rest}</p>` : ''}</div>
+  <div class="hhero">${orb(76, false, true)}<h1 class="hgreet">${greet}${d.name ? ', ' + h(d.name) : ''}</h1>${briefOn && rest ? `<p class="hsay">${rest}</p>` : ''}</div>
   ${composerHtml({ form: 'cmd', placeholder: `Talk to ${sysName()}: ask anything, or start a chat`, engines: eng.list || [], engine: newEngine(eng), autofocus: true })}
   ${boardsRow}
-  <div class="hchips">${chip('#/projects/new', svg(ICON.projects), 'New project')}${chip('#/studio', svg(ICON.studio), 'Studio')}${chip('#/thinktank', svg(ICON.thinktank), 'Think Tank')}${chip('#/minis', `<span class="navorb">${orb(16, 'mini')}</span>`, 'Milo Minis')}${next ? chip('#/' + next.where, svg('M5 12l4 4L19 6'), `Set up · ${doneN} of ${d.checklist.length}`) : ''}</div>
+  <div class="hchips">${chip('#/projects/new', svg(ICON.projects), 'New project')}${chip('#/studio', svg(ICON.studio), 'Studio')}${chip('#/thinktank', svg(ICON.thinktank), 'Think Tank')}${chip('#/minis', `<span class="navorb">${orb(16, 'mini', true)}</span>`, 'Milo Minis')}${next ? chip('#/' + next.where, svg('M5 12l4 4L19 6'), `Set up · ${doneN} of ${d.checklist.length}`) : ''}</div>
   ${free}
   ${d.projects.length || d.recent.length ? `<div class="hgrid">
     <section class="hcol"><div class="spread"><span class="lb">PROJECTS</span><a href="#/projects" class="small">All</a></div>${d.projects.length ? d.projects.slice(0, 5).map((p) => row('#/project/' + p.id, h(p.name), p.running ? `<span class="okc">${p.running} running</span>` : p.waiting ? `<span style="color:var(--amber)">${p.waiting} to check</span>` : `${p.done}/${p.tasks} done`)).join('') : '<span class="muted small">No projects yet.</span>'}</section>
@@ -828,7 +830,7 @@ async function vChats(id, sub) {
     S.ctx = { k: 'new', sub: 'New chat' };
     if (!installed.length) return noAI;
     const pj = pid ? prj.projects.find((p) => p.id === pid) : null;
-    return `<div class="newchatv"><div class="hhero">${orb(64)}<h1 class="hgreet">${pj ? 'New chat in ' + h(pj.name) : 'What can I help with?'}</h1></div>
+    return `<div class="newchatv"><div class="hhero">${orb(64, false, true)}<h1 class="hgreet">${pj ? 'New chat in ' + h(pj.name) : 'What can I help with?'}</h1></div>
       ${composerHtml({ form: 'newchat', placeholder: S.clip ? 'Ask about this page…' : `Message ${sysName()}`, engines: installed, engine: newEngine(eng), engChange: 'new-engine', projects: prj.projects.filter((x) => x.kind !== 'automation'), projectId: pid, clip: S.clip, autofocus: true, plus: true, tt: true, mini: S.newMini, files: S.files })}
       <span class="muted small" style="text-align:center">Your chats are listed in the sidebar and under <a href="#/chats">Chats</a>.</span></div>`;
   }
@@ -1523,12 +1525,14 @@ function helperDraw() {
   const busy = HP.msgs.some((m) => m.pending);
   const sugg = pid ? ['Add a step that checks everything before I approve', 'What does this project do?'] : r[0] === 'settings' ? ['What should I set up first?'] : ['Start a project for me'];
   const msg = (m) => m.role === 'you' ? `<div class="mh-you">${m.target ? `<span class="mh-tgt sm">◎ ${h(tgtName(m.target))}</span>` : ''}${h(m.text)}</div>`
-    : `<div class="mh-milo${m.error ? ' err' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
+    : `<div class="mh-milo${m.error ? ' err' : ''}${m.pre ? ' pre' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
       ${m.proposal.applied ? `<span class="okc small">✓ Applied${m.proposal.result && m.proposal.result.errs.length ? ` · ${m.proposal.result.errs.length} couldn’t be done` : ''}</span>` : m.proposal.changes.length ? `<div style="display:flex;gap:8px"><button class="btn sm" data-hp="apply" data-id="${m.proposal.id}">Apply</button>${m.proposal.projectId !== pid ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${m.proposal.projectId}">Open project</a>` : ''}</div>` : ''}</div>` : ''}</div>`;
   orbPlace(el);
-  if (HP.hidden) { const t = alTop(); el.innerHTML = `<button class="mh-tab${t ? ' alert k-' + t.kind : ''}" data-hp="show" aria-label="Show Milo" title="Show Milo">${orb(22, 'mini')}</button>`; return; }
+  brandOrbPaint();
+  if (!cornerOrb() && !HP.open && !AL.open) { el.innerHTML = ''; return; } // the orb by the Milo name stands in for it
   const top = alTop();
-  el.innerHTML = `${orbAlertsHtml()}<button class="mh-orb${WK.on ? ' ears' : ''}${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
+  el.classList.toggle('noorb', !cornerOrb());
+  el.innerHTML = `${orbAlertsHtml()}${cornerOrb() ? '' : '<span hidden>'}<button class="mh-orb${WK.on ? ' ears' : ''}${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>${cornerOrb() ? '' : '</span>'}
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
     <div class="mh-head">${orb(26, 'mini')}<span class="mh-ttl"><b>Milo</b><span>${h(pageLabel())}</span></span>
       ${updIconHtml('mh-ib')}${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
@@ -1541,6 +1545,7 @@ function helperDraw() {
 }
 async function helperSend(text, change) {
   if (/^\s*(quit|quit milo|exit milo|close milo|shut ?down milo|turn off milo)\s*(anyway)?\s*[.!]?\s*$/i.test(String(text || ''))) { HP.open = false; helperDraw(); return quitMilo(!/anyway/i.test(text)); }
+  if (await orbCommand(String(text || ''))) return;
   const r = route(); const pid = r[0] === 'project' ? r[1] : '';
   const main = document.querySelector('main'); const pageText = main ? main.innerText.slice(0, 3500) : '';
   HP.sending = true; helperDraw();
@@ -1553,7 +1558,7 @@ async function helperSend(text, change) {
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-hp]'); if (!b) return;
   const a = b.dataset.hp;
-  if (a === 'hide') { HP.hidden = true; HP.open = false; try { localStorage.setItem('milo-orb-hidden', '1'); } catch {} helperDraw(); toast('Milo is hidden. Click the small orb at the edge to bring it back.'); return; }
+  if (a === 'hide') { HP.hidden = true; HP.open = false; try { localStorage.setItem('milo-orb-hidden', '1'); } catch {} helperDraw(); toast('The orb is tucked away. The orb next to the Milo name takes over: click it to bring the orb back.'); return; }
   if (a === 'upd') { updStart(); return; }
   if (a === 'upd-cancel') { try { UP.s = { ...UP.s, ...(await api('/api/update/apply', { method: 'POST', body: { cancel: true } })) }; } catch {} helperDraw(); updPaint(); return; }
   if (a === 'pageq') { HP.pageq = true; helperDraw(); setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) { ta.placeholder = `Your question about ${pageLabel()}…`; ta.focus(); } }, 30); return; }
@@ -1573,7 +1578,7 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'clear') { await api('/api/helper', { method: 'DELETE' }); HP.msgs = []; helperDraw(); }
   else if (a === 'pick') pickStart();
   else if (a === 'untarget') { HP.target = null; helperDraw(); }
-  else if (a === 'go') { const to = b.dataset.v; if (to === 'starter') { if (REMOTE) toast('Do this on your computer.'); else starterGo(); } else { HP.open = window.innerWidth > 700; go(to); helperDraw(); } }
+  else if (a === 'go') { const to = b.dataset.v; if (to === 'update') { updStart(); return; } if (to === 'starter') { if (REMOTE) toast('Do this on your computer.'); else starterGo(); } else { HP.open = window.innerWidth > 700; go(to); helperDraw(); } }
   else if (a === 'apply') {
     const skip = [...b.closest('.mh-prop').querySelectorAll('[data-hp-skip]')].filter((x) => !x.checked).map((x) => +x.dataset.hpSkip);
     b.disabled = true;
@@ -2121,11 +2126,32 @@ async function vStudio(tab, id) {
 }
 
 // ---------- a tool made by Milo ----------
+// ---------- Pods: Personal On-Demand Software ----------
+// Describe a game, a tool, a calculator, a tracker or an interactive visual, and an AI builds it as one
+// page that runs right here, in a locked-down frame. Change it by saying what to change.
+const POD_KINDS = [['game', '🎮', 'Game'], ['tool', '🧰', 'Tool'], ['calc', '🧮', 'Calculator'], ['tracker', '✅', 'Tracker'], ['dash', '📊', 'Dashboard'], ['quiz', '❓', 'Quiz'], ['visual', '✨', 'Visual'], ['story', '📖', 'Story']];
+const POD_IDEAS = { game: 'A neon space shooter with power-ups and a boss every 5 levels', tool: 'A flood barrier quote builder: pick width and height, add install, show the total', calc: 'A mortgage calculator with extra payments and a payoff chart', tracker: 'A habit tracker with streaks and a monthly heatmap', dash: 'A sales dashboard where I type my numbers and it charts the month', quiz: 'Flashcards to learn Spanish travel phrases', visual: 'Calming particles that follow my mouse, with color themes', story: 'A choose-your-own-adventure heist story' };
+async function vPods() {
+  const st = await api('/api/studio'); const pods = st.tools || [];
+  const k = S.podKind || 'game';
+  return `<div class="spread"><div><h1 class="h1">Pods</h1><span class="muted small">Personal On-Demand Software: describe it, and an AI builds it. Games, tools, calculators, trackers, dashboards. They run right here.</span></div></div>
+  <section class="pn podnew"><form data-form="pod" class="col" style="gap:12px">
+    <div class="podkinds">${POD_KINDS.map(([id, ic, l]) => `<button type="button" class="chip${k === id ? ' on' : ''}" data-act="pod-kind" data-v="${id}">${ic} ${l}</button>`).join('')}</div>
+    <label class="sr" for="podIn">What should it be?</label><textarea id="podIn" name="description" class="inp" rows="3" placeholder="${h(POD_IDEAS[k])}" required></textarea>
+    <div class="row" style="gap:10px;align-items:flex-end">${await aiPick('engine', 'deep', '', 'AI THAT BUILDS IT')}<button class="btn">${svg('M12 5v14M5 12h14')} Build it</button></div></form></section>
+  ${pods.length ? `<section class="col" style="gap:10px"><span class="lb">YOUR PODS</span><div class="podgrid">${pods.map((t) => `<a href="#/tool/${t.id}" class="podcard">
+    <div class="podthumb">${t.status === 'ready' && !REMOTE ? `<iframe tabindex="-1" loading="lazy" sandbox="allow-scripts" src="/api/studio/tools/${t.id}/page?v=${encodeURIComponent(t.updatedAt || '')}" title=""></iframe>` : `<span class="podph">${h(t.icon)}</span>`}</div>
+    <div class="podmeta"><b>${h(t.icon)} ${h(t.name)}</b><span class="muted small">${t.status === 'building' ? '<span class="spin"></span> Building…' : t.status === 'failed' ? 'Didn’t build. Open to try again.' : (t.engine ? 'Built by ' + h(t.engine) : 'Ready')}</span></div></a>`).join('')}</div></section>` : `<div class="empty"><span class="muted">Your Pods show up here. Pick a kind above and describe it in a sentence.</span></div>`}`;
+}
 async function vTool(id) {
   const st = await api('/api/studio'); const t = st.tools.find((x) => x.id === id);
-  if (!t) return '<div class="empty"><span class="muted">That tool isn’t here anymore.</span></div>';
-  return `<div class="spread"><h1 class="h1">${h(t.icon)} ${h(t.name)}</h1><span style="display:flex;gap:6px">${t.status === 'building' ? stTag('running') : ''}<button class="btn2 sm" data-act="tool-improve" data-id="${t.id}">Change it</button></span></div>
-  ${REMOTE ? '<section class="pn"><span class="muted">Tools open on your computer for now.</span></section>' : `<iframe class="toolframe" id="toolFrame" data-id="${t.id}" title="${h(t.name)}" sandbox="allow-scripts allow-forms allow-modals allow-downloads" src="/api/studio/tools/${t.id}/page?v=${encodeURIComponent(t.updatedAt || '')}"></iframe>`}`;
+  if (!t) return '<div class="empty"><span class="muted">That Pod isn’t here anymore.</span></div>';
+  S.ctx = { k: 'pod', sub: t.name };
+  return `<div class="spread"><a href="#/pods" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← All Pods</a><span style="display:flex;gap:6px;flex-wrap:wrap">${t.status === 'building' ? stTag('running') : ''}<button class="btn2 sm" data-act="pod-full">Full screen</button>${window.miloDesktop && window.miloDesktop.newTab ? `<button class="btn2 sm" data-act="pod-tab" data-id="${t.id}">Open in a new tab</button>` : ''}<button class="btn-danger sm" data-act="pod-del" data-id="${t.id}">Delete</button></span></div>
+  <div class="podhead"><h1 class="h1" style="margin:0">${h(t.icon)} ${h(t.name)}</h1></div>
+  ${t.status === 'failed' ? `<div class="pn err">${h(t.error || 'It didn’t build.')}</div>` : ''}
+  ${REMOTE ? '<section class="pn"><span class="muted">Pods open on your computer for now.</span></section>' : t.status === 'building' && !t.updatedAt ? `<section class="pn podwait">${orb(90)}<b>Building your ${t.kind === 'game' ? 'game' : 'Pod'}…</b><span class="muted small">This usually takes a minute or two. The orb taps you when it’s ready.</span></section>` : `<iframe class="toolframe" id="toolFrame" data-id="${t.id}" title="${h(t.name)}" sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-pointer-lock" allow="fullscreen; gamepad" src="/api/studio/tools/${t.id}/page?v=${encodeURIComponent(t.updatedAt || '')}"></iframe>`}
+  <form data-form="pod-change" data-id="${t.id}" class="podchange"><label class="sr" for="podCh">Change it</label><input id="podCh" name="description" class="inp" placeholder="Change it: e.g. make it harder, add a pause button, use blue" autocomplete="off"><button class="btn">${t.status === 'building' ? '<span class="spin"></span>' : 'Change it'}</button></form>`;
 }
 addEventListener('message', async (e) => {
   const fr = document.getElementById('toolFrame'); const d = e.data || {};
@@ -2751,6 +2777,7 @@ document.addEventListener('submit', async (ev) => {
     if (kind === 'meet-proj') { const r = await api(`/api/studio/meetings/${f.dataset.id}/project`, { method: 'POST', body: v }); toast(`Added ${r.added} steps.`); return; }
     if (kind === 'tool') { const r = await api('/api/studio/tools', { method: 'POST', body: { ...v, id: f.dataset.id || undefined } }); closeModal(); toast(f.dataset.id ? 'Changing it. It updates in a minute.' : 'Building your tool. It shows up in your tabs when it’s ready.'); SB.at = 0; if (!f.dataset.id) go('studio/tools'); return; }
     if (kind === 'watcher') { await api('/api/watchers', { method: 'POST', body: v }); f.reset(); toast('Watching.'); render(true); return; }
+    if (kind === 'pod' || kind === 'pod-change') { const body = { description: v.description, engine: v.engine, kind: S.podKind || 'game' }; if (kind === 'pod-change') body.id = f.dataset.id; try { const r = await api('/api/studio/tools', { method: 'POST', body }); toast(kind === 'pod' ? 'Building it. The orb taps you when it’s ready.' : 'Changing it…'); await sideRefresh(); go('tool/' + (r.id || f.dataset.id)); render(true); } catch (e) { toast(e.message); } return; }
     if (kind === 'trigger') { try { await api(`/api/automations/${f.dataset.id}/trigger`, { method: 'POST', body: { type: v.type, every: v.every, day: Number(v.day), time: v.time, folder: v.folder } }); toast('Saved.'); render(true); } catch (e) { toast(e.message); } return; }
     if (kind === 'brand') { const colors = [0, 1, 2, 3, 4].map((i) => v['c' + i]).filter(Boolean); await api(`/api/projects/${f.dataset.id}/brand`, { method: 'POST', body: { name: v.name, tagline: v.tagline, about: v.about, audience: v.audience, voice: v.voice, heading: v.heading, body: v.body, colors } }); toast('Brand saved.'); await sideRefresh(); render(true); return; }
     if (kind === 'mini') { const r = await api(f.dataset.id ? '/api/minis/' + f.dataset.id : '/api/minis', { method: f.dataset.id ? 'PATCH' : 'POST', body: v }); toast('Saved.'); const back = S.miniProject; S.miniProject = null; go(back && v.projectId === back ? 'project/' + back : 'minis'); return; }
@@ -3059,6 +3086,11 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'br-open') { try { await api(`/api/projects/${d.id}/brand/open`, { method: 'POST', body: { k: d.k } }); } catch (e) { toast(e.message); } }
     else if (a === 'br-uselogo') { await api(`/api/projects/${d.id}/brand`, { method: 'POST', body: { logo: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'quit') quitMilo();
+    else if (a === 'pod-kind') { S.podKind = d.v; const t = document.getElementById('podIn'); const keep = t ? t.value : ''; await render(true); const t2 = document.getElementById('podIn'); if (t2) { t2.value = keep; t2.focus(); } }
+    else if (a === 'pod-full') { const fr = document.getElementById('toolFrame'); if (fr && fr.requestFullscreen) fr.requestFullscreen().catch(() => {}); }
+    else if (a === 'pod-tab') window.miloDesktop.newTab('#/tool/' + d.id);
+    else if (a === 'pod-del') { if (!await confirmBox('Delete this Pod?')) return; await api('/api/studio/tools/' + d.id, { method: 'DELETE' }).catch(() => {}); go('pods'); }
+    else if (a === 'brand-orb') { if (!cornerOrb() && HP.hidden && !ORBD.buddy) { HP.hidden = false; try { localStorage.removeItem('milo-orb-hidden'); } catch {} } else if (!cornerOrb()) { if (alNew().length) { AL.open = true; alSeen(); } else HP.open = !HP.open; } else { HP.open = !HP.open; } helperDraw(); }
     else if (a === 'upd-icon') { const u = UP.s || {}; if (u.busy || u.waiting) { HP.open = true; helperDraw(); } else updStart(); }
     else if (a === 'ah-more') { S.ahMore = !S.ahMore; render(true); }
     else if (a === 'home-board') {
@@ -3274,6 +3306,7 @@ const TOURS = {
     { sel: '.sbnew .sbchat', route: 'home', title: 'Chats', text: 'Talk to any of your AIs. Pick which one in the message box. Every chat is kept in the sidebar.' },
     { sel: '.navlist a[href="#/projects"]', title: 'Projects', text: 'A project is a folder on your computer with its own board. Drag out steps, give each step an AI, add a checker that sends work back until it’s right, and Milo runs it all. Bring projects in from ChatGPT, Claude or Gemini from here too.' },
     { sel: '.navlist a[href="#/automations"]', title: 'Automations', text: 'A small team of AIs that does a job on its own: on a schedule, when files land in a folder, or when you press Run. Pick a starter, check the steps, done.' },
+    { sel: '.navlist a[href="#/pods"]', title: 'Pods', text: 'Personal On-Demand Software. Describe a game, a tool, a calculator or a dashboard, and an AI builds it right here. Say what to change and it changes it.' },
     { sel: '.navlist a[href="#/minis"]', title: 'Milo Minis', text: 'Little Milos for one job, each with its own instructions and files. They can run on a schedule and belong to a project.' },
     { sel: '.navlist a[href="#/studio"]', title: 'Studio', text: 'Deep research, hand-off jobs, photo finder, meeting notes, photo and video tools.' },
     { sel: '.navlist a[href="#/thinktank"]', title: 'Think Tank', text: 'Send an idea, a chat or a whole project to several AIs at once. They pressure-test it and you get one clear report.' },
@@ -3469,6 +3502,45 @@ function lockGate() {
 }
 async function lockCheck() { if (!lockOn() || Date.now() < LOCK.until || document.getElementById('lockx')) return; await lockGate(); }
 document.addEventListener('visibilitychange', () => { if (!REMOTE) return; if (document.visibilityState === 'hidden') LOCK.hiddenAt = Date.now(); else if (lockOn() && LOCK.hiddenAt && Date.now() - LOCK.hiddenAt > 5 * 60000) { LOCK.until = 0; lockCheck(); } });
+
+// Things the orb does itself, right away: check for an update, run a check-up of every AI and connector.
+async function orbCommand(text) {
+  const t = text.trim().toLowerCase();
+  const say = (you, milo, actions) => { HP.msgs = [...HP.msgs, { role: 'you', text: you, local: true }, { role: 'milo', text: milo, actions: actions || [], local: true }]; HP.open = true; helperDraw(); };
+  if (/\b(check|look)\b.*\bupdates?\b|\bany updates?\b|\bupdate (milo|available)\b|^update\??$/.test(t) && !REMOTE) {
+    HP.msgs = [...HP.msgs, { role: 'you', text, local: true }, { role: 'milo', text: '', pending: true, local: true }]; helperDraw();
+    let u; try { u = await api('/api/update/check', { method: 'POST' }); UP.s = { ...(UP.s || {}), ...u }; updPaint(); } catch (e) { u = { error: e.message }; }
+    HP.msgs = HP.msgs.filter((m) => !(m.local && m.pending));
+    if (u.latest) say(null, `Milo ${u.latest} is ready (you have ${u.current}).${(u.notes || []).length ? ' What’s new: ' + u.notes.slice(0, 3).join(' ') : ''}`, [{ label: 'Update now', to: 'update' }]);
+    else say(null, u.error ? `I couldn’t reach the Milo website: ${u.error}` : `You’re up to date. This is Milo ${u.current || ''}, the newest version.`);
+    HP.msgs = HP.msgs.filter((m) => m.text !== null); helperDraw(); return true;
+  }
+  if (/\b(diagnos\w*|health ?check|check[- ]?up|test (all|my|every)|check (all|my|every)\b.*\b(ai|ais|connectors?|engines?|everything))\b/.test(t) && !REMOTE) {
+    HP.msgs = [...HP.msgs, { role: 'you', text, local: true }, { role: 'milo', text: '', pending: true, local: true }]; HP.open = true; helperDraw();
+    let r; try { r = await api('/api/diagnose', { method: 'POST' }); } catch (e) { r = { error: e.message }; }
+    HP.msgs = HP.msgs.filter((m) => !(m.local && m.pending));
+    if (r.error) { HP.msgs.push({ role: 'milo', text: 'The check-up didn’t finish: ' + r.error, local: true }); helperDraw(); return true; }
+    const ic = { ok: '✓', warn: '⚠', bad: '✗' };
+    const lines = r.items.map((x) => `${ic[x.state]} ${x.area} · ${x.name}: ${x.detail}`).join('\n');
+    const head = r.bad || r.warn ? `Check-up done: ${r.ok} fine, ${r.warn} to look at, ${r.bad} not working.` : `Check-up done: all ${r.ok} look good.`;
+    const fixes = [...new Set(r.items.filter((x) => x.state !== 'ok' && x.fix).map((x) => x.fix))].slice(0, 3).map((f) => ({ label: f === 'update' ? 'Update Milo' : 'Fix: ' + (({ 'settings/engines': 'Engines', 'settings/connections': 'Connections', 'settings/files': 'Files & folders', 'settings/phone': 'Phone', 'settings/local': 'Local models', 'settings/problems': 'Problems' })[f] || f), to: f }));
+    HP.msgs.push({ role: 'milo', text: head + '\n\n' + lines, actions: fixes, local: true, pre: true }); helperDraw(); return true;
+  }
+  return false;
+}
+
+// ---------- one live orb at a time ----------
+// The corner orb is the live one. If it's hidden, or the orb is out on your desktop, the orb next to the
+// Milo name takes over: it reacts to notifications, and clicking it brings Milo up. Every other orb stays calm.
+const ORBD = { buddy: false, at: 0 };
+async function buddyCheck(force) { if (REMOTE || !S.user) return; if (!force && Date.now() - ORBD.at < 45000) return; ORBD.at = Date.now(); try { const was = ORBD.buddy; ORBD.buddy = !!(await api('/api/buddy')).running; if (was !== ORBD.buddy) helperDraw(); } catch {} }
+const cornerOrb = () => !HP.hidden && !ORBD.buddy;
+function brandOrbHtml(col) {
+  const live = S.user && !cornerOrb(); const t = live ? alTop() : null;
+  return `<button type="button" class="brandorb${live ? ' live' : ''}${t ? ' alert k-' + t.kind : ''}" data-act="brand-orb" title="${live ? (t ? AL_LABEL[t.kind] + ': ' + h(t.text) : ORBD.buddy ? 'Open Milo here (the orb is on your desktop)' : 'Bring the orb back') : 'Milo'}" aria-label="Milo orb">${orb(col ? 30 : 36, true, !live)}</button>`;
+}
+function brandOrbPaint() { const b = document.querySelector('.brand .brandorb'); if (b) b.outerHTML = brandOrbHtml(SB.collapsed && !REMOTE); }
+setInterval(() => buddyCheck(), 60000);
 
 // ---------- quit Milo (sidebar button, or tell the orb "quit") ----------
 async function quitMilo(askFirst = true) {
