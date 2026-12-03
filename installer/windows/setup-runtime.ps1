@@ -5,6 +5,13 @@ param([string]$Dir, [string]$Shell, [string]$AppDir)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+# Reads a small text file from the web. (Some servers send text as raw bytes, which Windows
+# PowerShell would otherwise hand back as a list of numbers.)
+function Get-Text([string]$url) {
+  $f = [IO.Path]::GetTempFileName()
+  Invoke-WebRequest -UseBasicParsing $url -OutFile $f
+  $t = [IO.File]::ReadAllText($f); Remove-Item $f -Force; return $t
+}
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
 if ($Shell) {
   try {
@@ -17,7 +24,7 @@ if ($Shell) {
     $base = "https://github.com/electron/electron/releases/download/v$ev"
     $want = "electron-v$ev-win32-$arch.zip"
     Write-Output 'Getting the Milo app window...'
-    $sums = [string](Invoke-WebRequest -UseBasicParsing "$base/SHASUMS256.txt").Content
+    $sums = Get-Text "$base/SHASUMS256.txt"
     $line = ($sums -split "`n") | Where-Object { $_ -match ([regex]::Escape($want) + '\s*$') } | Select-Object -First 1
     if (-not $line) { throw 'Could not find the app window download.' }
     $hash = ($line.Trim() -split '\s+')[0]
@@ -53,7 +60,7 @@ try {
   }
   $base = 'https://nodejs.org/dist/latest-v24.x'
   Write-Output 'Finding the newest Milo engine...'
-  $sums = [string](Invoke-WebRequest -UseBasicParsing "$base/SHASUMS256.txt").Content
+  $sums = Get-Text "$base/SHASUMS256.txt"
   $line = ($sums -split "`n") | Where-Object { $_ -match "node-v[\d.]+-win-$arch\.zip\s*$" } | Select-Object -First 1
   if (-not $line) { throw 'Could not find the engine download.' }
   $parts = $line.Trim() -split '\s+'

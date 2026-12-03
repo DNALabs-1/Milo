@@ -12,8 +12,11 @@ If Not fs.FileExists(dir & "\runtime\node.exe") Then
   End If
 End If
 If Not fs.FileExists(dir & "\shell\Milo.exe") Then
-  ' try once more to get the app window, quietly
-  sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -File """ & dir & "\setup-runtime.ps1"" -Shell """ & dir & "\shell"" -AppDir """ & dir & "\app""", 0, True
+  ' try again to get the app window (what happened is saved in %APPDATA%\Milo\window-setup.log)
+  sh.Popup "Milo is getting its app window ready (one time, about a minute).", 4, "Milo", 64
+  logf = sh.ExpandEnvironmentStrings("%APPDATA%") & "\Milo\window-setup.log"
+  If Not fs.FolderExists(fs.GetParentFolderName(logf)) Then fs.CreateFolder fs.GetParentFolderName(logf)
+  sh.Run "cmd.exe /c powershell.exe -NoProfile -ExecutionPolicy Bypass -File """ & dir & "\setup-runtime.ps1"" -Shell """ & dir & "\shell"" -AppDir """ & dir & "\app"" > """ & logf & """ 2>&1", 0, True
 End If
 If fs.FileExists(dir & "\shell\Milo.exe") Then
   sh.Run """" & dir & "\shell\Milo.exe""", 1, False
