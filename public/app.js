@@ -2769,17 +2769,11 @@ document.addEventListener('change', async (e) => {
     catch (err) { toast(err.message); }
   }
 });
-// Zoom with Ctrl/Cmd and + or − (Ctrl/Cmd 0 resets) in Milo's app window. (Browsers zoom on their own.)
-// The app window zooms every tab together; an older app window falls back to zooming just this page.
+// Zoom with Ctrl/Cmd and + or − (Ctrl/Cmd 0 resets) in Milo's app window, like any app. (Browsers zoom on their own.)
 (() => {
-  if (!window.miloDesktop) return;
-  let z = 1, css = false; try { z = Number(localStorage.getItem('milo.zoom')) || 1; } catch {}
-  const cssApply = () => { document.documentElement.style.zoom = z === 1 ? '' : String(z); try { localStorage.setItem('milo.zoom', String(z)); } catch {} };
-  if (z !== 1) cssApply();
-  const step = async (d) => {
-    if (!css && window.miloDesktop.zoom) { try { await window.miloDesktop.zoom(d); return; } catch { css = true; } }
-    z = d === 0 ? 1 : Math.max(0.6, Math.min(2, Math.round((z + d * 0.1) * 10) / 10)); cssApply(); toast(`Zoom ${Math.round(z * 100)}%`, 1200);
-  };
+  if (!window.miloDesktop || !window.miloDesktop.zoom) return;
+  document.documentElement.style.zoom = ''; try { localStorage.removeItem('milo.zoom'); } catch {} // the old page-only zoom
+  const step = async (d) => { try { const pct = await window.miloDesktop.zoom(d); if (pct) toast(`Zoom ${pct}%`, 1200); } catch {} };
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key;
     const d = k === '=' || k === '+' || e.code === 'NumpadAdd' ? 1 : k === '-' || k === '_' || e.code === 'NumpadSubtract' ? -1 : k === '0' || e.code === 'Numpad0' ? 0 : null;

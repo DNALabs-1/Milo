@@ -174,5 +174,20 @@
     "The desktop orb does the same for finished jobs, things that need you, problems and updates.",
     "The orb plays a sound when it has news. Pick from 12 sounds (or none) and set the volume in Settings › Orb, or upload your own. The desktop orb uses the same sound.",
     "Fixed: Ctrl and + / − now zoom in every version of Milo's window, and Ctrl + mouse wheel zooms too."
+  ],
+  "1.9.6": [
+    "Notifications bell at the top right: everything Milo wants to tell you, with shortcuts straight there.",
+    "The talk bar shows only where it makes sense (Home, Chats, Projects, Minis, Think Tank, Studio).",
+    "Zoom like any app: Ctrl and + or − (Ctrl+0 to reset), or Ctrl + mouse wheel.",
+    "The sidebar scrolls on its own and always stays beside the page, at any width.",
+    "Problems show their red count in Settings too.",
+    "The little Milo window is cleaner: icon buttons, simple suggestions and a tidy message box.",
+    "The Settings list scrolls on its own, so lower sections are always reachable.",
+    "When Milo has news, the orb shakes and runs through colours. Opening the bell or clicking the orb is enough to settle it: no need to clear anything.",
+    "The desktop orb does the same for finished jobs, things that need you, problems and updates.",
+    "The orb plays a sound when it has news. Pick from 12 sounds (or none) and set the volume in Settings › Orb, or upload your own. The desktop orb uses the same sound.",
+    "Fixed: Ctrl and + / − now zoom in every version of Milo's window, and Ctrl + mouse wheel zooms too.",
+    "Zoom works like any app now: zooming out shrinks everything and the page uses the extra room.",
+    "Milo fills the whole window: the sidebar sits on the left edge at full height, like Claude."
   ]
 }

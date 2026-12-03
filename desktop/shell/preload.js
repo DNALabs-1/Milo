@@ -1,6 +1,6 @@
 // What Milo's pages may ask of the Milo app: only the computer's own permission screens and settings.
 // Inside a tab, it also tells the tab strip what this screen is showing.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 contextBridge.exposeInMainWorld('miloDesktop', {
   status: () => ipcRenderer.invoke('desk:status'),
   openPane: (k) => ipcRenderer.invoke('desk:pane', String(k)),
@@ -8,7 +8,13 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   askControl: () => ipcRenderer.invoke('desk:control'),
   reveal: () => ipcRenderer.invoke('desk:reveal'),
   notify: (t, b) => ipcRenderer.invoke('desk:notify', t, b),
-  zoom: (d) => ipcRenderer.invoke('desk:zoom', Number(d) || 0),
+  // real window zoom (the whole layout reflows, like any app). Newer Milo windows zoom every tab together.
+  zoom: async (d) => {
+    d = Number(d) || 0;
+    try { const lvl = await ipcRenderer.invoke('desk:zoom', d); return Math.round(Math.pow(1.2, lvl) * 100); } catch {}
+    const f = d === 0 ? 1 : Math.max(0.5, Math.min(2.5, Math.round((webFrame.getZoomFactor() + d * 0.1) * 10) / 10));
+    webFrame.setZoomFactor(f); return Math.round(f * 100);
+  },
   newTab: (hash) => ipcRenderer.send('tab:new', typeof hash === 'string' && hash.startsWith('#/') ? hash.slice(0, 300) : '#/home')
 });
 const inTab = (process.argv || []).includes('--milo-tab'); // set by Milo's window for screens inside a tab

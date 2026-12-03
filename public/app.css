@@ -732,3 +732,7 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 .snd-play:hover{background:color-mix(in srgb,var(--a) 12%,transparent)}.snd-play svg{width:14px;height:14px;fill:currentColor;stroke:none}
 .snd-vol{width:100%;max-width:360px;accent-color:var(--a)}
 .snd-up{align-self:flex-start;display:inline-flex!important;align-items:center;gap:8px;cursor:pointer}.snd-up svg{width:15px;height:15px}
+/* the sidebar fills the window height, like Claude's */
+@media (min-width:701px){nav.side{height:calc(100vh - 40px)}nav.side .sbchats{flex:1 1 auto;min-height:0}}
+/* the app fills the window: sidebar on the left edge, page uses the rest (like Claude) */
+@media (min-width:701px){.shell{max-width:none;margin:0}main>*{max-width:1500px;width:100%;margin-left:auto;margin-right:auto}}
