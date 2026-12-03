@@ -77,7 +77,7 @@ function applyPrefsLook(pr) { pr = pr || {}; setLook(pr.look || 'milo', pr.mode 
 const route = () => (location.hash.replace(/^#\/?/, '') || '').split('/');
 const go = (r) => { if (location.hash === '#/' + r) render(); else location.hash = '/' + r; };
 const sysName = () => (S.meta && S.meta.sysName) || 'Milo';
-const orb = (size, mini, calm) => `<div class="orb${mini ? ' mini' : ''}${calm ? ' calm' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oglow"></div><div class="oc"><i class="osw"></i><i class="ohl"></i></div><div class="ospark"></div></div>`;
+const orb = (size, mini, calm) => `<div class="orb${mini ? ' mini' : ''}${calm ? ' calm' : ''}" style="width:${size}px;height:${size}px${calm ? `;--d:-${(Math.random() * 30).toFixed(1)}s` : ''}" aria-hidden="true">${mini ? '' : '<div class="o1"></div>'}<div class="o2"></div>${mini ? '' : '<div class="o3"></div>'}<div class="oglow"></div><div class="oc"><i class="osw"></i><i class="ohl"></i></div><div class="ospark"></div></div>`;
 const statusTag = (s) => `<span class="tag st-${h(s)}">${h(String(s || '').replace('-', ' ').toUpperCase())}</span>`;
 const sw = (on, attrs) => `<button type="button" role="switch" aria-checked="${on}" class="sw${on ? ' on' : ''}" ${attrs}></button>`;
 
@@ -161,7 +161,7 @@ function updOrbHtml() {
 async function updLoad() {
   UP.loaded = true;
   try { UP.s = await api('/api/update'); } catch { return; }
-  if (UP.s.updated) orbAlert('done', UP.s.updated.rollback ? `Back on Milo ${UP.s.updated.to}.` : `Updated to Milo ${UP.s.updated.to}.`, '', 'updated:' + UP.s.updated.to);
+  if (UP.s.updated && LS.get('updShown') !== UP.s.updated.to) { LS.set('updShown', UP.s.updated.to); orbAlert('done', UP.s.updated.rollback ? `Back on Milo ${UP.s.updated.to}.` : `Updated to Milo ${UP.s.updated.to}.`, '', 'updated:' + UP.s.updated.to); }
   updPaint(); updAlert();
 }
 function updBanner() {
@@ -279,7 +279,7 @@ function offline(msg) {
 
 let softTimer = null;
 function softRefresh() { clearTimeout(softTimer); softTimer = setTimeout(() => { if (flowBusy()) return softRefresh(); const a = document.activeElement; if (a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.value) return; render(true); }, 250); }
-window.addEventListener('hashchange', () => { if (REMOTE && /pair=/.test(location.hash)) { if (RL) RL.close(); RL = null; S.user = null; boot(); } else render(); });
+window.addEventListener('hashchange', () => { if (S.drawer) { S.drawer = false; const sh = document.querySelector('.shell'); if (sh) sh.classList.remove('drawer'); } if (REMOTE && /pair=/.test(location.hash)) { if (RL) RL.close(); RL = null; S.user = null; boot(); } else render(); });
 
 // ---------- render ----------
 async function render(soft) {
@@ -435,7 +435,7 @@ function shell(view, inner) {
   const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
   const nl = ([k, l], cls = '') => `<a href="#/${k}" class="${cur === k ? 'on' : ''}${cls}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${k === 'minis' ? `<span class="navorb" aria-hidden="true">${orb(18, 'mini', true)}</span>` : svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`;
   const desk = !!(window.miloDesktop && window.miloDesktop.newTab);
-  return `<div class="shell${col ? ' sbcol' : ''}">
+  return `<div class="shell${col ? ' sbcol' : ''}${S.drawer ? ' drawer' : ''}"><div class="drawerbg" data-act="drawer-close" aria-hidden="true"></div>
 <nav class="side pn" aria-label="Main" id="sideNav">
   <div class="brand">${brandOrbHtml(col)}<div class="brandtx"><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.meta && S.meta.owner && S.user.role === 'admin' ? 'OWNER' : 'YOUR AI'}</div></div><button type="button" class="sbtog" data-act="side-toggle" aria-label="${col ? 'Expand the sidebar' : 'Hide the sidebar'}" title="${col ? 'Expand sidebar' : 'Hide sidebar'}">${svg('M4 4h16v16H4zM9 4v16' + (col ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'))}</button></div>
   <div class="sbnew"><button type="button" data-act="chat-new" class="btn sm sbchat" title="New chat">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><a href="#/projects/new" class="btn2 sm sbproj" title="New project" aria-label="New project">${svg(ICON.projects)}<span class="pl">Project</span></a></div>
@@ -449,8 +449,9 @@ function shell(view, inner) {
   <div class="sbgrip" data-grip title="Drag to resize. Double-click to ${col ? 'open' : 'close'}." aria-hidden="true"></div>
 </nav>
 <main>
-  <div class="topbar">${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Your Milos: switch, sign out, Face ID"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}${ctxHtml(view)}<span class="grow"></span>
+  <div class="topbar"><button type="button" class="ib mhamb" data-act="drawer" aria-label="Menu" title="Menu">${svg('M4 7h16M4 12h16M4 17h10')}</button>${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Your Milos: switch, sign out, Face ID"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}${ctxHtml(view)}<span class="grow"></span>
     <button type="button" class="ib" data-act="search" title="Search (Ctrl+K)" aria-label="Search">${svg(ICON.search)}</button>
+    <button type="button" class="ib mnew" data-act="chat-new" title="New chat" aria-label="New chat">${svg('M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z')}</button>
     <button type="button" class="ib" data-act="newtab" title="${desk ? 'New tab (Ctrl+T)' : 'Open in a new browser tab'}" aria-label="New tab">${svg(ICON.newtab)}</button>
     ${desk && window.miloDesktop.browser ? `<button type="button" class="ib" data-act="browser" title="Open a web browser inside ${h(sysName())}" aria-label="Web browser">${svg(ICON.globe)}</button>` : ''}
     ${updIconHtml('ib')}<span id="bellSlot">${bellHtml()}</span></div>
@@ -1568,7 +1569,7 @@ document.addEventListener('click', async (ev) => {
   if (a === 'toggle' && HP.dragged) { HP.dragged = false; return; }
   if (a === 'toggle' && alNew().length && !HP.open && !AL.open) { AL.open = true; alSeen(); helperDraw(); return; }
   if (a === 'toggle' && AL.open) { AL.open = false; helperDraw(); return; }
-  if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; S.bellOpen = false; helperDraw(); if (x && x.go === 'orb') { HP.open = true; helperDraw(); } else if (x && x.go === 'scan') scanModal(); else if (x && x.go) go(x.go); return; }
+  if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; S.bellOpen = false; helperDraw(); if (x && x.go === 'orb') { HP.open = true; helperDraw(); } else if (x && x.go === 'relaunch') { if (window.miloDesktop && window.miloDesktop.relaunch) window.miloDesktop.relaunch(); } else if (x && x.go === 'scan') scanModal(); else if (x && x.go) go(x.go); return; }
   if (a === 'al-x') { AL.list = AL.list.filter((y) => y.id !== b.dataset.id); if (!AL.list.length) AL.open = false; helperDraw(); return; }
   if (a === 'al-clear') { AL.list = []; AL.open = false; helperDraw(); return; }
   if (a === 'al-open') { AL.open = true; alSeen(); helperDraw(); return; }
@@ -2557,7 +2558,7 @@ async function vSettings(tab, bodyOnly) {
   const GROUPS = [['General', ['account', 'look', 'orb', 'voice', 'alerts', 'memory']], ['AI', ['engines', 'local', 'cloud', 'connectors', 'repos']], ['This computer', ['web', 'files', 'control', 'guard']], ['Devices', ['sync', 'phone', 'connections', 'computers']], ['Help & data', ['problems', 'data', 'admin']]];
   const name = Object.fromEntries(tabs); const cur = name[tab] ? tab : 'account';
   const nav = GROUPS.map(([g, ks]) => { const it = ks.filter((k) => name[k]); return it.length ? `<div class="setgrp"><span class="lb">${h(g)}</span>${it.map((k) => `<a href="#/settings/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${name[k]}${k === 'problems' && SB.problems ? `<span class="navbadge">${SB.problems}</span>` : ''}</a>`).join('')}</div>` : ''; }).join('');
-  return `<div class="settings"><aside class="setnav" aria-label="Settings sections"><h1 class="h1">Settings</h1>${nav}</aside><div class="setbody col"><h2 class="seth">${name[cur] || 'Settings'}</h2>${body}</div></div>`;
+  return `<div class="settings${route()[1] ? ' has-tab' : ''}"><aside class="setnav" aria-label="Settings sections"><h1 class="h1">Settings</h1>${nav}</aside><div class="setbody col"><a href="#/settings" class="setback">‹ All settings</a><h2 class="seth">${name[cur] || 'Settings'}</h2>${body}</div></div>`;
 }
 
 async function vAdmin() {
@@ -3086,6 +3087,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'br-open') { try { await api(`/api/projects/${d.id}/brand/open`, { method: 'POST', body: { k: d.k } }); } catch (e) { toast(e.message); } }
     else if (a === 'br-uselogo') { await api(`/api/projects/${d.id}/brand`, { method: 'POST', body: { logo: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'quit') quitMilo();
+    else if (a === 'drawer') { S.drawer = !S.drawer; document.querySelector('.shell').classList.toggle('drawer', S.drawer); }
+    else if (a === 'drawer-close') { S.drawer = false; document.querySelector('.shell').classList.remove('drawer'); }
     else if (a === 'pod-kind') { S.podKind = d.v; const t = document.getElementById('podIn'); const keep = t ? t.value : ''; await render(true); const t2 = document.getElementById('podIn'); if (t2) { t2.value = keep; t2.focus(); } }
     else if (a === 'pod-full') { const fr = document.getElementById('toolFrame'); if (fr && fr.requestFullscreen) fr.requestFullscreen().catch(() => {}); }
     else if (a === 'pod-tab') window.miloDesktop.newTab('#/tool/' + d.id);
@@ -3507,6 +3510,7 @@ document.addEventListener('visibilitychange', () => { if (!REMOTE) return; if (d
 async function orbCommand(text) {
   const t = text.trim().toLowerCase();
   const say = (you, milo, actions) => { HP.msgs = [...HP.msgs, { role: 'you', text: you, local: true }, { role: 'milo', text: milo, actions: actions || [], local: true }]; HP.open = true; helperDraw(); };
+  if (/^(restart|relaunch|reopen) milo\b|^restart\b/.test(t) && window.miloDesktop && window.miloDesktop.relaunch) { say(text, 'Restarting Milo. I’ll be right back.'); setTimeout(() => window.miloDesktop.relaunch(), 800); return true; }
   if (/\b(check|look)\b.*\bupdates?\b|\bany updates?\b|\bupdate (milo|available)\b|^update\??$/.test(t) && !REMOTE) {
     HP.msgs = [...HP.msgs, { role: 'you', text, local: true }, { role: 'milo', text: '', pending: true, local: true }]; helperDraw();
     let u; try { u = await api('/api/update/check', { method: 'POST' }); UP.s = { ...(UP.s || {}), ...u }; updPaint(); } catch (e) { u = { error: e.message }; }
@@ -3539,8 +3543,9 @@ function brandOrbHtml(col) {
   const live = S.user && !cornerOrb(); const t = live ? alTop() : null;
   return `<button type="button" class="brandorb${live ? ' live' : ''}${t ? ' alert k-' + t.kind : ''}" data-act="brand-orb" title="${live ? (t ? AL_LABEL[t.kind] + ': ' + h(t.text) : ORBD.buddy ? 'Open Milo here (the orb is on your desktop)' : 'Bring the orb back') : 'Milo'}" aria-label="Milo orb">${orb(col ? 30 : 36, true, !live)}</button>`;
 }
-function brandOrbPaint() { const b = document.querySelector('.brand .brandorb'); if (b) b.outerHTML = brandOrbHtml(SB.collapsed && !REMOTE); }
+function brandOrbPaint() { const b = document.querySelector('.brand .brandorb'); if (!b) return; const n = brandOrbHtml(SB.collapsed && !REMOTE); const key = n.replace(/--d:-[\d.]+s/, ''); if (b.dataset.k === key.length + (key.match(/class="brandorb[^"]*"/) || [''])[0]) return; b.outerHTML = n; const nb = document.querySelector('.brand .brandorb'); if (nb) nb.dataset.k = key.length + (key.match(/class="brandorb[^"]*"/) || [''])[0]; }
 setInterval(() => buddyCheck(), 60000);
+addEventListener('milo-desk', (e) => { if (e.detail && e.detail.type === 'icon-ready') orbAlert('info', 'Milo’s new icon is ready. Restart Milo once to see it on the taskbar and desktop.', 'relaunch', 'icon-ready'); });
 
 // ---------- quit Milo (sidebar button, or tell the orb "quit") ----------
 async function quitMilo(askFirst = true) {

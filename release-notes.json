@@ -287,5 +287,14 @@
     "One live orb at a time: the corner orb is the lively one, the others stay calm. Hide the corner orb (or put the orb on your desktop) and the orb next to the Milo name takes over: it lights up for notifications, and clicking it brings Milo up.",
     "Ask the orb to “check for updates” or to “run a diagnostic”: it checks every AI, API key, local model, connector, folder and phone link and tells you what to fix.",
     "Pods (Personal On-Demand Software) in the sidebar: describe a game, tool, calculator, tracker, dashboard, quiz, visual or story and an AI builds it right inside Milo. Say what to change and it changes it. Play full screen or in its own tab."
+  ],
+  "1.18.0": [
+    "Phone: Milo now works like an app. A top bar with a menu button opens the sidebar as a drawer, nothing scrolls sideways, the page doesn’t bounce, the message box stays at the bottom of chats, and typing no longer zooms in.",
+    "Phone settings: a tidy list, tap a section to open it, and “All settings” to go back.",
+    "New Milo icon for the phone app (add it to your Home Screen again to see it).",
+    "Notifications on the orb are calmer: a slow colour drift and a gentle pulse, no shaking.",
+    "The small orbs (next to Milo, Minis) breathe slowly, each on its own timing, so only the main orb stands out.",
+    "“Updated to Milo …” shows once, not every time you open or close a tab.",
+    "Windows icon: Milo uses a new icon file so Windows can’t keep the old one, and tells you when to restart to see it (or tell the orb “restart Milo”)."
   ]
 }

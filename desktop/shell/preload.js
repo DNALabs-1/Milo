@@ -22,8 +22,10 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   theme: (t) => { if (inTab && t && typeof t === 'object') ipcRenderer.send('desk:theme', { bg: String(t.bg || ''), side: String(t.side || ''), fg: String(t.fg || ''), mut: String(t.mut || ''), a: String(t.a || '') }); },
   // a web browser tab inside Milo, and the page you asked Milo about
   browser: (url) => ipcRenderer.send('tab:web', typeof url === 'string' ? url.slice(0, 2000) : ''),
-  webClip: () => ipcRenderer.invoke('desk:clip')
+  webClip: () => ipcRenderer.invoke('desk:clip'),
+  relaunch: () => ipcRenderer.send('desk:relaunch')
 });
+ipcRenderer.on('desk:event', (_e, m) => { try { window.dispatchEvent(new CustomEvent('milo-desk', { detail: { type: String((m || {}).type || '') } })); } catch {} });
 window.addEventListener('DOMContentLoaded', () => {
   if (window.top !== window) return;
   document.documentElement.classList.add('desk');

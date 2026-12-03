@@ -298,6 +298,8 @@ ipcMain.on('web:cmd', async (e, cmd, val) => {
   } catch {}
 });
 ipcMain.on('tab:web', (_e, u) => newWebTab(u));
+// "Restart Milo": stops Milo's engine cleanly and opens the window again (used after the icon is updated)
+ipcMain.on('desk:relaunch', async (e) => { if (!tabs.some((x) => !x.bar && x.view.webContents === e.sender)) return; quitting = true; try { await post('/api/shell-quit', { 'x-milo-shell': TOKEN }); } catch {} setTimeout(() => { app.relaunch(); app.exit(0); }, 900); });
 ipcMain.handle('desk:clip', (e) => {
   if (!tabs.some((x) => !x.bar && x.view.webContents === e.sender)) return null;
   const c = CLIP; CLIP = null; return c && Date.now() - c.at < 5 * 60 * 1000 ? c : null;
@@ -318,7 +320,7 @@ function brandExe(ico) {
       require('./brand-exe.js').brandFile(exe, ico, VERSION);
       fs.writeFileSync(mark, sig);
       try { spawn('ie4uinit.exe', ['-show'], { windowsHide: true, detached: true, stdio: 'ignore' }).unref(); } catch {}
-      if (Notification.isSupported()) new Notification({ title: 'Milo has its own icon now', body: 'The taskbar shows the Milo orb from the next time you open Milo.', icon: ICON }).show();
+      for (const t of tabs) { try { if (!t.bar) t.view.webContents.send('desk:event', { type: 'icon-ready' }); } catch {} }
     } catch (e) { try { fs.appendFileSync(LOG, `${new Date().toISOString()} icon: ${e.message}\n`); } catch {} }
   }, 6000);
 }
@@ -326,7 +328,8 @@ function winIcon() {
   if (!WIN || !win) return;
   // Milo's own icon file comes with each update (desktop/shell/milo.ico). Copy it next to the install so the
   // shortcuts and Apps list use it too.
-  const fresh = path.join(__dirname, 'milo.ico'), inst = path.resolve(APP_DIR, '..', 'milo.ico');
+  // a new file name, so Windows can't keep showing the old icon from its cache
+  const fresh = path.join(__dirname, 'milo.ico'), inst = path.resolve(APP_DIR, '..', 'milo-orb2.ico');
   try { if (fs.existsSync(fresh) && fs.existsSync(path.dirname(inst)) && (!fs.existsSync(inst) || fs.statSync(inst).size !== fs.statSync(fresh).size)) fs.copyFileSync(fresh, inst); } catch {}
   const ico = [inst, fresh, path.join(__dirname, 'icon.png')].find((p) => fs.existsSync(p));
   try { if (ico) win.setIcon(nativeImage.createFromPath(ico)); } catch {}

@@ -63,3 +63,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 #app[data-alert] .oc{animation:alPulse .85s ease-in-out infinite}
 #app[data-alert] .oglow{background:radial-gradient(circle,var(--al),transparent 70%);animation:alGlow .85s ease-in-out infinite}
 #app[data-alert] .ospark{animation-duration:1.1s}
+@keyframes alSoft{0%,100%{filter:hue-rotate(0deg) saturate(1.05)}50%{filter:hue-rotate(55deg) saturate(1.2) brightness(1.06)}}
+@keyframes alPulseSoft{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes alGlowSoft{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:.8;transform:scale(1.18)}}
+#app[data-alert] .orb{animation:bob 4s ease-in-out infinite,alSoft 3.2s ease-in-out infinite!important}
+#app[data-alert] .oc{animation:alPulseSoft 2.6s ease-in-out infinite!important}
+#app[data-alert] .oglow{animation:alGlowSoft 2.6s ease-in-out infinite!important}
+#app[data-alert] .o2{animation:alSpin 4s linear infinite}#app[data-alert] .o3{animation:alSpin 5s linear infinite reverse}
