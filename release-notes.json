@@ -243,5 +243,14 @@
     "Setup has new steps: find the AIs already on your computer, put the Milo orb on your computer, and bring your work from other AIs.",
     "After setup, a one-minute tour highlights every part of Milo, then an optional 20-second tour of Settings. Replay both from How to use.",
     "The orb now opens with “What can I help you with?” and a button for questions about the page you’re on."
+  ],
+  "1.13.0": [
+    "Projects get a Brand & marketing tab: logo (upload or make one with AI), colours, fonts, tagline and voice, or let AI make the whole kit.",
+    "Make a brand guide, marketing plan, pitch deck, 30 social posts, an email sequence, ad copy, website copy and a one-pager, all in your brand and saved in the project folder.",
+    "A project's page takes on its brand colours, fonts and logo, and its chats show the logo.",
+    "Quit Milo from the button at the bottom of the sidebar, or type “quit” to the orb. If something is still running, Milo lists it first and you can quit anyway.",
+    "“Hey Milo”: turn it on in Settings › Milo’s voice (or during setup), then say “Hey Milo” and what you need. Works on your computer and your phone.",
+    "Finding AIs on your computer carries on in the background on big computers, and the orb tells you when it's done. Extra copies of the same AI (like one bundled with Visual Studio) are labelled and left unticked.",
+    "“Less” now sits under the extra sidebar items."
   ]
 }

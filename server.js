@@ -10,6 +10,7 @@ import * as auth from './lib/auth.js';
 import * as vault from './lib/vault.js';
 import * as sys from './lib/system.js';
 import * as scan from './lib/scan.js';
+import * as brand from './lib/brand.js';
 import * as engines from './lib/engines.js';
 import * as local from './lib/local.js';
 import * as projects from './lib/projects.js';
@@ -129,7 +130,7 @@ async function api(req, res, url, user, token, preBody) {
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
   const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
-  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : 2e6);
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : /\/brand\/logo$/.test(p) ? 6e6 : 2e6);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -199,6 +200,21 @@ async function api(req, res, url, user, token, preBody) {
 
   // ---- engines, keys, local models ----
   if (p === '/api/engines' && m === 'GET') return ok(res, await engineSummary(user.id));
+  // Quit Milo (from the sidebar or by telling the orb "quit"). If something is mid-way it says what first.
+  if (p === '/api/quit' && m === 'POST') {
+    if (!needAdmin()) return; if (req.remote) return send(res, 403, { error: 'Quit Milo on the computer itself.' });
+    const fresh = (t, h) => Date.now() - Date.parse(t || 0) < h * 3600e3;
+    const busy = [
+      ...db.runs.filter((x) => (x.status === 'running' || x.status === 'queued') && fresh(x.createdAt, 6)).map((x) => x.title || 'An AI task'),
+      ...db.chats.filter((c) => c.userId === user.id && (c.messages || []).some((mg) => mg.pending && fresh(mg.at, 0.5))).map((c) => `A reply in “${c.title}”`),
+      ...(db.brandJobs || []).filter((j) => j.status === 'running').map((j) => j.label),
+      ...(updater.status().busy ? ['Installing an update'] : []),
+      ...((scan.status() || {}).status === 'running' ? ['Looking for AI tools'] : [])
+    ];
+    if (busy.length && !b.force) return ok(res, { busy: busy.slice(0, 8), more: Math.max(0, busy.length - 8) });
+    store.log(user.id, 'system', 'Quit Milo'); store.saveNow(); ok(res, { ok: true });
+    setTimeout(() => { try { fs.rmSync(path.join(store.dataDir(), 'milo.pid'), { force: true }); } catch {} process.exit(0); }, 250); return;
+  }
   // the one-time, read-only look around this computer for AI tools (only when the owner presses the button)
   if (p === '/api/agents/scan' && m === 'GET') { if (!needAdmin()) return; return ok(res, { job: scan.status(), dirs: db.settings.agentDirs || [] }); }
   if (p === '/api/agents/scan' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); store.log(user.id, 'settings', 'Looked around this computer for AI tools (read only)'); return ok(res, { job: b.stop ? scan.stop() : scan.start() }); }
@@ -287,7 +303,18 @@ async function api(req, res, url, user, token, preBody) {
   }
 
   // ---- projects ----
-  if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length, pinned: !!x.pinned, updatedAt: x.updatedAt || x.createdAt })) });
+  // ---- a project's brand kit and marketing pieces ----
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/brand(?:\/([a-z]+)(?:\/([a-z]+))?)?$/))) {
+    const [, pid, sub, k] = mm;
+    if (!sub && m === 'GET') { r = brand.get(user.id, pid); if (r.error) return bad(res, r.error); return ok(res, r); }
+    if (!sub && m === 'POST') { r = brand.save(user.id, pid, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+    if (sub === 'logo' && m === 'GET') { const f = brand.logoFile(user.id, pid, url.searchParams.get('f')); if (!f) return send(res, 404, { error: 'No logo.' }); const ext = path.extname(f).toLowerCase(); res.writeHead(200, { 'Content-Type': ext === '.svg' ? 'image/svg+xml' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.webp' ? 'image/webp' : 'image/png', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }); return res.end(fs.readFileSync(f)); }
+    if (sub === 'logo' && m === 'POST') { r = brand.upload(user.id, pid, b.data); if (r.error) return bad(res, r.error); return ok(res, r); }
+    if (sub === 'make' && m === 'POST') { r = b.what === 'kit' ? brand.makeKit(user.id, pid, b) : b.what === 'logo' ? brand.makeLogo(user.id, pid, b) : brand.makeDoc(user.id, pid, { ...b, kind: b.what }); if (r.error) return bad(res, r.error); return ok(res, r); }
+    if (sub === 'doc' && k && m === 'GET') { r = brand.readDoc(user.id, pid, k); if (r.error) return bad(res, r.error); return ok(res, { name: r.name, text: r.text }); }
+    if (sub === 'open' && m === 'POST') { if (req.remote) return bad(res, 'Open it on the computer.'); r = b.k === 'folder' ? { file: (brand.get(user.id, pid) || {}).folder } : brand.readDoc(user.id, pid, b.k); if (!r || r.error || !r.file) return bad(res, (r && r.error) || 'Not found.'); sys.openPath(r.file); return ok(res); }
+  }
+  if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, brand: brand.summary(x), dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length, pinned: !!x.pinned, updatedAt: x.updatedAt || x.createdAt })) });
   if (p === '/api/projects' && m === 'POST') { r = b.adopt ? projects.adopt(user.id, b.path) : projects.create(user.id, b.name, b.parent); if (r.error) return bad(res, r.error); return ok(res, { id: r.project.id }); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)$/))) {
     const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
