@@ -338,5 +338,8 @@
   "1.18.11": [
     "AI health bars look like real health bars: green when there’s plenty left, yellow when it’s getting low, red when it’s nearly out.",
     "Phone Home screen: AI health is folded into one line (“all good”, or a warning) until you tap it."
+  ],
+  "1.18.12": [
+    "Health bars now go green (60% and up), yellow (40–59%), orange (20–39%) and red (under 20%)."
   ]
 }

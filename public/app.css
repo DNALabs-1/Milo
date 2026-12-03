@@ -1297,3 +1297,6 @@ html.classic .hpbar{background:#2a1a1a}
 .tmbar.unknown i{background:linear-gradient(180deg,#7dffb0 0%,#2fd36b 45%,#16a34a 100%)}
 .tmbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px);pointer-events:none}
 details.ahbox:not([open]){gap:0}
+/* orange step between yellow and red */
+.hpbar.hp-orange i,.tmbar.t-orange i{background:linear-gradient(180deg,#ffc08a 0%,#ff8a2a 45%,#d9620b 100%);box-shadow:0 0 8px rgba(255,138,42,.45)}
+.ahdot.hp-orange{background:#ff8a2a;box-shadow:0 0 8px #ff8a2a}

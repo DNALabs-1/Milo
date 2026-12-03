@@ -8,6 +8,8 @@ import { makeI18n } from './i18n.js';
 const REMOTE = !!window.MILO_REMOTE;
 const $app = document.getElementById('app');
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem('milo.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('milo.' + k) : localStorage.setItem('milo.' + k, JSON.stringify(v)); } catch {} } };
+// Health bar colour from what's left: green, then yellow, orange, and red when nearly out.
+const hpTone = (hl) => { const p = hl && hl.pct; if (p == null) return hl && hl.tone === 'bad' ? 'bad' : hl && hl.tone === 'warn' ? 'warn' : 'ok'; return p < 20 ? 'bad' : p < 40 ? 'orange' : p < 60 ? 'warn' : 'ok'; };
 let RL = null;
 // Phone web app can be linked to several computers; one is active at a time.
 const pairs = () => LS.get('pairs') || [];
@@ -857,10 +859,11 @@ async function vHome() {
   const row = (href, title, meta) => `<a href="${href}" class="hrow"><span class="hrt">${title}</span><span class="hrm">${meta}</span></a>`;
   let ah = []; try { ah = (await api('/api/team/all')).list; } catch {}
   // a real health bar: full and green when there's plenty left, yellow then red as it runs down
-  const tone = (hl) => { const p = hl.pct; if (hl.tone === 'bad' || (p != null && p < 25)) return 'bad'; if (hl.tone === 'warn' || (p != null && p < 55)) return 'warn'; return 'ok'; };
+  const tone = hpTone;
   const hrow = (m) => { const hl = m.health || {}; const pct = hl.pct; return `<div class="ahr" title="${h(hl.label || '')}"><span class="ahn">${h(m.name)}</span><span class="hpbar hp-${tone(hl)}"><i style="width:${pct == null ? 100 : Math.max(4, pct)}%"></i></span><span class="ahl">${pct == null ? (hl.kind === 'key' && hl.label !== 'Pay as you go' ? h(hl.label) : 'OK') : pct + '%'}</span></div>`; };
-  const worst = ah.reduce((w, m) => { const t = tone(m.health || {}); return t === 'bad' || w === 'bad' ? 'bad' : t === 'warn' || w === 'warn' ? 'warn' : 'ok'; }, 'ok');
-  const sumTxt = worst === 'ok' ? `${ah.length} AI${ah.length === 1 ? '' : 's'} · all good` : worst === 'warn' ? 'One is running low' : 'One is out of room';
+  const RANK = { ok: 0, warn: 1, orange: 2, bad: 3 };
+  const worst = ah.reduce((w, m) => { const t = tone(m.health || {}); return RANK[t] > RANK[w] ? t : w; }, 'ok');
+  const sumTxt = worst === 'ok' ? `${ah.length} AI${ah.length === 1 ? '' : 's'} · all good` : worst === 'warn' ? 'One is getting low' : worst === 'orange' ? 'One is running low' : 'One is nearly out';
   const health = ah.length ? `<details class="ahbox"${innerWidth > 700 || S.ahOpen ? ' open' : ''} data-ahbox><summary class="spread"><span class="lb">AI HEALTH</span><span class="ahsum"><span class="ahdot hp-${worst}"></span>${sumTxt}<span class="ahchev" aria-hidden="true">›</span></span></summary>${(S.ahMore ? ah : ah.slice(0, 5)).map(hrow).join('')}${ah.length > 5 ? `<button class="link small ahmore" data-act="ah-more">${S.ahMore ? 'Show less' : `Show all ${ah.length}`}</button>` : ''}</details>` : '';
   const hb = (S.boards || []).filter((b) => b.home);
   const boardsRow = `<div class="hboards"><span class="lb">BOARDS</span>${hb.map((b) => `<a href="#/tab/${b.id}" class="hchip"><span>${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<button class="hchip hadd" data-act="home-board" title="Show a board here, or make one">${svg('M12 5v14M5 12h14')}<span>${hb.length ? 'Board' : 'Add a board'}</span></button></div>`;
@@ -1306,7 +1309,7 @@ function teamHtml(p, tm) {
     return `<div class="tmc${m.connected ? '' : ' off'}" title="${h(m.roles.join(' · ') || 'Used here before')}"><span class="tmav k-${m.kind}">${h((m.name || '?').replace(/^(Local · |key:)/, '').slice(0, 1).toUpperCase())}</span>
       <span class="tmt"><b>${h(m.name)}</b><span class="tmk">${KIND[m.kind] || ''}${m.connected ? '' : ' · not connected'}${m.runs ? ` · ${m.runs} run${m.runs === 1 ? '' : 's'}` : ''}</span>
       <span class="tmr">${h(m.roles.slice(0, 2).join(', ') || 'Used here before')}${m.roles.length > 2 ? ` +${m.roles.length - 2}` : ''}</span>
-      <span class="tmbar t-${hl.tone || 'ok'}${pct == null ? ' unknown' : ''}"><i style="width:${pct == null ? 100 : Math.max(3, pct)}%"></i></span><span class="tmh">${h(hl.label || '')}</span></span>
+      <span class="tmbar t-${hpTone(hl)}${pct == null ? ' unknown' : ''}"><i style="width:${pct == null ? 100 : Math.max(3, pct)}%"></i></span><span class="tmh">${h(hl.label || '')}</span></span>
       ${m.kind === 'key' ? `<button class="tmset" data-act="team-budget" data-v="${h(m.id)}" title="Set a monthly budget for this key">$</button>` : ''}</div>`; };
   const learn = tm.team.some((m) => m.health && m.health.learning && m.kind === 'plan');
   return `<section class="pteam"><div class="spread"><span class="lb">AI TEAM ON THIS ${p.kind === 'automation' ? 'AUTOMATION' : 'PROJECT'}${learn ? ' <span class="tminfo" tabindex="0" title="Plans like Claude and ChatGPT don’t tell other apps what’s left, so Milo watches. The first time one says it hit its limit, Milo learns how much room that plan has.">ⓘ</span>' : ''}</span><a class="small" href="#/settings/engines">Add an AI</a></div>
