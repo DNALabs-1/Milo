@@ -88,5 +88,9 @@
     "Branded Windows installer and a Mac disk image: drag Milo into Applications, like other apps.",
     "The desktop orb now uses Milo's app window, so there's nothing extra to download.",
     "Fixed: Antigravity CLI now shows up in Settings › Engines."
+  ],
+  "1.8.1": [
+    "Milo finds AI tools you already installed (Claude Code, Codex, Gemini CLI, Antigravity) even when it's opened from the Start menu, Dock or Finder.",
+    "Windows: the app window now downloads correctly, so Milo opens in its own window instead of the browser."
   ]
 }

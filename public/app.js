@@ -514,9 +514,12 @@ async function renderSetup(key) {
   } else {
     [title, sub] = SU_INFO[key];
     try {
+      if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
+      if (key !== 'ai') S.suFound = '';
       body = key === 'perms' ? (await deskPermsHtml()) + stripSettings(await vSettings('web')) : stripSettings(await vSettings(SU_INFO[key][2]));
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
+    if (key === 'ai') body = `<section class="pn col" style="gap:6px;border-color:color-mix(in srgb,var(--a) 40%,transparent)"><span class="lb okc">ALREADY HAVE SOME?</span><span class="small">Milo looks for Claude Code, Codex, Gemini CLI and Antigravity on this computer by itself. Anything it finds shows as <b class="okc">✓ INSTALLED</b>. Installed one just now? Press <b>Check again</b>.</span><span class="muted small">The Claude and ChatGPT desktop apps are different from these. <b>Install</b> adds the version Milo can work with, and <b>Sign in</b> uses the same plan you already pay for. Nothing extra to buy.</span></section>` + body;
   }
   const scroll = document.querySelector('.su-main') ? document.querySelector('.su-main').scrollTop : 0;
   $app.innerHTML = suFrame(key, h(title), h(sub), body, foot);
