@@ -206,5 +206,16 @@
     "The morning brief on Home has an off switch.",
     "Studio: Photo editor (describe a change and AI edits your photo), Video tools (trim, vertical, square, widescreen, smaller, GIF, audio, mute, 2× speed), and Studio connectors (creative apps plus free creative tools from GitHub).",
     "Milo Minis: 12 new starters, and Idea coach is now Idea Farming."
+  ],
+  "1.10.1": [
+    "Connect walks you through it: Milo sets the AI up, opens its sign-in with step-by-step instructions, notices when you’re signed in, and offers the desktop orb to guide you if you’re stuck.",
+    "Ask Milo bars on Connectors and GitHub repos: say what you’re looking for and Milo suggests the right one and how to add it.",
+    "When a permission or guardrail stops Milo, it tells you why and offers to change the setting: Accept or Decline.",
+    "Nickname your computers and phones in Settings › Sync & devices.",
+    "Milo learns as you talk: it saves useful facts, fixes its memory when you correct it, and asks before changing something that conflicts. Settings › Memory shows what you added and, below it, what Milo learned.",
+    "The morning brief on Home has an off switch.",
+    "Studio: Photo editor (describe a change and AI edits your photo), Video tools (trim, vertical, square, widescreen, smaller, GIF, audio, mute, 2× speed), and Studio connectors (creative apps plus free creative tools from GitHub).",
+    "Milo Minis: 12 new starters, and Idea coach is now Idea Farming.",
+    "The orb looks the same in every theme. Themes only change the interface around it."
   ]
 }
