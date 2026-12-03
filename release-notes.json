@@ -341,5 +341,8 @@
   ],
   "1.18.12": [
     "Health bars now go green (60% and up), yellow (40–59%), orange (20–39%) and red (under 20%)."
+  ],
+  "1.18.13": [
+    "Phone: the loading screen is always Milo’s dark look with the teal orb, from the first moment until Home opens in your own look. No more colour change halfway."
   ]
 }

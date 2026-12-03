@@ -340,6 +340,7 @@ window.addEventListener('hashchange', () => { if (S.drawer) { S.drawer = false; 
 
 // ---------- render ----------
 async function render(soft) {
+  document.documentElement.classList.remove('booting');
   const r = route();
   if (!S.user) return renderPublic(r);
   if (!S.user.onboarded) return renderOnboarding();

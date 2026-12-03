@@ -1300,3 +1300,8 @@ details.ahbox:not([open]){gap:0}
 /* orange step between yellow and red */
 .hpbar.hp-orange i,.tmbar.t-orange i{background:linear-gradient(180deg,#ffc08a 0%,#ff8a2a 45%,#d9620b 100%);box-shadow:0 0 8px rgba(255,138,42,.45)}
 .ahdot.hp-orange{background:#ff8a2a;box-shadow:0 0 8px #ff8a2a}
+/* loading screen: one look only (Milo's), never the user's theme or Classic, until Home opens */
+.bootscr,.bootscr *{--ta:#5CFFE0!important;--tb:#4CC9F0!important;--a:#5CFFE0!important;--b:#4CC9F0!important}
+html.classic .bootscr .oc,.bootscr .oc{inset:31%!important;background:radial-gradient(circle at 40% 35%,#F2FFFC 0%,#5CFFE0 32%,#1f6f7a 75%,#06262C 100%)!important;box-shadow:0 0 40px rgba(92,255,224,.6),0 0 120px rgba(76,201,240,.3)!important;animation:pulse 4.5s ease-in-out infinite!important}
+html.classic .bootscr .gridfx{display:block!important}
+html.booting,html.booting body{background:#04080B!important}
