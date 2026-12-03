@@ -327,5 +327,9 @@
   ],
   "1.18.8": [
     "Home Screen app: the top bar and menu sit a little lower, clear of the iPhone’s blurred status-bar area."
+  ],
+  "1.18.9": [
+    "Phone settings look like iPhone settings: full-width rows, names on the left, an arrow on the right, grouped in cards.",
+    "Home Screen app: the top bar sits lower again, clear of the iPhone’s blurred status-bar area, and stays solid while you scroll."
   ]
 }
