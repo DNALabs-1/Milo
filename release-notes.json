@@ -217,5 +217,12 @@
     "Studio: Photo editor (describe a change and AI edits your photo), Video tools (trim, vertical, square, widescreen, smaller, GIF, audio, mute, 2× speed), and Studio connectors (creative apps plus free creative tools from GitHub).",
     "Milo Minis: 12 new starters, and Idea coach is now Idea Farming.",
     "The orb looks the same in every theme. Themes only change the interface around it."
+  ],
+  "1.11.0": [
+    "Milo Minis can run on their own: give one a job and a schedule (every hour, day, weekday, week or month) and it does it, saves it as a chat, and taps you when it’s done. Run its job now any time.",
+    "Pick which AI each Mini uses (Which AI it uses).",
+    "Milo Minis has a mini Milo orb as its icon.",
+    "Windows: the taskbar shows Milo’s orb instead of the default program icon.",
+    "Fixed: the back link on some pages stretched across the page."
   ]
 }

@@ -187,6 +187,18 @@ ipcMain.on('tab:info', (e, info) => { // each Milo screen tells its tab what it'
 ipcMain.on('tab:is', (e) => { e.returnValue = tabs.some((t) => t.view.webContents === e.sender); });
 ipcMain.on('tab:wm', (_e, a) => { if (!win) return; if (a === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); } });
 
+// Windows shows the taskbar icon of the program file (Electron's) unless told otherwise: use Milo's orb
+// for this window and for Milo's shortcuts, all under one app id so they group as Milo.
+function winIcon() {
+  if (!WIN || !win) return;
+  const ico = [path.resolve(APP_DIR, '..', 'milo.ico'), path.join(__dirname, 'icon.png')].find((p) => fs.existsSync(p));
+  try { if (ico) win.setIcon(nativeImage.createFromPath(ico)); } catch {}
+  try { if (ico && ico.endsWith('.ico')) win.setAppDetails({ appId: 'app.milo.desktop', appIconPath: ico, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Milo' }); } catch {}
+  try {
+    const links = [path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Milo', 'Milo.lnk'), path.join(app.getPath('desktop'), 'Milo.lnk')];
+    for (const l of links) if (fs.existsSync(l)) shell.writeShortcutLink(l, 'update', { target: process.execPath, icon: ico && ico.endsWith('.ico') ? ico : undefined, iconIndex: 0, appUserModelId: 'app.milo.desktop', description: 'Milo' });
+  } catch {}
+}
 function openMain() {
   if (win) { win.show(); win.focus(); return; }
   const s = loadState(); ZOOM = Number(s.zoom) || 0;
@@ -196,6 +208,7 @@ function openMain() {
     ...(MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 12 } } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#04080B', symbolColor: '#B5D9D4', height: BAR - 1 } })
   });
   if (s.max) win.maximize();
+  winIcon();
   strip = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-tabs.js'), contextIsolation: true, nodeIntegration: false } });
   strip.setBackgroundColor('#04080B');
   win.contentView.addChildView(strip);

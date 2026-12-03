@@ -437,6 +437,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/memory/clear' && m === 'POST') return ok(res, memory.clear(user.id));
   if ((mm = p.match(/^\/api\/memory\/([^/]+)$/))) { if (m === 'DELETE') return ok(res, memory.remove(user.id, mm[1])); if (m === 'PATCH') { r = memory.update(user.id, mm[1], String(b.text || '')); if (r.error) return bad(res, r.error); return ok(res); } }
   // ---- Milo Minis ----
+  if ((mm = p.match(/^\/api\/minis\/([^/]+)\/run$/)) && m === 'POST') { r = minis.runNow(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/minis' && m === 'GET') return ok(res, { minis: minis.list(user.id), starters: minis.STARTERS });
   if (p === '/api/minis' && m === 'POST') { r = minis.save(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/minis\/([^/]+)$/))) { if (m === 'PATCH') { r = minis.save(user.id, b, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); } if (m === 'DELETE') return ok(res, minis.remove(user.id, mm[1])); }
@@ -690,6 +691,7 @@ cloud.startIdleWatch();
 problems.start((id) => engines.readLog(id));
 integrity.start();
 watchers.start(ai);
+minis.start();
 push.briefingStart(ai);
 transfer.miloId();
 feedback.start().then(() => feedback.watch());

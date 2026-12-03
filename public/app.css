@@ -735,7 +735,7 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 /* the sidebar fills the window height, like Claude's */
 @media (min-width:701px){nav.side{height:calc(100vh - 40px)}nav.side .sbchats{flex:1 1 auto;min-height:0}}
 /* the app fills the window: sidebar on the left edge, page uses the rest (like Claude) */
-@media (min-width:701px){.shell{max-width:none;margin:0}main>*{max-width:1500px;width:100%;margin-left:auto;margin-right:auto}}
+@media (min-width:701px){.shell{max-width:none;margin:0}main>*{max-width:1500px}}
 /* settings list: stays put while the page scrolls (no scrolling of its own); on short windows it simply scrolls with the page */
 .setnav{max-height:none;overflow:visible;padding-right:0}
 @media (max-height:860px){.setnav{position:static}}
@@ -768,3 +768,8 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 /* the orb is Milo: it looks the same in every theme (themes only change the interface around it) */
 .orb,.mh-orb,.mh-tab,.talk-orb,.ov-orb{--a:#5CFFE0;--b:#4CC9F0}
 .mh-orb,.mh-tab{background:rgba(4,8,11,.88)}
+.schedbox{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--a) 18%,transparent)}
+.schedbox.on{border-color:color-mix(in srgb,var(--a) 50%,transparent);background:color-mix(in srgb,var(--a) 4%,transparent)}
+.schedbox .schedfields{display:none;flex-direction:column;gap:10px}.schedbox.on .schedfields{display:flex}
+.navorb{width:18px;height:18px;display:inline-grid;place-items:center;flex:none}
+.navorb .orb{transform:scale(.95)}
