@@ -75,5 +75,9 @@
     "AI superpowers: posts on X (Grok), Google Maps and Google Search answers (Gemini), answers with sources (Perplexity) and image making (OpenAI or Gemini), each through the company’s official service with your key.",
     "The orb sends X and places questions straight to the AI that can answer them.",
     "Watchers read real X posts through Grok, and the Photo finder names places with Google Maps, when those keys are added."
+  ],
+  "1.7.1": [
+    "Real installers: a setup wizard for Windows and a Milo app for Mac, with no Node.js to install yourself.",
+    "Quit Milo from Settings › Admin (and from the Start menu on Windows)."
   ]
 }

@@ -393,6 +393,8 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/integrity' && m === 'GET') return ok(res, integrity.status());
   if (p === '/api/integrity/check' && m === 'POST') { if (!needAdmin()) return; return ok(res, await integrity.check()); }
   if (p === '/api/integrity/repair' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = await updater.apply(() => store.saveNow(), true); if (r.error) return bad(res, r.error); return ok(res, r); }
+  // ---- quit (Settings › Admin) ----
+  if (p === '/api/quit' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Quit Milo on the computer itself.'); store.saveNow(); ok(res); setTimeout(() => { try { fs.rmSync(path.join(store.dataDir(), 'milo.pid'), { force: true }); } catch {} process.exit(0); }, 400); return; }
   // ---- best AI for a job ----
   if (p === '/api/ai/ranked' && m === 'GET') return ok(res, { ranked: ai.ranked(user.id, url.searchParams.get('need') || 'deep') });
   // ---- memory ----
@@ -630,6 +632,8 @@ server.listen(PORT, HOST, () => {
   console.log('  Keep this window open while you use it. Close it to stop.\n');
   if (process.argv.includes('--open') && !UPDATED) sys.openUrl(link);
   if (UPDATED) console.log(`  Updated from ${UPDATED.from} to ${UPDATED.to}.\n`);
+  // so "Quit Milo" (Start menu) can find this copy
+  try { fs.writeFileSync(path.join(store.dataDir(), 'milo.pid'), String(process.pid)); } catch {}
 });
 updater.start();
 cloud.startIdleWatch();

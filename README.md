@@ -4,10 +4,14 @@ Your new AI dashboard. Milo runs on your own computer and sends tasks to the AI 
 
 ## Start it
 
+Easiest: get the installer from the Milo website instead of this zip.
+- **Windows:** run `Milo-Setup.exe` and click Install. Milo is added to your desktop and Start menu.
+- **Mac:** open `Milo-mac.zip` and double-click Milo. The first time, go to System Settings › Privacy & Security and click **Open Anyway**.
+
+From this zip (for people comfortable with it):
 1. Install **Node.js 22 or newer** from https://nodejs.org (the LTS button).
-2. **Mac:** double-click `start-mac.command`. The first time, macOS may block it: right-click it, choose **Open**, then **Open** again.
-   **Windows:** double-click `start-windows.bat`.
-3. Your browser opens at http://localhost:4777. Keep the small Milo window open while you use it.
+2. **Mac:** double-click `start-mac.command`. **Windows:** double-click `start-windows.bat`.
+3. Your browser opens at http://localhost:4777.
 
 ## First sign-in
 

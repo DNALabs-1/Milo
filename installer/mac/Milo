@@ -1,0 +1,39 @@
+#!/bin/bash
+# Milo for Mac. Gets Milo's engine the first time (Node.js, from nodejs.org, checked against its official
+# fingerprint), keeps Milo's files in ~/Library/Application Support/Milo, starts Milo in the background and
+# opens it in your browser. Opening Milo again while it's running just opens the browser.
+RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+SUP="$HOME/Library/Application Support/Milo"
+RT="$SUP/runtime"; APP="$SUP/app"; LOG="$SUP/milo-launch.log"
+mkdir -p "$SUP"
+say() { osascript -e "display notification \"$1\" with title \"Milo\"" >/dev/null 2>&1; }
+fail() { osascript -e "display dialog \"$1\" with title \"Milo\" buttons {\"OK\"} default button 1 with icon caution" >/dev/null 2>&1; exit 1; }
+
+if [ ! -x "$RT/bin/node" ]; then
+  say "Getting Milo ready. This happens once and takes about a minute."
+  ARCH=$(uname -m); [ "$ARCH" = "x86_64" ] && ARCH=x64
+  BASE=https://nodejs.org/dist/latest-v24.x
+  LINE=$(curl -fsSL "$BASE/SHASUMS256.txt" | grep -E "node-v[0-9.]+-darwin-$ARCH\.tar\.gz$" | head -1)
+  [ -n "$LINE" ] || fail "Milo couldn't reach the internet to get its engine. Check your connection and open Milo again."
+  SUM=${LINE%% *}; NAME=${LINE##* }
+  TMP=$(mktemp -d)
+  curl -fsSL "$BASE/$NAME" -o "$TMP/$NAME" || fail "Milo couldn't download its engine. Check your connection and open Milo again."
+  echo "$SUM  $TMP/$NAME" | shasum -a 256 -c - >/dev/null 2>&1 || fail "Milo's engine download didn't match its official fingerprint, so it wasn't used. Try again later."
+  tar -xzf "$TMP/$NAME" -C "$TMP" || fail "Milo couldn't unpack its engine."
+  rm -rf "$RT"; mv "$TMP/${NAME%.tar.gz}" "$RT"; rm -rf "$TMP"
+fi
+NODE="$RT/bin/node"
+
+# Milo's own files: copied from this app the first time, and again when this app is a newer version.
+ver() { "$NODE" -p "try{require(process.argv[1]).version}catch(e){'0.0.0'}" "$1" 2>/dev/null; }
+BV=$(ver "$RES/app/package.json"); IV=$(ver "$APP/package.json")
+NEWER=$("$NODE" -p "const n=s=>String(s).split('.').map(Number);const a=n(process.argv[1]),b=n(process.argv[2]);let r=0;for(let i=0;i<3;i++){if((a[i]||0)!==(b[i]||0)){r=(a[i]||0)>(b[i]||0)?1:0;break}}r" "$BV" "$IV")
+if [ ! -f "$APP/server.js" ] || [ "$NEWER" = "1" ]; then
+  rm -rf "$APP.new" && cp -R "$RES/app" "$APP.new" && rm -rf "$APP" && mv "$APP.new" "$APP" || fail "Milo couldn't set up its files."
+  xattr -dr com.apple.quarantine "$APP" >/dev/null 2>&1
+fi
+
+cd "$APP" || fail "Milo's files are missing. Open Milo again."
+export MILO_LAUNCHER=loop
+nohup /bin/bash -c '"$0" server.js --open; c=$?; while [ $c -eq 75 ]; do "$0" server.js; c=$?; done' "$NODE" >>"$LOG" 2>&1 &
+exit 0

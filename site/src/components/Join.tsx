@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { DOWNLOADS, detect, type Dl } from "../lib/download";
 import { JOIN } from "../content";
 import { createCodeField } from "../lib/codeField";
 import { fontsLoaded } from "../lib/fonts";
@@ -10,6 +11,8 @@ import styles from "./Join.module.css";
 /** "Join Glowfly" with the spinning metal mark over it and the ASCII field rising from the bottom */
 export function Join({ footer }: { footer: RefObject<HTMLElement | null> }) {
   const field = useRef<HTMLCanvasElement>(null);
+  const [dl, setDl] = useState<Dl>(DOWNLOADS.other);
+  useEffect(() => setDl(detect()), []);
 
   useEffect(() => {
     const reduce = reducedMotion();
@@ -41,9 +44,15 @@ export function Join({ footer }: { footer: RefObject<HTMLElement | null> }) {
         <ButtonLink tone="light" href={JOIN.login.href}>
           {JOIN.login.label}
         </ButtonLink>
-        <ButtonLink tone="black" href={JOIN.demo.href}>
-          {JOIN.demo.label}
+        <ButtonLink tone="black" href={dl.href}>
+          {dl.os === "other" ? JOIN.demo.label : dl.label}
         </ButtonLink>
+      </div>
+      <div className={styles.dlNote}>
+        <p>{dl.steps}</p>
+        <p className={styles.dlAlt}>
+          Also for <a href={DOWNLOADS.windows.href}>Windows</a> · <a href={DOWNLOADS.mac.href}>Mac</a> · <a href={DOWNLOADS.other.href}>other computers (zip)</a>
+        </p>
       </div>
     </section>
   );

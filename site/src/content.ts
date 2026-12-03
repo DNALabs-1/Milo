@@ -162,7 +162,7 @@ export const HOW = {
       per: "for now",
       dark: false,
       inc: "You get:",
-      features: ["Mac and Windows", "Installs the AIs you pick", "Then add your phone and other computers"],
+      features: ["A normal installer for Windows and Mac", "Installs the AIs you pick", "Then add your phone and other computers"],
       cta: { label: "Download Milo", href: "#join" },
     },
     {
@@ -224,7 +224,7 @@ export const JOIN = {
 export const FOOTER = {
   title: ["Every AI.", "One launch pad."],
   text: "Milo is a multi-engine AI launch pad. It runs on your own computer, plugs into every AI and app you use, and turns your ideas into finished work with teams of agents that check their own work.",
-  cta: { label: "Download free", href: DOWNLOAD },
+  cta: { label: "Download free", href: "#join" },
   copyright: "© 2026 Milo. All rights reserved.",
   built: "Your data stays on your devices.",
   columns: [
@@ -242,8 +242,9 @@ export const FOOTER = {
     {
       title: "Get it",
       links: [
-        ["Download", DOWNLOAD],
-        ["Get Node.js", "https://nodejs.org/en/download"],
+        ["Download for Windows", "/download/Milo-Setup.exe"],
+        ["Download for Mac", "/download/Milo-mac.zip"],
+        ["Other computers (zip)", DOWNLOAD],
       ],
     },
   ] as { title: string; links: [string, string][] }[],

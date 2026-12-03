@@ -4,3 +4,4 @@ board/dist/
 *.tsbuildinfo
 node_modules/
 .DS_Store
+.installer-build/
