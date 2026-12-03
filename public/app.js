@@ -142,12 +142,22 @@ if (REMOTE) {
 }
 function a2hsShow() {
   if (document.getElementById('a2hs')) return;
-  const share = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
-  const plus = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
-  document.body.insertAdjacentHTML('beforeend', `<div id="a2hs" class="a2hs" role="dialog" aria-label="Add Milo to your Home Screen">${orb(110)}<h2>Put Milo on your Home Screen</h2><p>Then Milo opens full screen like a real app, with no Safari bars, and stays signed in.</p>
-    <ol><li><span class="a2n">1</span>Tap ${share} <b>Share</b> at the bottom of Safari</li><li><span class="a2n">2</span>Scroll down, tap ${plus} <b>Add to Home Screen</b></li><li><span class="a2n">3</span>Tap <b>Add</b>, open Milo from its new icon, and tap <b>Scan the QR code</b> once</li></ol>
-    ${activePair() ? '<button type="button" class="btn" data-act="copy-pair">Copy pairing link (paste it in the Home Screen app)</button>' : ''}<button type="button" class="link" id="a2hsSkip">Keep using it in Safari</button></div>`);
+  const share = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
+  const plus = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const pp = activePair(); const link = pp ? `${location.origin}/app/#pair=${pp.channel}.${pp.secret}` : '';
+  document.body.insertAdjacentHTML('beforeend', `<div id="a2hs" class="a2hs" role="dialog" aria-label="Add Milo to your Home Screen"><div class="a2in">${orb(96)}<h2>Put Milo on your Home Screen</h2><p>It opens full screen like a real app, with no Safari bars.</p>
+    <ol><li><span class="a2n">1</span><span>Tap <i>${share}</i> <b>Share</b> at the bottom of Safari</span></li><li><span class="a2n">2</span><span>Tap <i>${plus}</i> <b>Add to Home Screen</b>, then <b>Add</b></span></li><li><span class="a2n">3</span><span>${pp ? 'Tap <b>Copy pairing link</b> below, open Milo from its new icon, and paste it into the box' : 'Open Milo from its new icon and tap <b>Scan the QR code</b>'}</span></li></ol>
+    ${pp ? '<button type="button" class="a2copy" id="a2hsCopy">Copy pairing link</button><span class="a2msg" id="a2hsMsg"></span>' : ''}
+    <button type="button" class="a2skip" id="a2hsSkip">Keep using it in Safari</button></div></div>`);
   document.getElementById('a2hsSkip').onclick = () => { LS.set('a2hsSkip', Date.now()); document.getElementById('a2hs').remove(); };
+  const cb = document.getElementById('a2hsCopy');
+  if (cb) cb.onclick = async () => {
+    const msg = document.getElementById('a2hsMsg'); let ok = false;
+    try { await navigator.clipboard.writeText(link); ok = true; } catch {}
+    if (!ok) { const t = document.createElement('textarea'); t.value = link; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(t); t.select(); t.setSelectionRange(0, link.length); try { ok = document.execCommand('copy'); } catch {} t.remove(); }
+    if (ok) { cb.textContent = 'Copied ✓'; cb.classList.add('done'); msg.textContent = 'Now open Milo from your Home Screen, tap the “Or paste the pairing link” box, then Paste and Pair.'; }
+    else { msg.innerHTML = 'Press and hold the link below, then Copy:<br><input class="a2link" readonly value="' + h(link) + '">'; const i = msg.querySelector('input'); i.focus(); i.select(); }
+  };
 }
 if (REMOTE && !PWA.installed && /iphone|ipod/i.test(navigator.userAgent) && Date.now() - (LS.get('a2hsSkip') || 0) > 3 * 86400e3) setTimeout(a2hsShow, 400);
 // Milo on top (the always-on-top pop-out window)

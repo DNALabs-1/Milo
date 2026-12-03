@@ -313,5 +313,8 @@
   ],
   "1.18.4": [
     "Phone: “Copy pairing link” (Settings › Your Milos, and on the Safari welcome screen) moves your pairing from Safari to the Home Screen app without needing the computer."
+  ],
+  "1.18.5": [
+    "Phone: the “Put Milo on your Home Screen” page is cleaned up, and “Copy pairing link” now shows “Copied ✓” and what to do next (or the link to copy by hand if the phone blocks copying)."
   ]
 }
