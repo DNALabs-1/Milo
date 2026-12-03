@@ -39,6 +39,7 @@ fs.writeFileSync(path.join(OUT, 'app/manifest.webmanifest'), JSON.stringify({
 }, null, 2));
 const appHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8')
   .replace('<link rel="icon" href="/icon.svg" type="image/svg+xml">', '<link rel="icon" href="/app/icon.svg" type="image/svg+xml">\n<link rel="manifest" href="/app/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/app/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="theme-color" content="#04080B">')
+  .replace('viewport-fit=cover, interactive-widget', 'maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget')
   .replace('<link rel="stylesheet" href="/app.css">', '<link rel="stylesheet" href="/app/app.css">')
   .replace('<link rel="stylesheet" href="/classic.css">', '<link rel="stylesheet" href="/app/classic.css">')
   .replace('<script src="/vendor/qrcode.js"></script>\n', '')

@@ -131,6 +131,25 @@ function installCard() {
   return `<section class="pn col" style="gap:8px"><span class="lb okc">PUT MILO ON YOUR HOME SCREEN</span><span class="muted small">Milo opens like an app, full screen, and you can share links from any app straight to Milo.</span>
     ${PWA.prompt ? '<div><button class="btn sm" data-act="pwa-install">Install Milo</button></div>' : ios ? '<span class="small">In Safari, tap <b>Share</b> (the square with the arrow), then <b>Add to Home Screen</b>.</span>' : '<span class="small">In your browser menu, tap <b>Install app</b> or <b>Add to Home screen</b>.</span>'}</section>`;
 }
+// Phone: behave like an app. No pinch or double-tap zoom, and in Safari (not yet on the Home Screen) a
+// full-screen welcome showing how to add Milo, because only from the Home Screen does it open without
+// Safari's address bar and toolbars.
+if (REMOTE) {
+  document.documentElement.classList.add('phoneapp');
+  if (PWA.installed) document.documentElement.classList.add('standalone');
+  for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  let lastTouch = 0; document.addEventListener('touchend', (e) => { const n = Date.now(); if (n - lastTouch < 300 && !e.target.closest('input,textarea,select,[contenteditable]')) e.preventDefault(); lastTouch = n; }, { passive: false });
+}
+function a2hsShow() {
+  if (document.getElementById('a2hs')) return;
+  const share = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
+  const plus = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  document.body.insertAdjacentHTML('beforeend', `<div id="a2hs" class="a2hs" role="dialog" aria-label="Add Milo to your Home Screen">${orb(110)}<h2>Put Milo on your Home Screen</h2><p>Then Milo opens full screen like a real app, with no Safari bars, and stays signed in.</p>
+    <ol><li><span class="a2n">1</span>Tap ${share} <b>Share</b> at the bottom of Safari</li><li><span class="a2n">2</span>Scroll down, tap ${plus} <b>Add to Home Screen</b></li><li><span class="a2n">3</span>Tap <b>Add</b>, then open Milo from its new icon</li></ol>
+    <button type="button" class="link" id="a2hsSkip">Keep using it in Safari</button></div>`);
+  document.getElementById('a2hsSkip').onclick = () => { LS.set('a2hsSkip', Date.now()); document.getElementById('a2hs').remove(); };
+}
+if (REMOTE && !PWA.installed && /iphone|ipod/i.test(navigator.userAgent) && Date.now() - (LS.get('a2hsSkip') || 0) > 3 * 86400e3) setTimeout(a2hsShow, 400);
 // Milo on top (the always-on-top pop-out window)
 const EVX = {};
 const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, lang: () => userLang(), onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done), open: (hash) => { location.hash = hash; } });
@@ -461,7 +480,8 @@ function shell(view, inner) {
   <div id="updSlot">${updBanner()}</div>
   ${ctlBanner()}
   ${inner}
-</main></div>`;
+</main>
+<nav class="mtabs" aria-label="Tabs">${[['home', 'Home'], ['chats', 'Chats']].map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}">${svg(ICON[k])}<span>${l}</span></a>`).join('')}<button type="button" class="mtorb${HP.open ? ' on' : ''}" data-act="mt-orb" aria-label="Talk to ${h(sysName())}">${orb(40, 'mini')}</button><a href="#/projects" class="${cur === 'projects' ? 'on' : ''}">${svg(ICON.projects)}<span>Projects</span></a><button type="button" data-act="drawer">${svg('M4 7h16M4 12h16M4 17h16')}<span>Menu</span></button></nav></div>`;
 }
 
 // ---------- public pages ----------
@@ -3094,6 +3114,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'br-uselogo') { await api(`/api/projects/${d.id}/brand`, { method: 'POST', body: { logo: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'quit') quitMilo();
     else if (a === 'drawer') { S.drawer = !S.drawer; document.querySelector('.shell').classList.toggle('drawer', S.drawer); }
+    else if (a === 'mt-orb') { HP.open = !HP.open; helperDraw(); b.classList.toggle('on', HP.open); }
     else if (a === 'drawer-close') { S.drawer = false; document.querySelector('.shell').classList.remove('drawer'); }
     else if (a === 'pod-kind') { S.podKind = d.v; const t = document.getElementById('podIn'); const keep = t ? t.value : ''; await render(true); const t2 = document.getElementById('podIn'); if (t2) { t2.value = keep; t2.focus(); } }
     else if (a === 'pod-full') { const fr = document.getElementById('toolFrame'); if (fr && fr.requestFullscreen) fr.requestFullscreen().catch(() => {}); }

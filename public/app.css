@@ -1167,3 +1167,37 @@ main.branded .setbody,main.branded section{font-family:var(--bbody),Inter,system
 }
 
 .setback{display:none}
+
+/* ===== Phone: a real app feel. A bottom tab bar (Home, Chats, the orb, Projects, Menu), the orb opens as a
+   sheet above it, nothing zooms, nothing slides sideways, and buttons don't select or pop up callouts. ===== */
+.mtabs{display:none}
+.a2hs{position:fixed;inset:0;z-index:300;background:#04080B;color:var(--fg,#E6FFFB);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(24px + env(safe-area-inset-top)) 26px calc(24px + env(safe-area-inset-bottom));text-align:center;overflow:hidden}
+.a2hs h2{margin:10px 0 0;font:600 24px/1.2 'Space Grotesk',Inter,sans-serif}
+.a2hs p{margin:0;color:var(--mut);font-size:15px;line-height:1.5;max-width:320px}
+.a2hs ol{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px;text-align:left}
+.a2hs li{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--a) 7%,transparent);font-size:15px;line-height:1.35}
+.a2hs li svg{flex:none;color:var(--a);vertical-align:middle}
+.a2n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--a);color:#04080B;font-weight:700;font-size:13px}
+.a2hs .link{margin-top:6px;color:var(--mut);font-size:14px}
+html.phoneapp,html.phoneapp body{background:#04080B}
+html.classic.phoneapp,html.classic.phoneapp body{background:var(--cbg)}
+@media (max-width:700px){
+  .mtabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:4px 4px env(safe-area-inset-bottom);min-height:calc(60px + env(safe-area-inset-bottom));background:#071116;border-top:1px solid color-mix(in srgb,var(--a) 14%,transparent);justify-content:space-around;align-items:flex-start;-webkit-user-select:none;user-select:none}
+  html.classic .mtabs{background:var(--side)}
+  .mtabs>a,.mtabs>button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--mut);text-decoration:none;background:none;border:0;padding:0;font-family:inherit}
+  .mtabs svg{width:23px;height:23px}
+  .mtabs>.on{color:var(--a)}
+  .mtabs>.mtorb{flex:0 0 64px;width:64px;height:64px;min-height:64px;margin-top:-22px;border-radius:50%;background:#071116;border:1px solid color-mix(in srgb,var(--a) 22%,transparent);box-shadow:0 -6px 20px rgba(0,0,0,.35)}
+  .mtabs>.mtorb.on{border-color:var(--a)}
+  main{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
+  .shell:has(.chatv) .mtabs{display:none}
+  main:has(.chatv){padding-bottom:0!important}
+  #miloHelper .mh-orb{display:none!important}
+  #miloHelper{left:8px!important;right:8px!important;bottom:calc(72px + env(safe-area-inset-bottom))!important;align-items:stretch!important}
+  #miloHelper .mh-panel{width:auto!important;max-height:calc(100dvh - 150px - env(safe-area-inset-top))!important}
+  main{touch-action:pan-y}
+  .tablewrap,table,pre,.wf-view,.wf-view *,.chatv .msgs pre{touch-action:auto}
+  nav.side,.mtabs,.topbar,button,.btn,.btn2,a,.lb,.tag,.setgrp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  img,svg{-webkit-user-drag:none;-webkit-touch-callout:none}
+  html.standalone .setback{margin-top:2px}
+}

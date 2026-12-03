@@ -300,5 +300,10 @@
   "1.18.1": [
     "New in Settings › Updates & system: “Update automatically?”. When it’s on, Milo installs new versions by itself, but only when no AI is working, no Pod is being built, no routine is about to start, and you haven’t used Milo for 15 minutes. You can also choose “Only overnight (1–6 am)”.",
     "Automatic updates are checked and backed up the same way as normal ones, so “Go back a version” can undo one. It’s off unless you turn it on."
+  ],
+  "1.18.2": [
+    "Phone: a bottom tab bar like a real app (Home, Chats, the orb in the middle, Projects, Menu). Tap the orb to talk to Milo.",
+    "Phone: no pinch or double-tap zooming, nothing slides sideways, and buttons no longer get selected or pop up menus when you hold them.",
+    "iPhone: if you open Milo in Safari, it shows how to put it on your Home Screen, so it opens full screen with no Safari bars."
   ]
 }
