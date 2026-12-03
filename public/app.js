@@ -179,7 +179,8 @@ async function seedCtl() { try { const { runs } = await api('/api/runs'); runs.f
 function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
 {
   const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
-  S_es.addEventListener('install', (e) => { const d = JSON.parse(e.data); toast(d.status === 'done' ? `${d.tool} installed.` : `${d.tool} didn\u2019t install. Open Settings \u203a Engines for details.`); S.cache.eng = null; softRefresh(); });
+  S_es.addEventListener('install', (e) => { const d = JSON.parse(e.data); toast(d.status === 'done' ? `${d.tool} installed.` : `${d.tool} didn\u2019t install. Open Settings \u203a Engines for details.`); S.cache.eng = null; softRefresh();
+    if (S.suConnect) { const k = S.suConnect; S.suConnect = null; if (d.status === 'done') api(`/api/install/${k}/login`, { method: 'POST' }).then((r) => toast(r.note || 'A sign-in window opened. Sign in to finish connecting.')).catch(() => {}); } });
   S_es.addEventListener('repo', (e) => { const d = JSON.parse(e.data); toast(d.ok ? `${d.full} is ready.` : `${d.full}: ${d.error}`); if (route()[1] === 'repos') softRefresh(); });
   S_es.addEventListener('board', (e) => { const d = JSON.parse(e.data); if (d.built !== undefined) toast(d.built ? `Added ${d.built} widget${d.built === 1 ? '' : 's'}.` : d.error); if (route()[0] === 'tab' && route()[1] === d.id) softRefresh(); });
   S_es.addEventListener('control', () => { if (route()[1] === 'control') softRefresh(); });
@@ -504,9 +505,9 @@ async function suAiHtml() {
   let inst = null; try { inst = await api('/api/install'); } catch {}
   const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', gemini: 'Free with a Google account', agy: 'Free with a Google account' };
   const tile = (k) => { const c = e.cli[k]; if (!c) return ''; const run = inst && inst.tools[k] && inst.tools[k].job && inst.tools[k].job.status === 'running';
-    return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed ? `<span class="tag okc">✓ FOUND</span><button class="btn2 sm" data-act="tool-login" data-v="${k}">Sign in</button>` : run ? '<span class="mono small" style="color:var(--b)">INSTALLING…</span>' : toolBtn(inst, k, 'Install')}</span></div>`; };
+    return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed ? `<span class="tag okc">✓ ON THIS PC</span><button class="btn sm" data-act="tool-login" data-v="${k}">Connect</button>` : run ? '<span class="mono small" style="color:var(--b)">SETTING UP… SIGN-IN OPENS NEXT</span>' : toolBtn(inst, k, 'Connect').replace('data-act=', 'data-su="1" data-act=')}</span></div>`; };
   const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length;
-  return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Sign in</b> on the one you use, then Continue.</div>` : ''}
+  return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
     <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}</div>
     <p class="muted small su-alt">No AI subscription? <a href="#/settings/local">Start free on this computer</a> or <a href="#/settings/engines">paste an API key</a>. <button class="link small" data-act="eng-refresh">Check again</button></p>`;
 }
@@ -2461,7 +2462,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'eng-refresh') { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); toast('Checked again.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
-    else if (a === 'tool-install') { const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }
+    else if (a === 'tool-install') { if (b.dataset.su) S.suConnect = d.v; const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }
     else if (a === 'tool-login') { const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
     else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
     else if (a === 'repo-remove') { if (!confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }

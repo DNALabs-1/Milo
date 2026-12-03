@@ -103,5 +103,8 @@
   "1.8.4": [
     "Windows installer rebuilt so antivirus doesn't mistake it for a threat: Milo's engine now comes inside the installer, and it no longer uses PowerShell or script files to set itself up.",
     "Start with my computer on Windows now uses the normal Windows startup setting."
+  ],
+  "1.8.5": [
+    "Setup: one Connect button per AI. If it isn't on your computer yet, Milo installs it and then opens the sign-in for you."
   ]
 }
