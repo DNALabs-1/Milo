@@ -10,6 +10,8 @@ import * as auth from './lib/auth.js';
 import * as vault from './lib/vault.js';
 import * as sys from './lib/system.js';
 import * as scan from './lib/scan.js';
+import * as brains from './lib/brains.js';
+import * as cowork from './lib/cowork.js';
 import * as brand from './lib/brand.js';
 import * as team from './lib/team.js';
 import * as automations from './lib/automations.js';
@@ -420,6 +422,43 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/cloud\/([^/]+)$/)) && m === 'DELETE') { cloud.remove(user.id, mm[1]); return ok(res); }
   if (p === '/api/update' && m === 'GET') return ok(res, { ...updater.status(), updated: UPDATED, auto: { ...autoCfg(), waitingFor: autoBlockers() } });
   if (p === '/api/active' && m === 'POST') return ok(res);
+  // ---- Brains ----
+  if (p === '/api/brains' && m === 'GET') return ok(res, { brains: brains.list(user.id) });
+  if (p === '/api/brains' && m === 'POST') { r = brains.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/brains/search' && m === 'POST') return ok(res, await brains.search(user.id, b.q, { brainId: b.brainId, limit: 20 }));
+  if ((mm = p.match(/^\/api\/brains\/([^/]+)$/))) {
+    if (m === 'GET') { const x = brains.get(user.id, mm[1]); return x ? ok(res, { brain: x }) : bad(res, 'Brain not found.'); }
+    if (m === 'PATCH') { r = brains.update(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
+    if (m === 'DELETE') { r = brains.remove(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  }
+  if ((mm = p.match(/^\/api\/brains\/([^/]+)\/sources$/)) && m === 'POST') { if (req.remote && b.type === 'folder') return bad(res, 'Add folders on the computer itself.'); r = brains.addSource(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/brains\/([^/]+)\/sources\/([^/]+)$/)) && m === 'DELETE') { r = brains.removeSource(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/brains\/([^/]+)\/suggest$/)) && m === 'POST') {
+    const x = brains.get(user.id, mm[1]); if (!x) return bad(res, 'Brain not found.');
+    const ar = await ai.run(user.id, { need: 'deep', kind: 'brains', web: true, readOnly: true, title: 'Find sources for a Brain', system: 'You find free, legal, high-quality sources for an offline knowledge library.',
+      prompt: `The user is building an offline library called "${x.name}"${x.about ? ` (${x.about})` : ''}${b.want ? `. They want: ${String(b.want).slice(0, 600)}` : ''}.\nSearch the web and suggest up to 12 sources that are free to download: public GitHub repositories, open documentation sites, public-domain or openly licensed manuals and guides. Only include addresses you have checked exist.\nReply with only JSON: [{"type":"github"|"url","ref":"owner/repo or https://...","title":"short name","why":"one short line"}]` });
+    let list = []; try { list = JSON.parse((String(ar.text || '').match(/\[[\s\S]*\]/) || ['[]'])[0]).filter((y) => y && ['github', 'url'].includes(y.type) && y.ref).slice(0, 12); } catch {}
+    if (!list.length) return bad(res, ar.error || 'Milo couldn’t find sources this time. Try describing what you want in more detail.');
+    return ok(res, { list });
+  }
+  // ---- Cowork & Crew ----
+  if (p === '/api/cowork' && m === 'GET') return ok(res, cowork.state(user.id));
+  if (p === '/api/cowork/friends' && m === 'POST') { r = cowork.addFriend(user.id, b.code); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/cowork\/friends\/([^/]+)$/)) && m === 'DELETE') return ok(res, cowork.removeFriend(user.id, mm[1]));
+  if ((mm = p.match(/^\/api\/cowork\/requests\/([^/]+)$/)) && m === 'POST') { r = cowork.answerRequest(user.id, mm[1], !!b.yes); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/cowork/share' && m === 'POST') { r = cowork.share(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/cowork\/share\/([^/]+)$/)) && m === 'DELETE') { r = cowork.stopShare(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/cowork\/share\/([^/]+)\/send$/)) && m === 'POST') { r = cowork.sendToFriend(user.id, mm[1], b.friend); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/cowork/join' && m === 'POST') { r = cowork.join(user.id, b.code); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/cowork\/joined\/([^/]+)$/))) {
+    if (m === 'GET') { const x = cowork.joinedView(user.id, mm[1]); return x ? ok(res, x) : bad(res, 'Not found.'); }
+    if (m === 'DELETE') return ok(res, cowork.leave(user.id, mm[1]));
+  }
+  if ((mm = p.match(/^\/api\/cowork\/joined\/([^/]+)\/(accept|refresh|act|copy)$/)) && m === 'POST') {
+    r = mm[2] === 'accept' ? cowork.accept(user.id, mm[1]) : mm[2] === 'refresh' ? cowork.refresh(user.id, mm[1]) : mm[2] === 'copy' ? cowork.importCopy(user.id, mm[1]) : await cowork.act(user.id, mm[1], b);
+    if (r.error) return bad(res, r.error); return ok(res, r);
+  }
+
   if (p === '/api/update/auto' && m === 'POST') {
     if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can change this.' });
     db.settings.autoUpdate = { on: !!b.on, when: b.when === 'night' ? 'night' : 'free' }; store.save();
@@ -588,13 +627,13 @@ async function api(req, res, url, user, token, preBody) {
     for (const x of (db.minis || [])) if (x.userId === user.id && String(x.name).toLowerCase().includes(q)) hits.push({ k: 'mini', id: x.id, title: `${x.icon || ''} ${x.name}`.trim() });
     return ok(res, { hits: hits.slice(0, 50) });
   }
-  if (p === '/api/chats' && m === 'POST') { const c = chats.create(user.id, b.engine, b.projectId); if (b.text) chats.send(user.id, c.id, b.text); return ok(res, { id: c.id }); }
+  if (p === '/api/chats' && m === 'POST') { const c = chats.create(user.id, b.engine, b.projectId); if (b.text) chats.send(user.id, c.id, b.text, await brains.contextFor(user.id, b.text)); return ok(res, { id: c.id }); }
   if ((mm = p.match(/^\/api\/chats\/([^/]+)$/))) {
     if (m === 'GET') { const c = chats.get(user.id, mm[1]); if (!c) return send(res, 404, { error: 'Not found' }); return ok(res, { chat: c }); }
     if (m === 'PATCH') { chats.update(user.id, mm[1], b); return ok(res); }
     if (m === 'DELETE') { chats.remove(user.id, mm[1]); return ok(res); }
   }
-  if ((mm = p.match(/^\/api\/chats\/([^/]+)\/send$/)) && m === 'POST') { r = chats.send(user.id, mm[1], b.text); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/chats\/([^/]+)\/send$/)) && m === 'POST') { r = chats.send(user.id, mm[1], b.text, await brains.contextFor(user.id, String(b.text || ''))); if (r.error) return bad(res, r.error); return ok(res, r); }
 
   // ---- settings ----
   if (p === '/api/always' && m === 'GET') { if (!needAdmin()) return; return ok(res, { keepAwake: db.settings.keepAwake !== false, awake: always.isAwake(), autostart: always.autostartOn(), platform: process.platform }); }
@@ -763,6 +802,7 @@ server.listen(PORT, HOST, () => {
   try { fs.writeFileSync(path.join(store.dataDir(), 'milo.pid'), String(process.pid)); } catch {}
 });
 updater.start();
+try { cowork.start(); } catch (e) { console.log('  Cowork: ' + e.message); }
 // ---- Automatic updates (off unless turned on in Settings › Updates & system) ----
 // Milo only installs by itself when ALL of these are true, checked twice a few minutes apart:
 //   no AI run, chat reply, Pod build or computer scan is in progress; no routine is due in the next 20 minutes;

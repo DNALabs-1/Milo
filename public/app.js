@@ -84,6 +84,7 @@ const statusTag = (s) => `<span class="tag st-${h(s)}">${h(String(s || '').repla
 const sw = (on, attrs) => `<button type="button" role="switch" aria-checked="${on}" class="sw${on ? ' on' : ''}" ${attrs}></button>`;
 
 const ICON = {
+  cowork: 'M8 12h8M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2', brains: 'M9.5 3A3 3 0 0 0 6.6 5.3 3 3 0 0 0 4 8.2a3 3 0 0 0 .7 1.9A3 3 0 0 0 4 12a3 3 0 0 0 2 2.8V16a3 3 0 0 0 5.5 1.7V5.2A2.5 2.5 0 0 0 9.5 3zM14.5 3a3 3 0 0 1 2.9 2.3A3 3 0 0 1 20 8.2a3 3 0 0 1-.7 1.9A3 3 0 0 1 20 12a3 3 0 0 1-2 2.8V16a3 3 0 0 1-5.5 1.7',
   thinktank: 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9.6 9.6l1.4 5.5M14.4 9.6L13 15.1M11 7h2',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', chats: 'M4 5h16v11H9l-5 4z', projects: 'M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
   workers: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a3 3 0 0 0-2.5-3M16 4.2a3 3 0 0 1 0 5.6', reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', usage: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
@@ -216,7 +217,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem', 'studio', 'brand', 'scan']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem', 'studio', 'brand', 'scan', 'cowork', 'brain']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -241,6 +242,8 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
   S_es.addEventListener('install', (e) => { const d = JSON.parse(e.data); toast(d.status === 'done' ? `${d.tool} installed.` : `${d.tool} didn\u2019t install. Open Settings \u203a Engines for details.`); S.cache.eng = null; softRefresh();
     if (S.suConnect) { const k = S.suConnect; S.suConnect = null; if (d.status === 'done') api(`/api/install/${k}/login`, { method: 'POST' }).then((r) => toast(r.note || 'A sign-in window opened. Sign in to finish connecting.')).catch(() => {}); } });
+  S_es.addEventListener('cowork', () => { if (['cowork'].includes(route()[0]) && !document.getElementById('mdl') && !document.activeElement.matches('input,textarea,select')) softRefresh(); });
+  S_es.addEventListener('brain', () => { if (route()[0] === 'brains' && !document.activeElement.matches('input,textarea')) { clearTimeout(S.brT); S.brT = setTimeout(softRefresh, 600); } });
   S_es.addEventListener('scan', (e) => { const d = JSON.parse(e.data); if (document.getElementById('mdl') && document.querySelector('#mdl [data-scan], #mdl [data-act=scan-stop]')) { scanModal(); return; } if (d.status === 'done') orbAlert('done', d.found ? `Found ${d.found} AI tool${d.found === 1 ? '' : 's'} on this computer. Open to pick which ones Milo uses.` : 'Finished looking around this computer. No new AI tools found.', 'scan', 'scan:' + Date.now()); });
   S_es.addEventListener('brand', (e) => { const d = JSON.parse(e.data); if (d.status !== 'running') sideRefresh().then(() => { if (route()[0] === 'project' && route()[1] === d.projectId) softRefresh(); }); else if (route()[0] === 'project' && route()[1] === d.projectId) softRefresh(); });
   S_es.addEventListener('repo', (e) => { const d = JSON.parse(e.data); toast(d.ok ? `${d.full} is ready.` : `${d.full}: ${d.error}`); if (route()[1] === 'repos') softRefresh(); });
@@ -364,6 +367,8 @@ async function render(soft) {
     else if (view === 'minis') html = await vMinis(r[1]);
     else if (view === 'automations') html = await vAutomations();
     else if (view === 'pods') html = await vPods();
+    else if (view === 'cowork') html = r[1] === 'j' && r[2] ? await vCoworkJoined(r[2]) : await vCowork();
+    else if (view === 'brains') html = await vBrains(r[1]);
     else if (view === 'tool') html = await vTool(r[1]);
     else if (view === 'settings') html = await vSettings(r[1] || 'account');
     else if (view === 'help') html = vHelp();
@@ -461,9 +466,11 @@ function bellHtml() {
 }
 function bellPaint() { const b = document.getElementById('bellSlot'); if (b) b.innerHTML = bellHtml(); }
 document.addEventListener('click', (e) => { if (S.bellOpen && !e.target.closest('#bellSlot')) { S.bellOpen = false; bellPaint(); } }, true);
-const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['pods', 'Pods'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
+// A name spelled out as a tile, like the website does for Milo: the first letters light up.
+const acroPill = (words) => `<span class="acro-pill" aria-label="${h(words.join(' '))}"><i aria-hidden="true"></i>${words.map((w) => `<span>${h(w).replace(/(^\p{L}|-\p{Lu})/gu, (m) => m.length > 1 ? `-<b>${m[1]}</b>` : `<b>${m}</b>`)}</span>`).join('')}</span>`;
+const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['pods', 'Pods'], ['cowork', 'Cowork'], ['brains', 'Brains'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
 const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];
-const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', pods: 'Pods', tool: 'Pods', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', tool: 'Tool', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
+const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', pods: 'Pods', cowork: 'Cowork', brains: 'Brains', tool: 'Pods', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', tool: 'Tool', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
 ICON.pods = 'M12 2l8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 4.5 8-4.5M12 11v9';
 ICON.automations = 'M13 3L4 14h7l-1 7 9-11h-7z';
 ICON.search = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4';
@@ -836,7 +843,8 @@ async function vHome() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
   const attention = d.projects.reduce((a, p) => a + p.waiting, 0);
-  const say = !d.projects.length ? `${greet}${d.name ? ', ' + h(d.name) : ''}. Let’s get ${h(sysName())} set up. It takes a few minutes.`
+  const setupDone = !!((S.user.setup || {}).finished) || (!S.user.setup && d.projects.length > 0);
+  const say = !setupDone ? `${greet}${d.name ? ', ' + h(d.name) : ''}. Let’s get ${h(sysName())} set up. It takes a few minutes.`
     : `${greet}${d.name ? ', ' + h(d.name) : ''}. ${d.active ? d.active + (d.active === 1 ? ' task is' : ' tasks are') + ' running.' : 'Nothing is running right now.'} ${attention ? attention + (attention === 1 ? ' task needs' : ' tasks need') + ' a look.' : ''}`;
   const eng = await engineChoices(); const noAI = !(eng.list || []).length;
   if (noAI && !REMOTE && !ST.loaded) { ST.loaded = true; try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; const j = r.job; ST.job = j && j.done && !j.error ? null : j; } catch {} }
@@ -870,7 +878,7 @@ async function vHome() {
   const boardsRow = `<div class="hboards"><span class="lb">BOARDS</span>${hb.map((b) => `<a href="#/tab/${b.id}" class="hchip"><span>${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}<button class="hchip hadd" data-act="home-board" title="Show a board here, or make one">${svg('M12 5v14M5 12h14')}<span>${hb.length ? 'Board' : 'Add a board'}</span></button></div>`;
   return `${installCard()}<div class="homec">${health}
   ${suLeft ? `<div class="hsetup">${orb(26, 'mini')}<span><b>Finish setting up ${h(sysName())}</b> <span class="muted small">Pick up where you left off.</span></span><a href="#/setup/${h((su.skipped || [])[0] || 'ai')}" class="btn sm">Continue</a></div>` : ''}
-  <div class="hhero">${orb(76, false, true)}<h1 class="hgreet">${greet}${d.name ? ', ' + h(d.name) : ''}</h1>${briefOn && rest ? `<p class="hsay">${rest}</p>` : ''}</div>
+  <div class="hhero">${orb(76, false, true)}<h1 class="hgreet">${greet}${d.name ? ', ' + h(d.name) : ''}</h1>${setupDone && sysName() === 'Milo' ? acroPill(['Multi-engine', 'Intelligence', 'Launchpad', 'Operator']) : ''}${briefOn && rest ? `<p class="hsay">${rest}</p>` : ''}</div>
   ${composerHtml({ form: 'cmd', placeholder: `Talk to ${sysName()}: ask anything, or start a chat`, engines: eng.list || [], engine: newEngine(eng), autofocus: true })}
   ${boardsRow}
   <div class="hchips">${chip('#/projects/new', svg(ICON.projects), 'New project')}${chip('#/studio', svg(ICON.studio), 'Studio')}${chip('#/thinktank', svg(ICON.thinktank), 'Think Tank')}${chip('#/minis', `<span class="navorb">${orb(16, 'mini', true)}</span>`, 'Milo Minis')}${next ? chip('#/' + next.where, svg('M5 12l4 4L19 6'), `Set up · ${doneN} of ${d.checklist.length}`) : ''}</div>
@@ -2199,7 +2207,7 @@ const POD_IDEAS = { game: 'A neon space shooter with power-ups and a boss every 
 async function vPods() {
   const st = await api('/api/studio'); const pods = st.tools || [];
   const k = S.podKind || 'game';
-  return `<div class="spread"><div><h1 class="h1">Pods</h1><span class="muted small">Personal On-Demand Software: describe it, and an AI builds it. Games, tools, calculators, trackers, dashboards. They run right here.</span></div></div>
+  return `<div class="spread"><div><div class="titlerow"><h1 class="h1">Pods</h1>${acroPill(['Personal', 'On-Demand', 'Software'])}</div><span class="muted small">Describe it, and an AI builds it. Games, tools, calculators, trackers, dashboards. They run right here.</span></div></div>
   <section class="pn podnew"><form data-form="pod" class="col" style="gap:12px">
     <div class="podkinds">${POD_KINDS.map(([id, ic, l]) => `<button type="button" class="chip${k === id ? ' on' : ''}" data-act="pod-kind" data-v="${id}">${ic} ${l}</button>`).join('')}</div>
     <label class="sr" for="podIn">What should it be?</label><textarea id="podIn" name="description" class="inp" rows="3" placeholder="${h(POD_IDEAS[k])}" required></textarea>
@@ -2207,6 +2215,96 @@ async function vPods() {
   ${pods.length ? `<section class="col" style="gap:10px"><span class="lb">YOUR PODS</span><div class="podgrid">${pods.map((t) => `<a href="#/tool/${t.id}" class="podcard">
     <div class="podthumb">${t.status === 'ready' && !REMOTE ? `<iframe tabindex="-1" loading="lazy" sandbox="allow-scripts" src="/api/studio/tools/${t.id}/page?v=${encodeURIComponent(t.updatedAt || '')}" title=""></iframe>` : `<span class="podph">${h(t.icon)}</span>`}</div>
     <div class="podmeta"><b>${h(t.icon)} ${h(t.name)}</b><span class="muted small">${t.status === 'building' ? '<span class="spin"></span> Building…' : t.status === 'failed' ? 'Didn’t build. Open to try again.' : (t.engine ? 'Built by ' + h(t.engine) : 'Ready')}</span></div></a>`).join('')}</div></section>` : `<div class="empty"><span class="muted">Your Pods show up here. Pick a kind above and describe it in a sentence.</span></div>`}`;
+}
+// ---------- Cowork: your Crew, and sharing projects, automations and Pods ----------
+const cwTag = (st) => `<span class="tag" style="color:${st === 'done' ? 'var(--a)' : st === 'running' ? 'var(--b)' : st === 'failed' ? 'var(--red)' : 'var(--mut)'}">${({ done: 'DONE', running: 'WORKING…', failed: 'DIDN’T FINISH', todo: 'TO DO', blocked: 'WAITING', review: 'CHECKING' })[st] || String(st || '').toUpperCase()}</span>`;
+const CW_ICON = { project: '📁', automation: '⚡', pod: '🧩' };
+const CW_KIND = { project: 'Project', automation: 'Automation', pod: 'Pod' };
+async function vCowork() {
+  const st = await api('/api/cowork'); S.cw = st;
+  const friends = st.friends.filter((f) => f.status === 'friends');
+  const reqs = st.requests.length ? `<section class="pn col" style="gap:10px;border-color:color-mix(in srgb,var(--a) 45%,transparent)"><span class="lb okc">WANTS TO JOIN YOUR CREW</span>${st.requests.map((r) => `<div class="spread"><span><b>${h(r.name)}</b> <span class="muted small">${ago(r.at)}</span></span><span class="row" style="gap:6px"><button class="btn sm" data-act="cw-req" data-id="${r.id}" data-v="1">Add to Crew</button><button class="btn2 sm" data-act="cw-req" data-id="${r.id}" data-v="0">No thanks</button></span></div>`).join('')}</section>` : '';
+  const invited = st.joined.filter((j) => j.status === 'invited');
+  const inv = invited.length ? `<section class="pn col" style="gap:10px;border-color:color-mix(in srgb,var(--a) 45%,transparent)"><span class="lb okc">SHARED WITH YOU · NEW</span>${invited.map((j) => `<div class="spread"><span>${CW_ICON[j.kind] || '📦'} <b>${h(j.name)}</b><br><span class="muted small">From ${h(j.from || 'your Crew')} · ${h(j.roleName)}</span></span><span class="row" style="gap:6px"><button class="btn sm" data-act="cw-accept" data-id="${j.id}">Open</button><button class="btn2 sm" data-act="cw-leave" data-id="${j.id}">Decline</button></span></div>`).join('')}</section>` : '';
+  const crew = `<section class="pn col" style="gap:12px"><div class="spread"><span class="lb">YOUR CREW</span><span class="muted small">${friends.length} ${friends.length === 1 ? 'person' : 'people'}</span></div>
+    ${st.friends.length ? `<div class="cwcrew">${st.friends.map((f) => `<div class="cwfriend"><span class="cwav" style="--h:${(f.name.charCodeAt(0) * 47) % 360}">${h((f.name[0] || '?').toUpperCase())}</span><span class="cwfn"><b>${h(f.name)}</b><span class="muted small">${f.status === 'friends' ? 'In your Crew' : f.note || 'Waiting for them to accept'}</span></span><button class="mh-alx" data-act="cw-unfriend" data-id="${f.id}" aria-label="Remove ${h(f.name)}" title="Remove">×</button></div>`).join('')}</div>` : '<span class="muted small">Nobody yet. Swap Milo codes with someone once, and sharing with them is one tap after that.</span>'}
+    <form data-form="cw-friend" class="row" style="gap:8px;flex-wrap:nowrap"><input name="code" class="inp mono" placeholder="Paste their Milo code (starts with milo1.)" autocomplete="off" aria-label="Their Milo code" style="flex:1;min-width:0"><button class="btn">Add</button></form>
+    <details class="cwmy"><summary class="small">Your Milo code (send it to people you trust)</summary><div class="row" style="gap:8px;margin-top:8px;flex-wrap:nowrap"><code class="cwcode">${h(st.code)}</code><button class="btn2 sm" data-act="copy-text" data-v="${h(st.code)}">Copy</button></div><span class="muted small">Anyone with this code can ask to join your Crew. Nothing is shared until you share it.</span></details></section>`;
+  const live = st.joined.filter((j) => j.status !== 'invited');
+  const withYou = `<section class="col" style="gap:10px"><span class="lb">SHARED WITH YOU</span>${live.length ? `<div class="cwgrid">${live.map((j) => `<a href="#/cowork/j/${j.id}" class="cwcard"><span class="cwic">${CW_ICON[j.kind] || '📦'}</span><span class="cwct"><b>${h(j.name)}</b><span class="muted small">${h(j.from ? 'From ' + j.from : 'Opening…')} · ${h(j.roleName || '')}</span><span class="cwst s-${j.status}">${{ live: 'Live', waiting: 'Waiting for their Milo', stopped: 'No longer shared', gone: 'Removed by the owner' }[j.status] || h(j.status)}${j.updated ? ' · updated ' + ago(j.updated) : ''}</span></span></a>`).join('')}</div>` : '<span class="muted small">When someone shares with you, it shows up here. Got a share code? Press “Join with a code”.</span>'}</section>`;
+  const mine = `<section class="col" style="gap:10px"><span class="lb">YOU’RE SHARING</span>${st.shares.length ? st.shares.map((s) => `<div class="pn cwshare"><div class="spread" style="gap:10px"><span>${CW_ICON[s.kind]} <b>${h(s.name)}</b> <span class="tag">${h(s.roleName)}</span><br><span class="muted small">${s.guests.length ? 'With ' + s.guests.map((g) => h(g.name)).join(', ') : 'Nobody has opened it yet'}${s.comments.length ? ` · ${s.comments.length} comment${s.comments.length === 1 ? '' : 's'}` : ''}</span></span>
+      <span class="row" style="gap:6px">${friends.length ? `<select class="inp sm" data-change="cw-send" data-id="${s.id}" aria-label="Send to someone in your Crew" style="width:auto"><option value="">Send to…</option>${friends.map((f) => `<option value="${f.id}">${h(f.name)}</option>`).join('')}</select>` : ''}<button class="btn2 sm" data-act="copy-text" data-v="${h(s.code)}">Copy share code</button><button class="btn-danger sm" data-act="cw-stop" data-id="${s.id}">Stop sharing</button></span></div>
+      ${s.comments.length ? `<div class="cwcomments">${s.comments.slice(-4).map((c) => `<div class="cwcm"><b>${h(c.who)}</b> <span class="muted small">${ago(c.at)}</span><br>${h(c.text)}</div>`).join('')}</div>` : ''}</div>`).join('') : '<span class="muted small">Nothing yet. Press “Share something”.</span>'}</section>`;
+  return `<div class="spread" style="gap:12px"><div><div class="titlerow"><h1 class="h1">Cowork</h1></div><span class="muted small">Share projects, automations and Pods with people who use Milo. Send a copy, or share it live so they can view, comment or edit.</span></div>
+    <span class="row" style="gap:8px"><button class="btn" data-act="cw-share">${svg('M12 5v14M5 12h14')} Share something</button><button class="btn2" data-act="cw-join">Join with a code</button></span></div>
+    ${reqs}${inv}${crew}${withYou}${mine}
+    <span class="muted small">How it stays private: everything goes through the same encrypted relay as your phone, with its own key for each share. Keys, passwords, chats and the files on your computer are never shared. Live shares run on the owner’s computer, with the owner’s AIs.</span>`;
+}
+async function cwShareModal(pre) {
+  const [pl, st] = await Promise.all([api('/api/projects').catch(() => ({ projects: [] })), api('/api/studio').catch(() => ({ tools: [] }))]);
+  const items = [...(pl.projects || []).map((p) => ({ kind: p.kind === 'automation' ? 'automation' : 'project', id: p.id, name: p.name })), ...(st.tools || []).filter((t) => t.status === 'ready').map((t) => ({ kind: 'pod', id: t.id, name: t.name }))];
+  if (!items.length) { toast('Make a project, automation or Pod first.'); return; }
+  const friends = ((S.cw || {}).friends || []).filter((f) => f.status === 'friends');
+  const roles = [['copy', 'Send a copy', 'They get their own version to change. Nothing syncs back.'], ['view', 'Can view', 'They see it live as it changes.'], ['comment', 'Can comment', 'They see it live and can leave comments.'], ['edit', 'Can edit', 'They can change steps and run them, using your AIs on your computer.']];
+  modal(`<h2 class="h2" style="margin:0">Share something</h2>
+    <form data-form="cw-share" class="col" style="gap:14px"><div class="field"><label class="lb" for="cwItem">WHAT</label><select id="cwItem" name="item" class="inp">${['project', 'automation', 'pod'].map((k) => { const l = items.filter((x) => x.kind === k); return l.length ? `<optgroup label="${CW_KIND[k]}s">${l.map((x) => `<option value="${x.kind}:${x.id}" ${pre && pre === x.id ? 'selected' : ''}>${CW_ICON[k]} ${h(x.name)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select></div>
+    <div class="field"><span class="lb">HOW</span><div class="col cwroles" style="gap:6px">${roles.map(([k, l, w], i) => `<label class="cwrole"><input type="radio" name="role" value="${k}" ${i === 1 ? 'checked' : ''}><span><b>${l}</b><br><span class="muted small">${w}</span></span></label>`).join('')}</div></div>
+    ${friends.length ? `<div class="field"><span class="lb">SEND TO YOUR CREW</span><div class="row" style="gap:8px;flex-wrap:wrap">${friends.map((f) => `<label class="chip"><input type="checkbox" name="friends" value="${f.id}"> ${h(f.name)}</label>`).join('')}</div><span class="muted small">Or skip this and copy the share code to send any way you like.</span></div>` : '<span class="muted small">You’ll get a share code to send. Add people to your Crew and next time it’s one tap.</span>'}
+    <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Share</button></div></form>`);
+}
+async function vCoworkJoined(id) {
+  let j; try { j = await api('/api/cowork/joined/' + id); } catch { return '<div class="empty"><span class="muted">That share isn’t here anymore.</span></div>'; }
+  S.ctx = { k: 'cowork', sub: j.name };
+  const sn = j.snap; const open_ = j.status !== 'stopped' && j.status !== 'gone'; const canC = open_ && ['comment', 'edit'].includes(j.role), canE = open_ && j.role === 'edit';
+  const head = `<div class="spread"><a href="#/cowork" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← Cowork</a><span class="row" style="gap:6px"><button class="btn2 sm" data-act="cw-refresh" data-id="${j.id}">Refresh</button>${j.role === 'copy' && sn ? `<button class="btn sm" data-act="cw-copy" data-id="${j.id}">Add to my Milo</button>` : ''}<button class="btn2 sm" data-act="cw-leave" data-id="${j.id}">Remove</button></span></div>
+    <div><h1 class="h1" style="margin:0">${CW_ICON[j.kind] || '📦'} ${h(j.name)}</h1><span class="muted small">${j.from ? 'Shared by ' + h(j.from) : ''} · ${h(j.roleName || '')}${j.updated ? ' · updated ' + ago(j.updated) : ''}</span></div>
+    ${j.status === 'stopped' ? '<section class="pn"><b>This isn’t shared with you anymore.</b> <span class="muted small">You can still see the last version.</span></section>' : ''}`;
+  if (!sn) return `${head}<section class="pn podwait">${orb(80)}<b>Waiting for ${h(j.from || 'their')} Milo</b><span class="muted small">It opens as soon as their computer is on with Milo running. Milo keeps trying.</span></section>`;
+  let body = '';
+  if (sn.kind === 'pod') {
+    body = `<div class="cwpod"><iframe sandbox="allow-scripts" title="${h(sn.name)}" srcdoc="${h(sn.html || '')}"></iframe></div>${canE ? `<form data-form="cw-improve" data-id="${j.id}" class="podchange"><input name="text" class="inp" placeholder="Change it: e.g. add a pause button" autocomplete="off" aria-label="Change it"><button class="btn">Change it</button></form><span class="muted small">Changes are built on ${h(j.from || 'the owner')}’s computer.</span>` : ''}`;
+  } else {
+    const ST = { done: 'Done', running: 'Running', todo: 'To do', blocked: 'Waiting', failed: 'Failed', review: 'Checking' };
+    body = `${sn.about && !/_\(What is this project for\?/.test(sn.about) ? `<section class="pn"><span class="lb">ABOUT</span><div class="small" style="white-space:pre-wrap;margin-top:6px">${h(sn.about.slice(0, 1500))}</div></section>` : ''}
+      <section class="col" style="gap:8px"><span class="lb">STEPS</span>${(sn.tasks || []).map((t) => `<div class="pn cwtask"><div class="spread" style="gap:10px"><span><b>${h(t.icon || '')} ${h(t.title)}</b><br><span class="muted small">${h(t.engine || (t.kind === 'approve' ? 'You approve this' : ''))}</span></span><span class="row" style="gap:6px">${cwTag(t.status)}${canE && t.kind !== 'approve' ? `<button class="btn2 sm" data-act="cw-op" data-id="${j.id}" data-op="run" data-t="${h(t.id)}">Run</button>` : ''}${canE ? `<button class="btn2 sm" data-act="cw-op" data-id="${j.id}" data-op="status" data-t="${h(t.id)}" data-s="${t.status === 'done' ? 'todo' : 'done'}">${t.status === 'done' ? 'Mark to do' : 'Mark done'}</button>` : ''}</span></div>
+        ${t.goal ? `<div class="small muted" style="margin-top:6px">${h(t.goal.slice(0, 400))}</div>` : ''}${t.result ? `<details style="margin-top:6px"><summary class="small">Result</summary><div class="small" style="white-space:pre-wrap">${h(t.result)}</div></details>` : ''}</div>`).join('') || '<span class="muted small">No steps yet.</span>'}</section>
+      ${canE ? `<form data-form="cw-add" data-id="${j.id}" class="row" style="gap:8px;flex-wrap:nowrap"><input name="title" class="inp" placeholder="Add a step" required aria-label="New step" style="flex:1;min-width:0"><button class="btn">Add</button></form>` : ''}`;
+  }
+  const comments = `<section class="pn col" style="gap:10px"><span class="lb">COMMENTS</span>${(j.comments || []).length ? j.comments.map((c) => `<div class="cwcm"><b>${h(c.who)}</b> <span class="muted small">${ago(c.at)}</span><br>${h(c.text)}</div>`).join('') : '<span class="muted small">No comments yet.</span>'}
+    ${canC ? `<form data-form="cw-comment" data-id="${j.id}" class="row" style="gap:8px;flex-wrap:nowrap"><input name="text" class="inp" placeholder="Leave a comment" required aria-label="Comment" style="flex:1;min-width:0"><button class="btn">Send</button></form>` : ''}</section>`;
+  return `${head}${body}${j.role === 'copy' ? '' : comments}`;
+}
+
+// ---------- Brains: knowledge libraries on this computer ----------
+const BR_TYPES = [['github', 'GitHub repo', 'github.com/owner/repo'], ['url', 'Website', 'https://… (a page or a whole site)'], ['folder', 'Folder on this computer', 'C:\\Users\\you\\Documents\\Manuals'], ['note', 'Paste text', '']];
+async function vBrains(id) {
+  if (id) return vBrain(id);
+  const { brains } = await api('/api/brains');
+  const fmt = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
+  return `<div class="spread" style="gap:12px"><div><h1 class="h1">Brains</h1><span class="muted small">Knowledge libraries that live on your computer: GitHub repos, websites, manuals, your own folders. Milo searches them whenever you chat, even offline, and tells you which source it used.</span></div></div>
+    <section class="pn"><form data-form="brain-new" class="col" style="gap:10px"><span class="lb">NEW BRAIN</span><div class="row" style="gap:8px;flex-wrap:wrap"><input name="name" class="inp" placeholder="Name it: e.g. Survival library, Our workflow, Electronics" required style="flex:1 1 240px"><input name="about" class="inp" placeholder="What it’s for (optional)" style="flex:2 1 260px"><button class="btn">${svg('M12 5v14M5 12h14')} Make it</button></div></form></section>
+    <form data-form="brain-search" class="row" style="gap:8px;flex-wrap:nowrap"><input name="q" class="inp" placeholder="Search all your Brains (works offline)" aria-label="Search your Brains" style="flex:1;min-width:0" value="${h(S.brQ || '')}"><button class="btn2">Search</button></form>
+    <div id="brHits"></div>
+    ${brains.length ? `<div class="cwgrid">${brains.map((b) => `<a href="#/brains/${b.id}" class="cwcard"><span class="cwic">${h(b.icon)}</span><span class="cwct"><b>${h(b.name)}</b><span class="muted small">${b.sources.length} source${b.sources.length === 1 ? '' : 's'} · ${fmt(b.bytes)} of text${b.busy ? ' · <span class="spin"></span> adding' : ''}</span>${b.about ? `<span class="muted small">${h(b.about)}</span>` : ''}${b.on === false ? '<span class="cwst">Paused: Milo won’t use it</span>' : ''}</span></a>`).join('')}</div>` : `<div class="empty">${orb(60, 'mini', true)}<span class="muted">No Brains yet. Make one for anything you want Milo to know cold: your work, a hobby, or everything you’d need if the internet went down.</span></div>`}`;
+}
+async function vBrain(id) {
+  let b; try { b = (await api('/api/brains/' + id)).brain; } catch { return '<div class="empty"><span class="muted">That Brain isn’t here anymore.</span></div>'; }
+  S.ctx = { k: 'brains', sub: b.name };
+  const t = S.brType || 'github'; const tt = BR_TYPES.find((x) => x[0] === t);
+  const fmt = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
+  return `<div class="spread"><a href="#/brains" class="chip" style="display:inline-flex;align-items:center;text-decoration:none">← All Brains</a><span class="row" style="gap:6px"><button class="btn2 sm" data-act="brain-on" data-id="${b.id}" data-v="${b.on === false ? 1 : 0}">${b.on === false ? 'Let Milo use it' : 'Pause it'}</button><button class="btn-danger sm" data-act="brain-del" data-id="${b.id}">Delete</button></span></div>
+    <div><h1 class="h1" style="margin:0">${h(b.icon)} ${h(b.name)}</h1><span class="muted small">${b.sources.length} source${b.sources.length === 1 ? '' : 's'} · ${fmt(b.bytes)} of text · ${b.chunks} passages${b.about ? ' · ' + h(b.about) : ''}</span></div>
+    <section class="pn col" style="gap:12px"><span class="lb">ADD TO THIS BRAIN</span><div class="row" style="gap:6px;flex-wrap:wrap">${BR_TYPES.filter((x) => !(REMOTE && x[0] === 'folder')).map(([k, l]) => `<button type="button" class="chip${k === t ? ' on' : ''}" data-act="brain-type" data-v="${k}">${l}</button>`).join('')}</div>
+      <form data-form="brain-add" data-id="${b.id}" data-type="${t}" class="col" style="gap:8px">${t === 'note' ? `<input name="title" class="inp" placeholder="Title" required><textarea name="text" class="inp" rows="6" placeholder="Paste text: notes, a manual, how you do things…" required></textarea>` : `<input name="ref" class="inp mono" placeholder="${h(tt[2])}" required autocomplete="off">`}
+      ${t === 'url' ? '<label class="small row" style="gap:8px;align-items:center">Also read up to <input name="pages" type="number" class="inp" value="30" min="1" max="500" style="width:90px"> linked pages on the same site</label>' : ''}<div><button class="btn">Add</button></div></form>
+      <div class="spread" style="gap:10px;border-top:1px solid var(--line);padding-top:10px"><span class="small"><b>Not sure what to add?</b> Milo can search the web for free sources for this Brain.</span><button class="btn2 sm" data-act="brain-suggest" data-id="${b.id}">Suggest sources</button></div><div id="brSug"></div></section>
+    <section class="col" style="gap:8px"><span class="lb">SOURCES</span>${b.sources.length ? b.sources.map((s) => `<div class="pn spread" style="gap:10px"><span style="min-width:0"><b class="brsrc">${{ github: '🐙', url: '🌐', folder: '📁', note: '📝' }[s.type]} ${h(s.ref)}</b><br><span class="muted small">${s.status === 'adding' ? `<span class="spin"></span> Adding… ${s.files} file${s.files === 1 ? '' : 's'} so far` : s.status === 'failed' ? `<span class="err">${h(s.error || 'Didn’t work.')}</span>` : `${s.files} file${s.files === 1 ? '' : 's'} · ${fmt(s.bytes)} · added ${ago(s.doneAt || s.at)}`}</span></span><button class="mh-alx" data-act="brain-src-del" data-id="${b.id}" data-v="${s.id}" aria-label="Remove this source" title="Remove">×</button></div>`).join('') : '<span class="muted small">Nothing in it yet.</span>'}</section>
+    <form data-form="brain-search" data-id="${b.id}" class="row" style="gap:8px;flex-wrap:nowrap"><input name="q" class="inp" placeholder="Search this Brain" aria-label="Search this Brain" style="flex:1;min-width:0"><button class="btn2">Search</button></form><div id="brHits"></div>
+    <span class="muted small">Milo uses your Brains in every chat on its own, and only adds things to its memory if you ask. Tip: a GitHub repo or a documentation site is the quickest way to make Milo an expert in something.</span>`;
+}
+function brHitsHtml(r) {
+  if (!r.hits.length) return `<div class="muted small">Nothing found${r.searched ? ` in ${r.searched} passages` : ''}.</div>`;
+  return `<section class="col" style="gap:8px">${r.hits.map((x) => `<div class="pn"><span class="muted small">${h(x.brain)} · ${h(x.file)}</span><div class="small" style="white-space:pre-wrap;margin-top:6px">${h(x.text.slice(0, 900))}</div></div>`).join('')}</section>`;
 }
 async function vTool(id) {
   const st = await api('/api/studio'); const t = st.tools.find((x) => x.id === id);
@@ -2835,6 +2933,17 @@ document.addEventListener('submit', async (ev) => {
   const fail = (e) => { if (errEl) errEl.textContent = e.message; else toast(e.message); };
   if (kind === 'pair-paste') { pairFrom(v.link); return; }
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
+  if (kind.startsWith('cw-') || kind.startsWith('brain-')) { try {
+    if (kind === 'cw-friend') { await api('/api/cowork/friends', { method: 'POST', body: { code: v.code } }); toast('Request sent. They’re in your Crew once they accept.'); render(true); }
+    else if (kind === 'cw-joincode') { const r = await api('/api/cowork/join', { method: 'POST', body: { code: v.code } }); closeModal(); go('cowork/j/' + r.joined); }
+    else if (kind === 'cw-share') { const [k, id] = String(v.item).split(':'); const r = await api('/api/cowork/share', { method: 'POST', body: { kind: k, itemId: id, role: fd.get('role'), friends: fd.getAll('friends') } });
+      modal(`<h2 class="h2" style="margin:0">Shared ✓</h2><span>${r.sentTo.length ? `Sent to ${r.sentTo.map(h).join(', ')}. ` : ''}Anyone with this code can open it in Milo › Cowork › Join with a code:</span><code class="cwcode">${h(r.code)}</code><div class="row" style="gap:8px;justify-content:flex-end"><button class="btn2" data-act="copy-text" data-v="${h(r.code)}">Copy code</button><button class="btn" data-act="modal-close">Done</button></div>`); if (route()[0] === 'cowork') render(true); }
+    else if (kind === 'cw-comment' || kind === 'cw-improve' || kind === 'cw-add') { const body = kind === 'cw-comment' ? { t: 'comment', text: v.text } : kind === 'cw-improve' ? { t: 'edit', op: { op: 'improve', text: v.text } } : { t: 'edit', op: { op: 'add', title: v.title } };
+      const r = await api(`/api/cowork/joined/${f.dataset.id}/act`, { method: 'POST', body }); f.reset(); toast(r.note || 'Sent.'); }
+    else if (kind === 'brain-new') { const r = await api('/api/brains', { method: 'POST', body: v }); go('brains/' + r.brain.id); }
+    else if (kind === 'brain-add') { await api(`/api/brains/${f.dataset.id}/sources`, { method: 'POST', body: { ...v, type: f.dataset.type } }); toast('Adding it. Big repos and sites take a few minutes; you can keep using Milo.'); render(true); }
+    else if (kind === 'brain-search') { S.brQ = v.q; const el = document.getElementById('brHits'); el.innerHTML = '<span class="muted small"><span class="spin"></span> Searching…</span>'; const r = await api('/api/brains/search', { method: 'POST', body: { q: v.q, brainId: f.dataset.id } }); el.innerHTML = brHitsHtml(r); }
+  } catch (e) { fail(e); } finally { if (btn && document.body.contains(btn)) btn.disabled = false; } return; }
   try {
     if (kind === 'pulse-setup') { const r = await api('/api/projects/' + f.dataset.id + '/pulse', { method: 'POST', body: v }); if (r.key) { PL.key = r.key; PL.pid = f.dataset.id; } toast('Milo Pulse is on.'); render(true); return; }
     if (kind === 'conn-key') { const r = await api('/api/connections', { method: 'POST', body: { preset: f.dataset.v, url: v.url, secret: v.secret, secretName: 'Authorization' } }); closeModal(); toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); return; }
@@ -3098,6 +3207,23 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tt-copy') { const t = document.getElementById('ttRaw'); if (t) { await navigator.clipboard.writeText(t.textContent); toast('Copied.'); } }
     else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }
     else if (a === 'pair-scan') { pairScan(); }
+    else if (a === 'cw-share') { await cwShareModal(d.id); }
+    else if (a === 'cw-join') { modal(`<h2 class="h2" style="margin:0">Join with a code</h2><form data-form="cw-joincode" class="col" style="gap:12px"><input name="code" class="inp mono" placeholder="Paste the share code (starts with cw1.)" required autocomplete="off" aria-label="Share code"><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Open it</button></div></form>`); }
+    else if (a === 'cw-req') { await api('/api/cowork/requests/' + d.id, { method: 'POST', body: { yes: d.v === '1' } }); render(true); }
+    else if (a === 'cw-accept') { await api(`/api/cowork/joined/${d.id}/accept`, { method: 'POST' }); go('cowork/j/' + d.id); }
+    else if (a === 'cw-leave') { if (!await confirmBox('Remove this from your Cowork? The owner can share it again.')) return; await api('/api/cowork/joined/' + d.id, { method: 'DELETE' }); go('cowork'); }
+    else if (a === 'cw-unfriend') { if (!await confirmBox('Remove them from your Crew?')) return; await api('/api/cowork/friends/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'cw-stop') { if (!await confirmBox('Stop sharing this? Everyone it’s shared with loses access to new changes.')) return; await api('/api/cowork/share/' + d.id, { method: 'DELETE' }); toast('Stopped sharing.'); render(true); }
+    else if (a === 'cw-refresh') { await api(`/api/cowork/joined/${d.id}/refresh`, { method: 'POST' }); toast('Asked for the latest version.'); setTimeout(() => render(true), 2500); }
+    else if (a === 'cw-copy') { const r = await api(`/api/cowork/joined/${d.id}/copy`, { method: 'POST' }); toast('Added to your Milo. It’s yours now.'); go(r.go); }
+    else if (a === 'cw-op') { b.disabled = true; const r = await api(`/api/cowork/joined/${d.id}/act`, { method: 'POST', body: { t: 'edit', op: { op: d.op, tid: d.t, status: d.s } } }); toast(r.note || 'Sent.'); }
+    else if (a === 'brain-type') { S.brType = d.v; render(true); }
+    else if (a === 'brain-on') { await api('/api/brains/' + d.id, { method: 'PATCH', body: { on: d.v === '1' } }); render(true); }
+    else if (a === 'brain-del') { if (!await confirmBox('Delete this Brain and everything in it? Your original files and repos aren’t touched.')) return; await api('/api/brains/' + d.id, { method: 'DELETE' }); go('brains'); }
+    else if (a === 'brain-src-del') { if (!await confirmBox('Remove this source from the Brain?')) return; await api(`/api/brains/${d.id}/sources/${d.v}`, { method: 'DELETE' }); render(true); }
+    else if (a === 'brain-suggest') { const el = document.getElementById('brSug'); b.disabled = true; el.innerHTML = '<div class="muted small"><span class="spin"></span> Milo is searching the web for free sources. This takes a minute…</div>';
+      try { const r = await api(`/api/brains/${d.id}/suggest`, { method: 'POST', body: {} }); S.brSug = r.list; el.innerHTML = `<div class="col" style="gap:6px;margin-top:8px">${r.list.map((x, i) => `<div class="spread" style="gap:10px"><span style="min-width:0"><b>${h(x.title || x.ref)}</b><br><span class="muted small">${h(x.why || '')} · <span class="mono">${h(x.ref)}</span></span></span><button class="btn2 sm" data-act="brain-sug-add" data-id="${d.id}" data-v="${i}">Add</button></div>`).join('')}</div>`; } catch (e) { el.innerHTML = `<div class="err small">${h(e.message)}</div>`; } finally { b.disabled = false; } }
+    else if (a === 'brain-sug-add') { const x = (S.brSug || [])[+d.v]; if (!x) return; b.disabled = true; await api(`/api/brains/${d.id}/sources`, { method: 'POST', body: { type: x.type, ref: x.ref, pages: 30 } }); b.textContent = 'Adding…'; toast('Adding it. You can keep using Milo.'); }
     else if (a === 'copy-pair') { const pp = pairs().find((x) => x.channel === (d.v || (activePair() || {}).channel)); if (!pp) return; const link = `${location.origin}/app/#pair=${pp.channel}.${pp.secret}`; try { await navigator.clipboard.writeText(link); toast('Pairing link copied. Open Milo from your Home Screen and paste it into “Or paste the pairing link”. Keep it private: it lets a phone reach this computer (it still needs your password).', 9000); } catch { prompt('Copy this link:', link); } }
     else if (a === 'unpair') { if (!await confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
     else if (a === 'forget-pc') { if (!await confirmBox('Forget this Milo on this phone? To use it again you’ll scan its QR code.')) return; const was = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== d.v)); LS.set('token.' + d.v, null); if (was === d.v) { const nx = pairs()[0]; LS.set('active', nx ? nx.channel : null); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); } else render(true); }
@@ -3312,6 +3438,7 @@ document.addEventListener('toggle', (e) => { if (e.target && e.target.matches &&
 document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
+    if (k === 'cw-send') { if (!el.value) return; await api(`/api/cowork/share/${el.dataset.id}/send`, { method: 'POST', body: { friend: el.value } }); toast('Sent.'); el.value = ''; return; }
     if (k === 'upd-auto-when') { await api('/api/update/auto', { method: 'POST', body: { on: true, when: el.value } }); UP.s = await api('/api/update'); toast(el.value === 'night' ? 'Milo will update itself overnight.' : 'Milo will update itself when it’s free.'); render(true); return; }
     if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
     if (k === 'tts-voice') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ttsVoice: el.value } } }); S.user = r.user; speakHere('Hi, this is how I sound.'); return; }
@@ -3384,6 +3511,8 @@ const TOURS = {
     { sel: '.navlist a[href="#/projects"]', title: 'Projects', text: 'A project is a folder on your computer with its own board. Drag out steps, give each step an AI, add a checker that sends work back until it’s right, and Milo runs it all. Bring projects in from ChatGPT, Claude or Gemini from here too.' },
     { sel: '.navlist a[href="#/automations"]', title: 'Automations', text: 'A small team of AIs that does a job on its own: on a schedule, when files land in a folder, or when you press Run. Pick a starter, check the steps, done.' },
     { sel: '.navlist a[href="#/pods"]', title: 'Pods', text: 'Personal On-Demand Software. Describe a game, a tool, a calculator or a dashboard, and an AI builds it right here. Say what to change and it changes it.' },
+    { sel: '.navlist a[href="#/cowork"]', title: 'Cowork', text: 'Share projects, automations and Pods with people who use Milo. Add them to your Crew once, then send a copy or share it live so they can view, comment or edit.' },
+    { sel: '.navlist a[href="#/brains"]', title: 'Brains', text: 'Libraries that live on your computer: GitHub repos, websites, manuals, your own folders. Milo searches them every time you chat, even offline.' },
     { sel: '.navlist a[href="#/minis"]', title: 'Milo Minis', text: 'Little Milos for one job, each with its own instructions and files. They can run on a schedule and belong to a project.' },
     { sel: '.navlist a[href="#/studio"]', title: 'Studio', text: 'Deep research, hand-off jobs, photo finder, meeting notes, photo and video tools.' },
     { sel: '.navlist a[href="#/thinktank"]', title: 'Think Tank', text: 'Send an idea, a chat or a whole project to several AIs at once. They pressure-test it and you get one clear report.' },
@@ -3393,7 +3522,8 @@ const TOURS = {
     { sel: '.topbar [data-act=search]', title: 'Search', text: 'Find any chat, project, Mini or setting. Shortcut: Ctrl+K.' },
     { sel: '.topbar [data-act=newtab]', title: 'Tabs', text: 'Open more Milo screens, like browser tabs.' },
     { sel: '.topbar [data-act=browser]', title: 'Web browser', text: 'A browser inside Milo. Press “Ask Milo about this page”, or “Let Milo do it” to hand over a job.' },
-    { sel: '#miloHelper .mh-orb', title: 'Your Milo orb', text: 'Ask it anything about Milo, any time. It can go back over any of this, or set things up for you. It also taps you when something needs you.' },
+    { sel: '#miloHelper .mh-orb', title: 'Your Milo orb', text: 'Ask it anything about Milo, any time, even offline. Type or say commands too: “check for updates”, “run a diagnostic”, “restart Milo”, “quit”. It also taps you when something needs you.' },
+    { sel: '.topbar .updico', title: 'Updates', text: 'When a new version is ready, this icon shows up here and in the orb. You can also let Milo update itself when it’s free (Settings › Updates & system).' },
     { sel: '.sbfoot .sbset', title: 'Settings', text: 'Want a 20-second look at Settings?', end: true }
   ],
   project: [

@@ -350,5 +350,12 @@
   ],
   "1.18.15": [
     "Fixed: an update could fail with “didn’t install” if a newer version came out after Milo last checked. Milo now checks for the newest version right before it downloads, and every version has its own download file."
+  ],
+  "1.19.0": [
+    "New: Cowork. Share projects, automations and Pods with other people who use Milo. Send a copy, or share it live so they can view, comment or edit. Invite with a share code.",
+    "New: your Crew. Swap Milo codes with someone once, and sharing with them is one tap after that. Shares go straight to their Cowork.",
+    "New: Brains. Knowledge libraries that live on your computer: GitHub repos, websites, folders and notes. Milo searches them in every chat, even offline, and “Suggest sources” finds free ones for you.",
+    "Pods shows its name spelled out (Personal On-Demand Software), and Home shows Milo’s once setup is finished.",
+    "The tour and the orb know about Cowork, Brains, orb commands, automatic updates and phone pairing, and the orb can answer questions about them offline."
   ]
 }
