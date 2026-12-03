@@ -150,5 +150,16 @@
     "The sidebar scrolls on its own and always stays beside the page, at any width.",
     "Problems show their red count in Settings too.",
     "The little Milo window is cleaner: icon buttons, simple suggestions and a tidy message box."
+  ],
+  "1.9.4": [
+    "Notifications bell at the top right: everything Milo wants to tell you, with shortcuts straight there.",
+    "The talk bar shows only where it makes sense (Home, Chats, Projects, Minis, Think Tank, Studio).",
+    "Zoom like any app: Ctrl and + or − (Ctrl+0 to reset), or Ctrl + mouse wheel.",
+    "The sidebar scrolls on its own and always stays beside the page, at any width.",
+    "Problems show their red count in Settings too.",
+    "The little Milo window is cleaner: icon buttons, simple suggestions and a tidy message box.",
+    "The Settings list scrolls on its own, so lower sections are always reachable.",
+    "When Milo has news, the orb shakes and runs through colours. Opening the bell or clicking the orb is enough to settle it: no need to clear anything.",
+    "The desktop orb does the same for finished jobs, things that need you, problems and updates."
   ]
 }

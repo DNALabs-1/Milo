@@ -85,9 +85,16 @@ window.orb.on('event', ({ type, data }) => {
   if (type === 'offline') { set('offline'); return; }
   if (S.state === 'offline') set('idle');
   if (type === 'look' && data.state === 'reply') { S.pending = false; S.chat = data.chat || S.chat; add('milo', data.text, '', data.action); if (!S.open) open(true); speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
-  else if (type === 'notice' && data.text) pop(data.text);
-  else if (type === 'run' && data && data.taskId && ['done', 'failed'].includes(data.status) && !SEEN.has(data.id)) { SEEN.add(data.id); pop(`${data.title}: ${data.status === 'done' ? 'finished' : data.status === 'failed' ? 'didn’t finish' : 'needs your check'}.`, data.projectId ? `#/project/${data.projectId}` : ''); }
+  else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
+  else if (type === 'handoff' && data) { buzz(data.ask ? 'need' : 'done'); pop(data.ask ? `${data.project}: “${data.title}” is waiting for your OK.` : `${data.project}: “${data.title}” is done.`, data.projectId ? `#/project/${data.projectId}` : ''); }
+  else if (type === 'problem' && data) { buzz('problem'); pop(data.title || 'Something failed in Milo.', '#/settings/problems'); }
+  else if (type === 'update' && data && data.latest && !data.busy && !SEEN.has('u' + data.latest)) { SEEN.add('u' + data.latest); buzz('update'); pop(`Milo ${data.latest} is ready to install.`, '#/settings/admin'); }
+  else if (type === 'run' && data && data.taskId && ['done', 'failed'].includes(data.status) && !SEEN.has(data.id)) { SEEN.add(data.id); buzz(data.status === 'done' ? 'done' : 'problem'); pop(`${data.title}: ${data.status === 'done' ? 'finished' : data.status === 'failed' ? 'didn’t finish' : 'needs your check'}.`, data.projectId ? `#/project/${data.projectId}` : ''); }
 });
+// News makes the orb shake and run through colours until you open it (looking is enough to clear it).
+const RANK = { problem: 4, need: 3, update: 2, done: 1, info: 0 };
+function buzz(kind) { const cur = $('app').dataset.alert; if (!cur || RANK[kind] >= RANK[cur]) $('app').dataset.alert = kind; }
+function seen() { delete $('app').dataset.alert; }
 // Like the old desktop helpers: a short note pops up, then tucks itself away if you don't open it.
 function pop(text, go) {
   add('milo', text, go);
@@ -107,7 +114,7 @@ $('orb').addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag.moved = true; $('app').classList.add('dragging'); drag.x = e.screenX; drag.y = e.screenY; window.orb.move(dx, dy);
 });
-$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (d.moved) { window.orb.moved(); return; } open(!S.open); });
+$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (d.moved) { window.orb.moved(); return; } if ($('app').dataset.alert) { seen(); open(true); return; } open(!S.open); });
 $('orb').addEventListener('contextmenu', (e) => { e.preventDefault(); window.orb.menu(); });
 $('close').onclick = () => open(false);
 $('full').onclick = () => window.orb.openMilo('');

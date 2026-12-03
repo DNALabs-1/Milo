@@ -34,3 +34,12 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .m .go.yes{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
 .go.hist{align-self:center;border:0!important;opacity:.7;font-size:11px!important}
 .lnk{background:none;border:0;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0}.lnk:hover{color:var(--a)}
+/* news from Milo: the orb shakes and runs through colours until you open it */
+#app[data-alert] .orb{animation:alBuzz 2.6s ease-in-out infinite}
+#app[data-alert] .orb{filter:drop-shadow(0 0 12px var(--al))}
+#app[data-alert] .oc{animation:alHue 2.4s linear infinite}
+#app[data-alert] .o2{border-top-color:var(--al);animation:alSpin 1.6s linear infinite}#app[data-alert] .o3{border-bottom-color:var(--al);animation:alSpin 2.2s linear infinite reverse}
+#app[data-alert=done]{--al:#5CFFE0}#app[data-alert=need]{--al:#FFC46B}#app[data-alert=update]{--al:#9DA8FF}#app[data-alert=problem]{--al:#FF7A85}#app[data-alert=info]{--al:#4CC9F0}
+@keyframes alHue{0%{filter:hue-rotate(0deg) saturate(1.3)}50%{filter:hue-rotate(180deg) saturate(1.7) brightness(1.15)}100%{filter:hue-rotate(360deg) saturate(1.3)}}
+@keyframes alSpin{to{transform:rotate(360deg)}}
+@keyframes alBuzz{0%,40%,60%,100%{transform:translate(0,0) rotate(0)}42%,52%{transform:translate(-2px,1px) rotate(-5deg)}44%,54%{transform:translate(2px,-1px) rotate(5deg)}46%,56%{transform:translate(-2px,0) rotate(-3deg)}48%,58%{transform:translate(2px,1px) rotate(3deg)}50%{transform:translate(0,0)}}

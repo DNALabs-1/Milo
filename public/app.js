@@ -356,10 +356,10 @@ async function usageModal(k, id) {
 // the "Talk to Milo" bar shows where starting a chat makes sense
 const CMD_VIEWS = ['home', 'chats', 'projects', 'project', 'minis', 'thinktank', 'studio'];
 function bellHtml() {
-  const n = AL.list.length; const top = alTop();
+  const n = alNew().length, all = AL.list.length; const top = alTop();
   return `<button type="button" class="bell${n ? ' has k-' + top.kind : ''}" data-act="bell" aria-label="Notifications${n ? ': ' + n : ''}" aria-expanded="${!!S.bellOpen}" title="Notifications">${svg('M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0')}${n ? `<span class="bellct">${n}</span>` : ''}</button>
-    ${S.bellOpen ? `<section class="bellpop" role="dialog" aria-label="Notifications"><div class="spread"><b>Notifications</b>${n ? '<button class="link small" data-hp="al-clear">Clear all</button>' : ''}</div>
-      ${n ? AL.list.map((x) => `<div class="mh-al k-${x.kind}"><span class="mh-ald" aria-hidden="true"></span><span class="mh-alt"><span class="lb">${AL_LABEL[x.kind]}</span>${h(x.text)}</span><span class="mh-ala">${x.go ? `<button class="btn sm" data-hp="al-go" data-id="${x.id}">Open</button>` : ''}<button class="mh-alx" data-hp="al-x" data-id="${x.id}" aria-label="Dismiss">×</button></span></div>`).join('') : '<div class="bellnone">'+orb(46, 'mini')+'<span class="muted">You’re all caught up.</span></div>'}</section>` : ''}`;
+    ${S.bellOpen ? `<section class="bellpop" role="dialog" aria-label="Notifications"><div class="spread"><b>Notifications</b>${all ? '<button class="link small" data-hp="al-clear">Clear all</button>' : ''}</div>
+      ${all ? AL.list.map((x) => `<div class="mh-al k-${x.kind}${x.seen ? ' seen' : ''}"><span class="mh-ald" aria-hidden="true"></span><span class="mh-alt"><span class="lb">${AL_LABEL[x.kind]}</span>${h(x.text)}</span><span class="mh-ala">${x.go ? `<button class="btn sm" data-hp="al-go" data-id="${x.id}">Open</button>` : ''}<button class="mh-alx" data-hp="al-x" data-id="${x.id}" aria-label="Dismiss">×</button></span></div>`).join('') : '<div class="bellnone">'+orb(46, 'mini')+'<span class="muted">You’re all caught up.</span></div>'}</section>` : ''}`;
 }
 function bellPaint() { const b = document.getElementById('bellSlot'); if (b) b.innerHTML = bellHtml(); }
 document.addEventListener('click', (e) => { if (S.bellOpen && !e.target.closest('#bellSlot')) { S.bellOpen = false; bellPaint(); } }, true);
@@ -1007,20 +1007,23 @@ const AL = { list: [], open: false, peek: 0, seen: new Set() };
 const AL_RANK = { problem: 4, need: 3, update: 2, done: 1, info: 0 };
 function orbAlert(kind, text, go, key) {
   key = key || kind + ':' + text; if (AL.seen.has(key)) return; AL.seen.add(key);
-  AL.list = [{ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), kind, text: String(text).slice(0, 220), go: go || '' }, ...AL.list].slice(0, 8);
+  if (!AL_RANK.hasOwnProperty(kind)) kind = 'info';
+  AL.list = [{ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), kind, text: String(text).slice(0, 220), go: go || '', seen: false, at: Date.now() }, ...AL.list].slice(0, 20);
   AL.peek = Date.now();
   if (!document.getElementById('miloHelper')) toast(text, 9000);
   helperDraw(); setTimeout(() => { if (Date.now() - AL.peek >= 8500) helperDraw(); }, 8600);
   try { if (window.miloDesktop && document.hidden) window.miloDesktop.notify(sysName(), text); } catch {}
 }
 window.miloAlert = (k, t, g) => orbAlert(k, t, g);
-const alTop = () => AL.list.slice().sort((a, b) => AL_RANK[b.kind] - AL_RANK[a.kind])[0];
+const alNew = () => AL.list.filter((x) => !x.seen);
+const alTop = () => alNew().sort((a, b) => AL_RANK[b.kind] - AL_RANK[a.kind])[0];
+const alSeen = () => { let ch = false; for (const x of AL.list) if (!x.seen) { x.seen = true; ch = true; } return ch; }; // looking at them is enough
 const AL_LABEL = { problem: 'Needs fixing', need: 'Needs you', update: 'Update ready', done: 'Done', info: 'From Milo' };
 function orbAlertsHtml() {
-  const show = AL.list.length && (AL.open || Date.now() - AL.peek < 8500) && !HP.open; if (!show) return '';
-  const items = AL.open ? AL.list : AL.list.slice(0, 1);
-  return `<section class="mh-bub${AL.open ? ' full' : ''}" role="status" aria-live="polite">${items.map((x) => `<div class="mh-al k-${x.kind}"><span class="mh-ald" aria-hidden="true"></span><span class="mh-alt"><span class="lb">${AL_LABEL[x.kind]}</span>${h(x.text)}</span><span class="mh-ala">${x.go ? `<button class="btn sm" data-hp="al-go" data-id="${x.id}">Open</button>` : ''}<button class="mh-alx" data-hp="al-x" data-id="${x.id}" aria-label="Dismiss">×</button></span></div>`).join('')}
-    ${AL.open ? `<div class="spread mh-alf"><button class="link small" data-hp="al-clear">Clear all</button><button class="link small" data-hp="al-ask">Ask Milo something</button></div>` : AL.list.length > 1 ? `<button class="link small mh-more" data-hp="al-open">${AL.list.length - 1} more</button>` : ''}</section>`;
+  const show = (AL.open ? AL.list.length : alNew().length) && (AL.open || Date.now() - AL.peek < 8500) && !HP.open; if (!show) return '';
+  const items = AL.open ? AL.list.slice(0, 8) : alNew().slice(0, 1);
+  return `<section class="mh-bub${AL.open ? ' full' : ''}" role="status" aria-live="polite">${items.map((x) => `<div class="mh-al k-${x.kind}${x.seen ? ' seen' : ''}"><span class="mh-ald" aria-hidden="true"></span><span class="mh-alt"><span class="lb">${AL_LABEL[x.kind]}</span>${h(x.text)}</span><span class="mh-ala">${x.go ? `<button class="btn sm" data-hp="al-go" data-id="${x.id}">Open</button>` : ''}<button class="mh-alx" data-hp="al-x" data-id="${x.id}" aria-label="Dismiss">×</button></span></div>`).join('')}
+    ${AL.open ? `<div class="spread mh-alf"><button class="link small" data-hp="al-clear">Clear all</button><button class="link small" data-hp="al-ask">Ask Milo something</button></div>` : alNew().length > 1 ? `<button class="link small mh-more" data-hp="al-open">${alNew().length - 1} more</button>` : ''}</section>`;
 }
 const HP = { open: false, msgs: [], change: true, sending: false, picking: false, target: null, hidden: false, pos: null, dragged: false };
 try { HP.hidden = localStorage.getItem('milo-orb-hidden') === '1'; HP.pos = JSON.parse(localStorage.getItem('milo-orb-pos') || 'null'); } catch {}
@@ -1100,11 +1103,12 @@ document.addEventListener('click', async (ev) => {
   if (a === 'show') { HP.hidden = false; try { localStorage.removeItem('milo-orb-hidden'); } catch {} helperDraw(); return; }
   if (a === 'popout') { HP.open = false; helperDraw(); overlayOpen(); return; }
   if (a === 'toggle' && HP.dragged) { HP.dragged = false; return; }
-  if (a === 'toggle' && AL.list.length && !HP.open) { AL.open = !AL.open; helperDraw(); return; }
+  if (a === 'toggle' && alNew().length && !HP.open && !AL.open) { AL.open = true; alSeen(); helperDraw(); return; }
+  if (a === 'toggle' && AL.open) { AL.open = false; helperDraw(); return; }
   if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; S.bellOpen = false; helperDraw(); if (x && x.go) go(x.go); return; }
   if (a === 'al-x') { AL.list = AL.list.filter((y) => y.id !== b.dataset.id); if (!AL.list.length) AL.open = false; helperDraw(); return; }
   if (a === 'al-clear') { AL.list = []; AL.open = false; helperDraw(); return; }
-  if (a === 'al-open') { AL.open = true; helperDraw(); return; }
+  if (a === 'al-open') { AL.open = true; alSeen(); helperDraw(); return; }
   if (a === 'al-ask') { AL.open = false; HP.open = true; helperDraw(); setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus(); }, 30); return; }
   if (a === 'toggle') { HP.open = !HP.open; helperDraw(); if (HP.open) setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus(); }, 30); }
   else if (a === 'sugg') { const r = route(); helperSend(b.dataset.v, r[0] === 'project' && /step|rename|swarm|add/i.test(b.dataset.v)); }
@@ -2402,7 +2406,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'ig-repair') { if (!await confirmBox('Reinstall Milo’s official files for this version? Milo restarts. Your projects, chats, keys and settings aren’t touched.')) return; b.disabled = true; b.textContent = 'Repairing…'; await api('/api/integrity/repair', { method: 'POST' }); toast('Repairing. Milo restarts in a moment.'); setTimeout(updWaitBack, 2000); }
     else if (a === 'repo-on') { await api('/api/repos/on', { method: 'POST', body: { full: d.v, on: d.on === '1' } }); toast(d.on === '1' ? 'On. Your AIs can use it.' : 'Off. Your AIs won’t see it.'); render(true); }
     else if (a === 'repo-improve') { const sel = document.getElementById('improveParent'); if (!sel) { toast('Add a folder in Settings › Files & folders first.'); return; } if (!await confirmBox(`Make your own copy of ${d.v} as a project in ${sel.value}? The original isn’t changed.`)) return; b.disabled = true; b.textContent = 'Copying…'; const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: sel.value } }); toast('Your copy is ready. Tell Milo what to change.'); go('project/' + r.id); }
-    else if (a === 'bell') { S.bellOpen = !S.bellOpen; bellPaint(); }
+    else if (a === 'bell') { S.bellOpen = !S.bellOpen; bellPaint(); if (S.bellOpen && alSeen()) { const keep = true; helperDraw(); bellPaint(); } }
     else if (a === 'side-toggle') { SB.collapsed = !SB.collapsed; LS.set('sbCollapsed', SB.collapsed || null); document.querySelector('.shell').classList.toggle('sbcol', SB.collapsed); render(true); }
     else if (a === 'side-menu') { ev.preventDefault(); if (SB.menu) sideMenuClose(); else sideMenu(b); }
     else if (a.startsWith('sm-')) {
