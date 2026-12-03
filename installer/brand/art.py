@@ -69,5 +69,5 @@ def template(size):
     d.arc([w, w, s - w, s - w], 205, 330, fill=(0, 0, 0, 255), width=w); d.arc([w, w, s - w, s - w], 355, 160, fill=(0, 0, 0, 255), width=w)
     r = s * 0.22; d.ellipse([s/2 - r, s/2 - r, s/2 + r, s/2 + r], fill=(0, 0, 0, 255))
     return im.resize((size, size), Image.LANCZOS)
-template(18).save(os.path.join(out, 'trayTemplate.png')); template(36).save(os.path.join(out, 'trayTemplate@2x.png'))
+template(18).save(os.path.join(out, 'trayTemplate.png')); template(36).save(os.path.join(out, 'trayTemplate-2x.png'))
 print('art ok')

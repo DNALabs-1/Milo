@@ -219,7 +219,7 @@ function openMain() {
 function makeTray() {
   try {
     const img = nativeImage.createFromPath(path.join(__dirname, MAC ? 'trayTemplate.png' : 'tray.png'));
-    if (MAC) img.setTemplateImage(true);
+    if (MAC) { try { img.addRepresentation({ scaleFactor: 2, buffer: fs.readFileSync(path.join(__dirname, 'trayTemplate-2x.png')) }); } catch {} img.setTemplateImage(true); }
     tray = new Tray(img.isEmpty() ? nativeImage.createFromPath(ICON).resize({ width: 18, height: 18 }) : img);
     tray.setToolTip('Milo');
     const menu = () => Menu.buildFromTemplate([

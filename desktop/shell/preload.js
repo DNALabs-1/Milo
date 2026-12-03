@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   notify: (t, b) => ipcRenderer.invoke('desk:notify', t, b),
   newTab: (hash) => ipcRenderer.send('tab:new', typeof hash === 'string' && hash.startsWith('#/') ? hash.slice(0, 300) : '#/home')
 });
-let inTab = false; try { inTab = ipcRenderer.sendSync('tab:is'); } catch {}
+const inTab = (process.argv || []).includes('--milo-tab'); // set by Milo's window for screens inside a tab
 window.addEventListener('DOMContentLoaded', () => {
   if (window.top !== window) return;
   document.documentElement.classList.add('desk');
@@ -19,7 +19,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const tell = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const h = document.querySelector('.su-head h1, .setbody .seth, main h1, main .h1, .landing h1');
+      const h = ['.su-head h1', '.setbody .seth', 'main h1', 'main .h1', '.landing h1'].map((q) => document.querySelector(q)).find(Boolean);
       let title = h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
       const set = document.querySelector('.setnav'); if (set && title) title = 'Settings · ' + title;
       if (!title) { const NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'Help', setup: 'Setup', tab: 'Board' }; title = NAMES[(location.hash.replace(/^#\/?/, '').split('/')[0]) || 'home'] || 'Milo'; }
