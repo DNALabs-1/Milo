@@ -135,11 +135,12 @@ const EVX = {};
 const OVL = makeOverlay({ api: (...a) => api(...a), toast: (...a) => toast(...a), orbHtml: (n) => orb(n), appCss: new URL('./app.css', import.meta.url).href, classicCss: new URL('./classic.css', import.meta.url).href, lang: () => userLang(), onEvent: (t, f) => { (EVX[t] = EVX[t] || []).push(f); }, voice: () => miloVoice(), speak: (t, done) => speakHere(t, done), open: (hash) => { location.hash = hash; } });
 function overlayOpen() { OVL.open().catch((e) => toast(e.message)); }
 try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
+function updAlert() { const u = UP.s; if (u && u.latest && !u.busy && !REMOTE && S.user && S.user.role === 'admin') orbAlert('update', `Milo ${u.latest} is ready to install.`, 'settings/admin', 'update:' + u.latest); }
 async function updLoad() {
   UP.loaded = true;
   try { UP.s = await api('/api/update'); } catch { return; }
-  if (UP.s.updated) toast(UP.s.updated.rollback ? `Back on Milo ${UP.s.updated.to}.` : `Updated to Milo ${UP.s.updated.to}.`);
-  updPaint();
+  if (UP.s.updated) orbAlert('done', UP.s.updated.rollback ? `Back on Milo ${UP.s.updated.to}.` : `Updated to Milo ${UP.s.updated.to}.`, '', 'updated:' + UP.s.updated.to);
+  updPaint(); updAlert();
 }
 function updBanner() {
   const u = UP.s; if (!u || REMOTE || S.user.role !== 'admin') return '';
@@ -185,10 +186,12 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('repo', (e) => { const d = JSON.parse(e.data); toast(d.ok ? `${d.full} is ready.` : `${d.full}: ${d.error}`); if (route()[1] === 'repos') softRefresh(); });
   S_es.addEventListener('board', (e) => { const d = JSON.parse(e.data); if (d.built !== undefined) toast(d.built ? `Added ${d.built} widget${d.built === 1 ? '' : 's'}.` : d.error); if (route()[0] === 'tab' && route()[1] === d.id) softRefresh(); });
   S_es.addEventListener('control', () => { if (route()[1] === 'control') softRefresh(); });
-  S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); trackCtl(r); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) toast(`${r.title}: failed. ${r.error || ''}`); });
+  S_es.addEventListener('run', (e) => { const r = JSON.parse(e.data); trackCtl(r); const rt = route()[0]; if (['workers', 'home', 'project', 'run', 'reports'].includes(rt)) softRefresh(); if (r.status === 'failed' && r.taskId) orbAlert('problem', `${r.title} failed. ${r.error || ''}`.trim(), 'run/' + r.id, 'run:' + r.id + ':failed');
+    else if (r.status === 'done' && (r.taskId || r.projectId) && !(route()[0] === 'run' && route()[1] === r.id)) orbAlert('done', `${r.title || 'A job'} is done.`, 'run/' + r.id, 'run:' + r.id + ':done');
+    else if (r.status === 'needs-check') orbAlert('need', `${r.title || 'A job'} is ready for you to check.`, 'run/' + r.id, 'run:' + r.id + ':check'); });
   S_es.addEventListener('runlog', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('log-' + d.id); if (el) { el.textContent += (el.textContent ? '\n' : '') + d.text; el.scrollTop = el.scrollHeight; } const ct = document.getElementById('typing-' + d.id); if (ct) ct.textContent = d.text.split('\n').pop().slice(0, 140); });
   S_es.addEventListener('project', () => { sideRefresh(); if (['project', 'projects', 'home'].includes(route()[0])) softRefresh(); });
-  S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); toast(d.ask ? `${d.project}: “${d.title}” is waiting for your OK.` : `${d.project}: “${d.title}” is done.`); });
+  S_es.addEventListener('handoff', (e) => { const d = JSON.parse(e.data); orbAlert(d.ask ? 'need' : 'done', d.ask ? `${d.project}: “${d.title}” is waiting for your OK.` : `${d.project}: “${d.title}” is done.`, d.projectId ? 'project/' + d.projectId : 'projects'); });
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { sideRefresh(); if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
@@ -197,11 +200,11 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
   S_es.addEventListener('permission', (e) => permAsk(JSON.parse(e.data)));
-  S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); toast(d.text, 12000); if (d.go === 'suggestions' && route()[0] === 'suggestions') softRefresh(); });
+  S_es.addEventListener('notice', (e) => { const d = JSON.parse(e.data); orbAlert('info', d.text, d.go || ''); if (d.go === 'suggestions' && route()[0] === 'suggestions') softRefresh(); });
   S_es.addEventListener('studio', (e) => { const d = JSON.parse(e.data); if (route()[0] === 'studio') softRefresh(); if (d.kind === 'tool' && d.done) { SB.at = 0; sideRefresh(); if (route()[0] === 'tool') render(true); } });
-  S_es.addEventListener('problem', (e) => { const d = JSON.parse(e.data); problemCard(d); sideRefresh(); if (route()[1] === 'problems') softRefresh(); });
+  S_es.addEventListener('problem', (e) => { const d = JSON.parse(e.data); problemCard(d); orbAlert('problem', d.title || 'Something failed.', 'settings/problems', 'problem:' + (d.id || d.title)); sideRefresh(); if (route()[1] === 'problems') softRefresh(); });
   S_es.addEventListener('cloud-pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('cpull-' + d.id); if (el) el.textContent = d.error ? d.error : d.done ? `${d.model} is on the server. Pick it in any AI menu.` : `Downloading ${d.model}${d.pct != null ? ' · ' + d.pct + '%' : '…'}`; if (d.done && !d.error) { S.cache.eng = null; setTimeout(() => render(true), 600); } });
-  S_es.addEventListener('update', (e) => { UP.s = { ...(UP.s || {}), ...JSON.parse(e.data) }; updPaint(); if (UP.s.busy && UP.s.step === 'Restarting…') setTimeout(updWaitBack, 1500); });
+  S_es.addEventListener('update', (e) => { UP.s = { ...(UP.s || {}), ...JSON.parse(e.data) }; updPaint(); updAlert(); if (UP.s.busy && UP.s.step === 'Restarting…') setTimeout(updWaitBack, 1500); });
   S_es.addEventListener('starter', (e) => { ST.job = JSON.parse(e.data); starterPaint(); if (ST.job.done && !ST.job.error) { toast(ST.job.msg || 'Ready.'); S.cache.eng = null; S.cache.engAt = 0; setTimeout(() => softRefresh(), 400); } });
   S_es.addEventListener('talk', (e) => talkEvent(JSON.parse(e.data)));
   S_es.addEventListener('routine', (e) => { const d = JSON.parse(e.data); toast(`${d.project}: routine “${d.routine}” ${d.result === 'started' ? 'started' : d.result === 'skipped' ? 'skipped' : 'couldn\u2019t start'}. ${d.note || ''}`); });
@@ -988,6 +991,27 @@ async function projReportsHtml(p, sel) {
 }
 
 // ---------- Milo, the helper in the corner of every page ----------
+// The orb speaks up: when something finishes, needs you, or an update is ready, it glows and vibrates in
+// that thing's colour, peeks a message, and clicking it shows a shortcut straight there.
+const AL = { list: [], open: false, peek: 0, seen: new Set() };
+const AL_RANK = { problem: 4, need: 3, update: 2, done: 1, info: 0 };
+function orbAlert(kind, text, go, key) {
+  key = key || kind + ':' + text; if (AL.seen.has(key)) return; AL.seen.add(key);
+  AL.list = [{ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), kind, text: String(text).slice(0, 220), go: go || '' }, ...AL.list].slice(0, 8);
+  AL.peek = Date.now();
+  if (!document.getElementById('miloHelper')) toast(text, 9000);
+  helperDraw(); setTimeout(() => { if (Date.now() - AL.peek >= 8500) helperDraw(); }, 8600);
+  try { if (window.miloDesktop && document.hidden) window.miloDesktop.notify(sysName(), text); } catch {}
+}
+window.miloAlert = (k, t, g) => orbAlert(k, t, g);
+const alTop = () => AL.list.slice().sort((a, b) => AL_RANK[b.kind] - AL_RANK[a.kind])[0];
+const AL_LABEL = { problem: 'Needs fixing', need: 'Needs you', update: 'Update ready', done: 'Done', info: 'From Milo' };
+function orbAlertsHtml() {
+  const show = AL.list.length && (AL.open || Date.now() - AL.peek < 8500) && !HP.open; if (!show) return '';
+  const items = AL.open ? AL.list : AL.list.slice(0, 1);
+  return `<section class="mh-bub${AL.open ? ' full' : ''}" role="status" aria-live="polite">${items.map((x) => `<div class="mh-al k-${x.kind}"><span class="mh-ald" aria-hidden="true"></span><span class="mh-alt"><span class="lb">${AL_LABEL[x.kind]}</span>${h(x.text)}</span><span class="mh-ala">${x.go ? `<button class="btn sm" data-hp="al-go" data-id="${x.id}">Open</button>` : ''}<button class="mh-alx" data-hp="al-x" data-id="${x.id}" aria-label="Dismiss">×</button></span></div>`).join('')}
+    ${AL.open ? `<div class="spread mh-alf"><button class="link small" data-hp="al-clear">Clear all</button><button class="link small" data-hp="al-ask">Ask Milo something</button></div>` : AL.list.length > 1 ? `<button class="link small mh-more" data-hp="al-open">${AL.list.length - 1} more</button>` : ''}</section>`;
+}
 const HP = { open: false, msgs: [], change: true, sending: false, picking: false, target: null, hidden: false, pos: null, dragged: false };
 try { HP.hidden = localStorage.getItem('milo-orb-hidden') === '1'; HP.pos = JSON.parse(localStorage.getItem('milo-orb-pos') || 'null'); } catch {}
 // Where the orb sits. It can be dragged anywhere; the panel opens on whichever side has room.
@@ -1035,8 +1059,9 @@ function helperDraw() {
     : `<div class="mh-milo${m.error ? ' err' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
       ${m.proposal.applied ? `<span class="okc small">✓ Applied${m.proposal.result && m.proposal.result.errs.length ? ` · ${m.proposal.result.errs.length} couldn’t be done` : ''}</span>` : m.proposal.changes.length ? `<div style="display:flex;gap:8px"><button class="btn sm" data-hp="apply" data-id="${m.proposal.id}">Apply</button>${m.proposal.projectId !== pid ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${m.proposal.projectId}">Open project</a>` : ''}</div>` : ''}</div>` : ''}</div>`;
   orbPlace(el);
-  if (HP.hidden) { el.innerHTML = `<button class="mh-tab" data-hp="show" aria-label="Show Milo" title="Show Milo">${orb(22, 'mini')}</button>`; return; }
-  el.innerHTML = `<button class="mh-orb${HP.open ? ' open' : ''}${busy ? ' busy' : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
+  if (HP.hidden) { const t = alTop(); el.innerHTML = `<button class="mh-tab${t ? ' alert k-' + t.kind : ''}" data-hp="show" aria-label="Show Milo" title="Show Milo">${orb(22, 'mini')}</button>`; return; }
+  const top = alTop();
+  el.innerHTML = `${orbAlertsHtml()}<button class="mh-orb${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
     <div class="spread"><span><b>Milo</b><br><span class="mono small" style="color:var(--mut)">ON: ${h(pageLabel().toUpperCase())}</span></span><span style="display:flex;gap:6px">${HP.msgs.length ? '<button class="btn2 sm" data-hp="clear">Clear</button>' : ''}${'documentPictureInPicture' in window && !REMOTE ? '<button class="btn2 sm" data-hp="popout" title="Keep Milo on top of every app, and let it see your screen when you ask">Pop out</button>' : ''}<button class="btn2 sm" data-hp="hide" title="Hide the orb. Bring it back from the tab at the edge of the screen.">Hide</button><button class="btn2 sm" data-hp="toggle" aria-label="Close">×</button></span></div>
     <div class="mh-msgs" id="mhMsgs">${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">Hi${S.user.name ? ' ' + h(S.user.name.split(' ')[0]) : ''}. I can see this page. Ask me anything about it${pid ? ', or tell me how to change this workflow: add steps, rename boxes, give a step to another AI, turn on a swarm' : ''}.</div><div class="mh-sugg">${sugg.map((x) => `<button class="chip" data-hp="sugg" data-v="${h(x)}">${h(x)}</button>`).join('')}</div>`}</div>
@@ -1063,6 +1088,12 @@ document.addEventListener('click', async (ev) => {
   if (a === 'show') { HP.hidden = false; try { localStorage.removeItem('milo-orb-hidden'); } catch {} helperDraw(); return; }
   if (a === 'popout') { HP.open = false; helperDraw(); overlayOpen(); return; }
   if (a === 'toggle' && HP.dragged) { HP.dragged = false; return; }
+  if (a === 'toggle' && AL.list.length && !HP.open) { AL.open = !AL.open; helperDraw(); return; }
+  if (a === 'al-go') { const x = AL.list.find((y) => y.id === b.dataset.id); AL.list = AL.list.filter((y) => y !== x); AL.open = false; helperDraw(); if (x && x.go) go(x.go); return; }
+  if (a === 'al-x') { AL.list = AL.list.filter((y) => y.id !== b.dataset.id); if (!AL.list.length) AL.open = false; helperDraw(); return; }
+  if (a === 'al-clear') { AL.list = []; AL.open = false; helperDraw(); return; }
+  if (a === 'al-open') { AL.open = true; helperDraw(); return; }
+  if (a === 'al-ask') { AL.open = false; HP.open = true; helperDraw(); setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus(); }, 30); return; }
   if (a === 'toggle') { HP.open = !HP.open; helperDraw(); if (HP.open) setTimeout(() => { const ta = document.querySelector('.mh-form textarea'); if (ta) ta.focus(); }, 30); }
   else if (a === 'sugg') { const r = route(); helperSend(b.dataset.v, r[0] === 'project' && /step|rename|swarm|add/i.test(b.dataset.v)); }
   else if (a === 'clear') { await api('/api/helper', { method: 'DELETE' }); HP.msgs = []; helperDraw(); }
@@ -2192,7 +2223,7 @@ document.addEventListener('submit', async (ev) => {
     if (kind === 'briefing') { await api('/api/briefing', { method: 'POST', body: { on: !!v.on, time: v.time, days: v.days } }); toast('Saved.'); return; }
     if (kind === 'bring') { const r = await api('/api/transfer/bring', { method: 'POST', body: v }); toast(`Your Milo is here${r.projects ? ` with ${r.projects} projects` : ''}. Sign in with your usual email and password.`, 9000); S.meta = await api('/api/state'); location.hash = '/signin'; render(); return; }
     if (kind === 'transfer') { const r = await api('/api/transfer', { method: 'POST', body: { dest: v.dest, mode: f.dataset.mode, projects: !!v.projects } }); closeModal(); modal(`<span class="lb okc">${r.mode === 'move' ? 'MOVE FOLDER READY' : 'LINK FOLDER READY'}</span><span class="hd" style="font-size:20px">Your code</span><div class="mono" style="font-size:34px;letter-spacing:.14em;color:var(--a);text-align:center;padding:14px;border-radius:14px;background:color-mix(in srgb,var(--a) 8%,transparent)">${h(r.code)}</div><span class="small">Write it down now. It isn’t saved anywhere and isn’t shown again.</span><span class="mono small" style="word-break:break-all;color:var(--mut)">${h(r.folder)}${r.projects ? ' · ' + r.projects + ' projects copied' : ''}</span><ol class="steps small"><li>Take the drive to the new computer and download Milo there from the Milo website.</li><li>Open Milo and press <b>I already have Milo: bring it here</b>.</li><li>Pick this folder and type the code.</li>${r.mode === 'move' ? '<li>When everything works there, come back here and press <b>Remove Milo from this computer</b>.</li>' : '<li>Both computers are now the same Milo. Turn on Google Drive sync on each so projects can move between them.</li>'}</ol><div><button class="btn" data-act="modal-close">Done</button></div>`); return; }
-    if (kind === 'remove-here') { if (!confirmBox('Last check: delete Milo’s account, keys and settings from this computer? Project folders stay.')) return; await api('/api/transfer/remove', { method: 'POST', body: { confirm: v.confirm } }); document.body.innerHTML = '<div style="padding:60px;font:16px system-ui;color:#cfe">Milo has been removed from this computer. You can close this window and delete the Milo app folder.</div>'; return; }
+    if (kind === 'remove-here') { if (!await confirmBox('Last check: delete Milo’s account, keys and settings from this computer? Project folders stay.')) return; await api('/api/transfer/remove', { method: 'POST', body: { confirm: v.confirm } }); document.body.innerHTML = '<div style="padding:60px;font:16px system-ui;color:#cfe">Milo has been removed from this computer. You can close this window and delete the Milo app folder.</div>'; return; }
     if (kind === 'suggest') { await api('/api/suggestions', { method: 'POST', body: { kind: v.kind, text: v.text, anonymous: !!v.anonymous } }); f.reset(); toast('Sent. Thank you!'); render(true); return; }
     if (kind === 'pulse-stripe') { await api('/api/projects/' + f.dataset.id + '/pulse/stripe', { method: 'POST', body: v }); toast('Stripe connected.'); render(true); return; }
     if (kind === 'mg-add-web' || kind === 'mg-add-local') { await api('/api/migrate', { method: 'POST', body: { ...v, kind: kind === 'mg-add-local' ? 'local' : 'web' } }); f.reset(); toast('Added.'); render(true); return; }
@@ -2213,7 +2244,7 @@ document.addEventListener('submit', async (ev) => {
         const r = await api('/api/chats', { method: 'POST', body: { engine, projectId: v.projectId || null, text } });
         S.tt = null; toast('Chat started. Press Think Tank at the top of the chat when you’re ready to send it.'); location.hash = '/chats/' + r.id; return;
       }
-      if (Number(f.dataset.score || 0) < 45 && !confirmBox('Milo only has a little to go on, so the advice will be more general. Send anyway?')) { if (btn) btn.disabled = false; return; }
+      if (Number(f.dataset.score || 0) < 45 && !await confirmBox('Milo only has a little to go on, so the advice will be more general. Send anyway?')) { if (btn) btn.disabled = false; return; }
       const r = await api('/api/thinktank', { method: 'POST', body: { idea: v.idea, kind: v.kind, title: v.title, projectId: v.projectId, engines: fd.getAll('eng'), answers } });
       S.tt = null; toast('Think Tank sent. Each AI is reviewing it now.'); go('thinktank/' + r.id); return;
     } else if (kind === 'register') {
@@ -2272,7 +2303,7 @@ document.addEventListener('submit', async (ev) => {
     } else if (kind === 'git-link') {
       await api(`/api/projects/${f.dataset.id}/git/link`, { method: 'POST', body: { repo: v.repo, create: !!v.create } }); toast('Linked to GitHub.'); render(true);
     } else if (kind === 'git-push') {
-      if (!confirmBox('Save every change in this project folder and push it to GitHub?')) return;
+      if (!await confirmBox('Save every change in this project folder and push it to GitHub?')) return;
       await api(`/api/projects/${f.dataset.id}/git/push`, { method: 'POST', body: { message: v.message } }); toast('Pushed to GitHub.'); render(true);
     } else if (kind === 'talk-type') {
       const t = String(v.text || '').trim(); if (t) { TK.you = t; TK.state = 'thinking'; talkPaint(); await api('/api/talk', { method: 'POST', body: { type: 'final', text: t, want: REMOTE ? TK.where : undefined } }); f.reset(); }
@@ -2310,7 +2341,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pb-set') { await api('/api/problems/' + d.id, { method: 'POST', body: { status: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'pb-clear') { await api('/api/problems/clear', { method: 'POST' }); render(true); }
     else if (a === 'cam-open') camOpen();
-    else if (a === 'quit-milo') { if (!confirmBox('Quit Milo? Open it again from your desktop or Applications.')) return; await api('/api/quit', { method: 'POST' }); document.body.innerHTML = '<div style="padding:60px;font:16px system-ui;color:#cfe">Milo is closed. Open it again from your desktop, Start menu or Applications.</div>'; }
+    else if (a === 'quit-milo') { if (!await confirmBox('Quit Milo? Open it again from your desktop or Applications.')) return; await api('/api/quit', { method: 'POST' }); document.body.innerHTML = '<div style="padding:60px;font:16px system-ui;color:#cfe">Milo is closed. Open it again from your desktop, Start menu or Applications.</div>'; }
     else if (a === 'power-pick') { S.power = d.v; const sel = document.getElementById('pwp'); if (sel && !sel.querySelector(`option[value="${d.v}"]`).disabled) sel.value = d.v; document.querySelectorAll('[data-act=power-pick]').forEach((x) => x.classList.toggle('pick', x.dataset.v === d.v)); const q = document.getElementById('pwq'); if (q) q.focus(); }
     else if (a === 'conn-cat') { S.connCat = d.v; document.querySelectorAll('[data-act=conn-cat]').forEach((x) => x.classList.toggle('on', x.dataset.v === d.v)); filterConns(); }
     else if (a === 'conn-key') {
@@ -2327,18 +2358,18 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'rec-toggle') recToggle();
     else if (a === 'photo-stop') { await api(`/api/photos/${d.id}/stop`, { method: 'POST' }); toast('Stopping. You’ll see what was found so far.'); }
     else if (a === 'mac-access') { await api('/api/photos/mac-access', { method: 'POST' }); }
-    else if (a === 'tool-del') { if (!confirmBox('Delete this tool and its saved data?')) return; await api('/api/studio/tools/' + d.id, { method: 'DELETE' }); SB.at = 0; await sideRefresh(); if (route()[0] === 'tool') go('studio/tools'); else render(true); }
+    else if (a === 'tool-del') { if (!await confirmBox('Delete this tool and its saved data?')) return; await api('/api/studio/tools/' + d.id, { method: 'DELETE' }); SB.at = 0; await sideRefresh(); if (route()[0] === 'tool') go('studio/tools'); else render(true); }
     else if (a === 'tool-improve') { modal(`<span class="lb okc">CHANGE THIS TOOL</span><form data-form="tool" data-id="${d.id}" class="col" style="gap:10px"><textarea name="description" class="inp" rows="4" placeholder="Add a tax field and a Print button" required></textarea><div class="err" id="formErr"></div><div style="display:flex;gap:8px"><button class="btn">Change it</button><button type="button" class="btn2" data-act="modal-close">Cancel</button></div></form>`); }
     else if (a === 'watch-check') { b.disabled = true; b.textContent = 'Checking…'; const r = await api(`/api/watchers/${d.id}/check`, { method: 'POST' }); toast(r.status || 'Checked.'); render(true); }
     else if (a === 'watch-del') { await api('/api/watchers/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'mini-start') { S.miniStart = d.v; go('minis/new'); }
     else if (a === 'mini-new') { S.miniStart = ''; }
-    else if (a === 'mini-del') { if (!confirmBox('Delete this Mini? Its chats stay.')) return; await api('/api/minis/' + d.id, { method: 'DELETE' }); go('minis'); }
+    else if (a === 'mini-del') { if (!await confirmBox('Delete this Mini? Its chats stay.')) return; await api('/api/minis/' + d.id, { method: 'DELETE' }); go('minis'); }
     else if (a === 'mini-ask') { const r = await api(`/api/minis/${d.id}/chat`, { method: 'POST', body: { text: d.v } }); go('chats/' + r.id); }
     else if (a === 'mem-on') { await api('/api/memory', { method: 'POST', body: { on: d.v === '1' } }); render(true); }
     else if (a === 'mem-del') { await api('/api/memory/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'mem-edit') { const t = await askText('Edit', d.v); if (!t || !t.trim()) return; await api('/api/memory/' + d.id, { method: 'PATCH', body: { text: t } }); render(true); }
-    else if (a === 'mem-clear') { if (!confirmBox('Forget everything in Milo memory? This can’t be undone.')) return; await api('/api/memory/clear', { method: 'POST' }); render(true); }
+    else if (a === 'mem-clear') { if (!await confirmBox('Forget everything in Milo memory? This can’t be undone.')) return; await api('/api/memory/clear', { method: 'POST' }); render(true); }
     else if (a === 'push-on') { try { const { key } = await api('/api/push'); const reg = await navigator.serviceWorker.ready; if ((await Notification.requestPermission()) !== 'granted') { toast('Notifications were blocked. Allow them in this phone’s settings.'); return; } const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) }); await api('/api/push/subscribe', { method: 'POST', body: { sub: sub.toJSON(), name: /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'This device' } }); toast('Notifications are on. Sending a test…'); await api('/api/push/test', { method: 'POST' }); render(true); } catch (e) { toast('Couldn’t turn on notifications: ' + e.message); } }
     else if (a === 'push-off') { await api('/api/push/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'push-test') { const r = await api('/api/push/test', { method: 'POST' }); toast(r.sent ? 'Sent.' : 'No phone got it. Turn notifications on again from the phone.'); }
@@ -2356,9 +2387,9 @@ document.addEventListener('click', async (ev) => {
       <form data-form="remove-here" class="col" style="gap:10px"><div class="field"><label class="lb" for="rmc">TYPE REMOVE TO CONFIRM</label><input id="rmc" name="confirm" class="inp mono" autocomplete="off" required></div><div class="err" id="formErr"></div><div style="display:flex;gap:8px"><button class="btn-danger">Remove Milo from this computer</button><button type="button" class="btn2" data-act="modal-close">Cancel</button></div></form>`);
     }
     else if (a === 'ig-check') { b.disabled = true; await api('/api/integrity/check', { method: 'POST' }); render(true); }
-    else if (a === 'ig-repair') { if (!confirmBox('Reinstall Milo’s official files for this version? Milo restarts. Your projects, chats, keys and settings aren’t touched.')) return; b.disabled = true; b.textContent = 'Repairing…'; await api('/api/integrity/repair', { method: 'POST' }); toast('Repairing. Milo restarts in a moment.'); setTimeout(updWaitBack, 2000); }
+    else if (a === 'ig-repair') { if (!await confirmBox('Reinstall Milo’s official files for this version? Milo restarts. Your projects, chats, keys and settings aren’t touched.')) return; b.disabled = true; b.textContent = 'Repairing…'; await api('/api/integrity/repair', { method: 'POST' }); toast('Repairing. Milo restarts in a moment.'); setTimeout(updWaitBack, 2000); }
     else if (a === 'repo-on') { await api('/api/repos/on', { method: 'POST', body: { full: d.v, on: d.on === '1' } }); toast(d.on === '1' ? 'On. Your AIs can use it.' : 'Off. Your AIs won’t see it.'); render(true); }
-    else if (a === 'repo-improve') { const sel = document.getElementById('improveParent'); if (!sel) { toast('Add a folder in Settings › Files & folders first.'); return; } if (!confirmBox(`Make your own copy of ${d.v} as a project in ${sel.value}? The original isn’t changed.`)) return; b.disabled = true; b.textContent = 'Copying…'; const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: sel.value } }); toast('Your copy is ready. Tell Milo what to change.'); go('project/' + r.id); }
+    else if (a === 'repo-improve') { const sel = document.getElementById('improveParent'); if (!sel) { toast('Add a folder in Settings › Files & folders first.'); return; } if (!await confirmBox(`Make your own copy of ${d.v} as a project in ${sel.value}? The original isn’t changed.`)) return; b.disabled = true; b.textContent = 'Copying…'; const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: sel.value } }); toast('Your copy is ready. Tell Milo what to change.'); go('project/' + r.id); }
     else if (a === 'side-toggle') { SB.collapsed = !SB.collapsed; LS.set('sbCollapsed', SB.collapsed || null); document.querySelector('.shell').classList.toggle('sbcol', SB.collapsed); render(true); }
     else if (a === 'side-menu') { ev.preventDefault(); if (SB.menu) sideMenuClose(); else sideMenu(b); }
     else if (a.startsWith('sm-')) {
@@ -2371,8 +2402,8 @@ document.addEventListener('click', async (ev) => {
       else if (a === 'sm-save') { await api(path, { method: 'PATCH', body: { saved: !(x && x.saved) } }); }
       else if (a === 'sm-open') { go('project/' + id); }
       else if (a === 'sm-tt') { S.tt = { idea: '', projectId: id, title: '' }; go('thinktank/new'); }
-      else if (a === 'sm-del') { if (!confirmBox('Delete this chat? This can’t be undone.')) return; await api(path, { method: 'DELETE' }); if (route()[1] === id) go('chats'); }
-      else if (a === 'sm-archive') { if (!confirmBox('Archive this project? It leaves your lists. Its folder and files stay on your computer.')) return; await api(path, { method: 'DELETE' }); if (route()[1] === id) go('projects'); }
+      else if (a === 'sm-del') { if (!await confirmBox('Delete this chat? This can’t be undone.')) return; await api(path, { method: 'DELETE' }); if (route()[1] === id) go('chats'); }
+      else if (a === 'sm-archive') { if (!await confirmBox('Archive this project? It leaves your lists. Its folder and files stay on your computer.')) return; await api(path, { method: 'DELETE' }); if (route()[1] === id) go('projects'); }
       else if (a === 'sm-project') {
         modal(`<span class="lb">ADD TO A PROJECT</span><span class="muted small">The chat uses that project’s brief and files as background, and shows up with the project.</span><div class="col" style="gap:6px">${SB.projects.length ? SB.projects.map((p) => `<button class="btn2" data-act="sm-proj-pick" data-id="${id}" data-v="${p.id}" style="justify-content:flex-start">${h(p.name)}${x && x.projectId === p.id ? ' ✓' : ''}</button>`).join('') : '<span class="muted small">No projects yet.</span>'}${x && x.projectId ? `<button class="btn-danger" data-act="sm-proj-pick" data-id="${id}" data-v="">Take it out of the project</button>` : ''}</div><div><button class="btn2 sm" data-act="modal-close">Cancel</button></div>`); return;
       }
@@ -2380,20 +2411,20 @@ document.addEventListener('click', async (ev) => {
     }
     else if (a === 'sm-proj-pick') { closeModal(); await api('/api/chats/' + d.id, { method: 'PATCH', body: { projectId: d.v } }); toast(d.v ? 'Added to the project.' : 'Taken out of the project.'); await sideRefresh(); if (route()[0] === 'chats') render(true); }
     else if (a === 'conn-add') { b.disabled = true; b.textContent = 'Connecting…'; const r = await api('/api/connections', { method: 'POST', body: { preset: d.v } }); toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); }
-    else if (a === 'conn-del') { if (!confirmBox(`Disconnect ${d.name} from your AIs?`)) return; await api('/api/connections/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'conn-del') { if (!await confirmBox(`Disconnect ${d.name} from your AIs?`)) return; await api('/api/connections/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'conn-signin') { const r = await api(`/api/connections/${d.id}/signin`, { method: 'POST' }); toast(r.note); }
     else if (a === 'conn-sync') { b.disabled = true; await api('/api/connections/sync', { method: 'POST' }); toast('Done.'); render(true); }
     else if (a === 'tt-from-chat') { const { chat } = await api('/api/chats/' + d.id); S.tt = { idea: chat.messages.filter((m) => !m.pending && !m.error).map((m) => `${m.role === 'you' ? 'Me' : 'AI'}: ${m.text}`).join('\n\n').slice(-20000), projectId: chat.projectId || '', title: chat.title }; go('thinktank/new'); }
     else if (a === 'tt-from-project') { S.tt = { idea: '', projectId: d.id, title: '' }; go('thinktank/new'); }
     else if (a === 'tt-kind') { const f = document.getElementById('ttForm'); S.tt = { ...(S.tt || {}), idea: f.idea.value, title: f.title.value, projectId: f.projectId.value, kind: d.v }; render(true); }
-    else if (a === 'tt-del') { if (!confirmBox('Remove this Think Tank from the list? The files it saved stay on your computer.')) return; await api('/api/thinktank/' + d.id, { method: 'DELETE' }); go('thinktank'); }
+    else if (a === 'tt-del') { if (!await confirmBox('Remove this Think Tank from the list? The files it saved stay on your computer.')) return; await api('/api/thinktank/' + d.id, { method: 'DELETE' }); go('thinktank'); }
     else if (a === 'tt-copy') { const t = document.getElementById('ttRaw'); if (t) { await navigator.clipboard.writeText(t.textContent); toast('Copied.'); } }
     else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }
-    else if (a === 'unpair') { if (!confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
+    else if (a === 'unpair') { if (!await confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
     else if (a === 'switch-pc') { LS.set('active', d.v); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); }
     else if (a === 'always') { await api('/api/always', { method: 'POST', body: { [d.k]: d.v === '1' } }); render(true); }
     else if (a === 'phone-on') { await api('/api/phone', { method: 'POST', body: { enabled: d.v === '1' } }); render(true); if (d.v === '1') setTimeout(() => render(true), 2500); }
-    else if (a === 'phone-reset') { if (!confirmBox('Sign out every paired phone? They\u2019ll need to scan the new QR code.')) return; await api('/api/phone/reset', { method: 'POST' }); toast('All phones signed out. New QR code ready.'); render(true); setTimeout(() => render(true), 2500); }
+    else if (a === 'phone-reset') { if (!await confirmBox('Sign out every paired phone? They\u2019ll need to scan the new QR code.')) return; await api('/api/phone/reset', { method: 'POST' }); toast('All phones signed out. New QR code ready.'); render(true); setTimeout(() => render(true), 2500); }
     else if (a === 'phone-copy') { try { await navigator.clipboard.writeText(d.v); toast('Link copied. Open it on your phone.'); } catch { toast('Couldn\u2019t copy. Select the link and copy it.'); } }
     else if (a === 'ob-use') { const o = S.ob.uses; const i = o.indexOf(d.v); i >= 0 ? o.splice(i, 1) : o.push(d.v); renderOnboarding(); }
     else if (a === 'ob-have') { const o = S.ob.have; const i = o.indexOf(d.v); i >= 0 ? o.splice(i, 1) : o.push(d.v); renderOnboarding(); }
@@ -2432,18 +2463,18 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'mic') toggleMic();
     else if (a === 'chat-new') { const eng = await engineChoices(); const engine = newEngine(eng); if (!engine) { toast('Connect an engine first.'); go('settings/engines'); return; } const r = await api('/api/chats', { method: 'POST', body: { engine } }); go('chats/' + r.id); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
-    else if (a === 'chat-del') { if (!confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
+    else if (a === 'chat-del') { if (!await confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
     else if (a === 'talk-tap') { if (!TK.voiceOk && 'speechSynthesis' in window) { try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); TK.voiceOk = true; } catch {} } talkListen(); }
     else if (a === 'talk-voice') { TK.voiceOk = true; speakHere('Voice is on. I’m listening through your phone.'); talkBeat(); render(true); }
     else if (a === 'talk-where') { TK.where = d.v; talkSave(); render(true); }
     else if (a === 'talk-hands') { TK.hands = b.checked; talkSave(); }
     else if (a === 'routine-toggle') { await api(`/api/projects/${d.p}/routines/${d.r}`, { method: 'PATCH', body: { enabled: d.v === '1' } }); render(true); }
-    else if (a === 'routine-run') { if (!confirmBox('Run this routine now? Every step of the workflow starts fresh.')) return; await api(`/api/projects/${d.p}/routines/${d.r}/run`, { method: 'POST' }); toast('Routine started.'); render(true); }
-    else if (a === 'routine-del') { if (!confirmBox('Delete this routine? The workflow itself stays.')) return; await api(`/api/projects/${d.p}/routines/${d.r}`, { method: 'DELETE' }); render(true); }
+    else if (a === 'routine-run') { if (!await confirmBox('Run this routine now? Every step of the workflow starts fresh.')) return; await api(`/api/projects/${d.p}/routines/${d.r}/run`, { method: 'POST' }); toast('Routine started.'); render(true); }
+    else if (a === 'routine-del') { if (!await confirmBox('Delete this routine? The workflow itself stays.')) return; await api(`/api/projects/${d.p}/routines/${d.r}`, { method: 'DELETE' }); render(true); }
     else if (a === 'sync-proj') { await api(`/api/projects/${d.id}/sync`, { method: 'POST', body: { on: d.v === '1' } }); toast(d.v === '1' ? 'Sync on. Saving the first checkpoint…' : 'Sync off for this project.'); setTimeout(() => render(true), 1200); }
     else if (a === 'sync-push') { await api(`/api/projects/${d.id}/sync`, { method: 'POST', body: { pushCode: b.checked } }); toast(b.checked ? 'Code will be pushed at each checkpoint.' : 'Code won’t be pushed.'); }
     else if (a === 'sync-now') { b.disabled = true; await api(`/api/projects/${d.id}/sync/now`, { method: 'POST' }); toast('Checkpoint saved to Drive.'); render(true); }
-    else if (a === 'sync-release') { if (!confirmBox('Hand this project off? Milo saves a final checkpoint and pauses the project on this computer. Then continue it on the other computer.')) return; b.disabled = true; await api(`/api/projects/${d.id}/sync/release`, { method: 'POST' }); toast('Handed off. Continue it on your other computer.'); render(true); }
+    else if (a === 'sync-release') { if (!await confirmBox('Hand this project off? Milo saves a final checkpoint and pauses the project on this computer. Then continue it on the other computer.')) return; b.disabled = true; await api(`/api/projects/${d.id}/sync/release`, { method: 'POST' }); toast('Handed off. Continue it on your other computer.'); render(true); }
     else if (a === 'sync-use') { await api('/api/sync/setup', { method: 'POST', body: { folder: d.path } }); toast('Sync folder set.'); render(true); }
     else if (a === 'sync-auto') { await api('/api/sync/auto', { method: 'POST', body: { on: d.v === '1' } }); render(true); }
     else if (a === 'sync-continue') {
@@ -2451,16 +2482,16 @@ document.addEventListener('click', async (ev) => {
       b.disabled = true;
       let r = await api('/api/sync/continue', { method: 'POST', body });
       if (r.needForce) {
-        if (!confirmBox(`${r.holder} is still driving this project (last seen ${ago(r.at)}). Take it over here? The other computer will stop running it.`)) { b.disabled = false; return; }
+        if (!await confirmBox(`${r.holder} is still driving this project (last seen ${ago(r.at)}). Take it over here? The other computer will stop running it.`)) { b.disabled = false; return; }
         r = await api('/api/sync/continue', { method: 'POST', body: { ...body, force: true } });
       }
       toast('Continued here from the last checkpoint.'); go('project/' + r.id);
     }
     else if (a === 'proj-auto') { await api('/api/projects/' + d.id, { method: 'PATCH', body: { auto: d.v === '1' } }); render(true); }
-    else if (a === 'proj-archive') { if (!confirmBox('Remove this project from Milo? Its folder and files stay on your computer.')) return; await api('/api/projects/' + d.id, { method: 'DELETE' }); go('projects'); }
+    else if (a === 'proj-archive') { if (!await confirmBox('Remove this project from Milo? Its folder and files stay on your computer.')) return; await api('/api/projects/' + d.id, { method: 'DELETE' }); go('projects'); }
     else if (a === 'task-run') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); toast(`${d.t} started.`); render(true); }
     else if (a === 'task-done') { await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'PATCH', body: { status: 'done' } }); render(true); }
-    else if (a === 'task-del') { if (!confirmBox(`Delete ${d.t}?`)) return; await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'DELETE' }); render(true); }
+    else if (a === 'task-del') { if (!await confirmBox(`Delete ${d.t}?`)) return; await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'DELETE' }); render(true); }
     else if (a === 'handbook') { const eng = document.getElementById('te'); await api(`/api/projects/${d.id}/handbook`, { method: 'POST', body: { engine: eng ? eng.value : 'claude' } }); toast('Handbook task started.'); render(true); }
     else if (a === 'open-folder') { await api('/api/open', { method: 'POST', body: { path: d.path } }); if (REMOTE) toast('Opened on your computer.'); }
     else if (a === 'run-stop') { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); render(true); }
@@ -2471,42 +2502,42 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'buddy-install') { try { await api('/api/buddy/install', { method: 'POST' }); BD.job = { msg: 'Getting the desktop orb (about 100 MB, once)…' }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'buddy-on') { try { await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); } catch (e) { toast(e.message); } }
     else if (a === 'pulse-read') { b.disabled = true; const r = await api('/api/projects/' + d.id + '/pulse/read', { method: 'POST' }).catch((e) => ({ error: e.message })); if (r.error) toast(r.error); render(true); }
-    else if (a === 'pulse-newkey') { if (!confirm('Make a new key? The old one stops working, so you’ll need to update MILO_PULSE_KEY on the host.')) return; const r = await api('/api/projects/' + d.id + '/pulse', { method: 'POST', body: { newKey: true } }); PL.key = r.key; PL.pid = d.id; render(true); }
-    else if (a === 'pulse-off') { if (!confirm('Switch off Milo Pulse for this project? Milo stops reading its numbers.')) return; await api('/api/projects/' + d.id + '/pulse', { method: 'DELETE' }); PL.key = ''; render(true); }
+    else if (a === 'pulse-newkey') { if (!await confirmBox('Make a new key? The old one stops working, so you’ll need to update MILO_PULSE_KEY on the host.')) return; const r = await api('/api/projects/' + d.id + '/pulse', { method: 'POST', body: { newKey: true } }); PL.key = r.key; PL.pid = d.id; render(true); }
+    else if (a === 'pulse-off') { if (!await confirmBox('Switch off Milo Pulse for this project? Milo stops reading its numbers.')) return; await api('/api/projects/' + d.id + '/pulse', { method: 'DELETE' }); PL.key = ''; render(true); }
     else if (a === 'pulse-stripe-off') { await api('/api/projects/' + d.id + '/pulse/stripe', { method: 'POST', body: { key: '' } }); render(true); }
     else if (a === 'copy-text') { try { await navigator.clipboard.writeText(d.v); toast('Copied.'); } catch { toast('Select it and copy.'); } }
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'voice-try') speakHere('Hi, I’m ' + sysName() + '. This is how I’ll sound when I talk to you.');
-    else if (a === 'mg') { if (d.step === 'project' && !confirm('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
+    else if (a === 'mg') { if (d.step === 'project' && !await confirmBox('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
     else if (a === 'mg-more-done') { MG.more = ''; render(true); }
     else if (a === 'mg-copy') { const pre = b.parentElement.querySelector('pre'); try { await navigator.clipboard.writeText(pre.textContent); toast('Copied. Paste it into the old chat.'); } catch { toast('Select the text and copy it.'); } }
-    else if (a === 'mg-del') { if (!confirm('Take this project off the list? Nothing is deleted: any project already made stays in Milo.')) return; await api('/api/migrate/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'mg-del') { if (!await confirmBox('Take this project off the list? Nothing is deleted: any project already made stays in Milo.')) return; await api('/api/migrate/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'mg-add-found') { const f = (MG.found || []).filter((x) => !x.queued)[+d.i]; try { await api('/api/migrate', { method: 'POST', body: { kind: 'local', path: f.path, name: f.name, tools: f.tools } }); f.queued = true; toast(`Added ${f.name}.`); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'mg-gh-keep') { b.disabled = true; try { await api('/api/migrate/' + d.id + '/github', { method: 'POST', body: { keep: true } }); } catch (e) { toast(e.message); } render(true); }
     else if (a === 'cloud-preset') { CL.preset = d.v; render(true); }
-    else if (a === 'cloud-del') { if (!confirm('Remove this cloud AI from Milo? The server itself keeps running until you stop it on the provider’s site.')) return; await api('/api/cloud/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
+    else if (a === 'cloud-del') { if (!await confirmBox('Remove this cloud AI from Milo? The server itself keeps running until you stop it on the provider’s site.')) return; await api('/api/cloud/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'upd-later') { UP.hide = UP.s.latest; try { localStorage.setItem('milo-upd-hide', UP.hide); } catch {} updPaint(); }
     else if (a === 'upd-notes') modal(`<h2 class="h2">What’s new in Milo ${h(UP.s.latest)}</h2>${updNotesHtml(UP.s)}<p class="muted small">Your projects, chats, keys and settings stay as they are. Milo backs up the current version first, so you can go back.</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn2" data-act="modal-close">Close</button><button class="btn" data-act="upd-go">Update now</button></div>`);
-    else if (a === 'upd-go') { if (!confirm(`Update Milo to ${UP.s.latest}? Milo backs up this version first, swaps in the new app files and restarts. Your projects, chats, keys and settings aren’t touched.`)) return; closeModal(); UP.s.busy = true; UP.s.step = 'Starting the update…'; updPaint(); try { await api('/api/update/apply', { method: 'POST' }); } catch (e) { UP.s.busy = false; UP.s.error = e.message; updPaint(); toast(e.message); } }
+    else if (a === 'upd-go') { if (!await confirmBox(`Update Milo to ${UP.s.latest}? Milo backs up this version first, swaps in the new app files and restarts. Your projects, chats, keys and settings aren’t touched.`)) return; closeModal(); UP.s.busy = true; UP.s.step = 'Starting the update…'; updPaint(); try { await api('/api/update/apply', { method: 'POST' }); } catch (e) { UP.s.busy = false; UP.s.error = e.message; updPaint(); toast(e.message); } }
     else if (a === 'upd-check') { b.disabled = true; try { UP.s = await api('/api/update/check', { method: 'POST' }); UP.hide = ''; toast(UP.s.latest ? `Milo ${UP.s.latest} is ready.` : UP.s.error ? UP.s.error : 'You have the newest version.'); render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'upd-back') { if (!confirm('Go back to the version you had before the last update? Milo restarts.')) return; try { await api('/api/update/rollback', { method: 'POST' }); UP.s = { ...(UP.s || {}), busy: true, step: 'Going back…' }; updPaint(); setTimeout(updWaitBack, 2500); } catch (e) { toast(e.message); } }
+    else if (a === 'upd-back') { if (!await confirmBox('Go back to the version you had before the last update? Milo restarts.')) return; try { await api('/api/update/rollback', { method: 'POST' }); UP.s = { ...(UP.s || {}), busy: true, step: 'Going back…' }; updPaint(); setTimeout(updWaitBack, 2500); } catch (e) { toast(e.message); } }
     else if (a === 'local-pull' || a === 'local-team') { b.disabled = true; try { await api(a === 'local-pull' ? '/api/local/pull' : '/api/local/team', { method: 'POST', body: a === 'local-pull' ? { model: d.v } : { id: d.v } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; render(true); } catch (e) { toast(e.message); b.disabled = false; } }
     else if (a === 'starter-pick') { ST.pick = d.v; starterPaint(); }
     else if (a === 'eng-refresh') { b.disabled = true; b.textContent = 'Checking…'; S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); const n = ['claude', 'codex', 'gemini', 'agy'].filter((k) => S.cache.eng.cli[k] && S.cache.eng.cli[k].installed).length; toast(n ? `Checked: ${n} AI agent${n === 1 ? '' : 's'} on this computer.` : 'Checked: none of these are on this computer yet. Press Connect to add one.'); render(true); }
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
-    else if (a === 'key-del') { if (!confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
+    else if (a === 'key-del') { if (!await confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'tool-install') { if (b.dataset.su) S.suConnect = d.v; const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }
     else if (a === 'tool-login') { const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
     else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
-    else if (a === 'repo-remove') { if (!confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
-    else if (a === 'repo-forget') { if (!confirmBox(`Take ${d.v} off your list${''}? Its downloaded copy is deleted too.`)) return; await api('/api/repos/forget', { method: 'POST', body: { full: d.v } }); render(true); }
+    else if (a === 'repo-remove') { if (!await confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
+    else if (a === 'repo-forget') { if (!await confirmBox(`Take ${d.v} off your list${''}? Its downloaded copy is deleted too.`)) return; await api('/api/repos/forget', { method: 'POST', body: { full: d.v } }); render(true); }
     else if (a === 'tab-new') { ev.preventDefault(); const name = await askText('Name your new board', 'Morning brief'); if (!name) return; const r = await api('/api/boards', { method: 'POST', body: { name, icon: '\u25c6' } }); await loadBoards(); go('tab/' + r.id); }
     else if (a === 'tab-edit') { S.tabEdit = !S.tabEdit; render(true); }
-    else if (a === 'tab-del') { if (!confirmBox(`Delete the board "${S.board.name}" and everything on it?`)) return; await api('/api/boards/' + S.board.id, { method: 'DELETE' }); S.tabEdit = false; await loadBoards(); go('home'); }
+    else if (a === 'tab-del') { if (!await confirmBox(`Delete the board "${S.board.name}" and everything on it?`)) return; await api('/api/boards/' + S.board.id, { method: 'DELETE' }); S.tabEdit = false; await loadBoards(); go('home'); }
     else if (a === 'w-add') { try { S.cache.projList = (await api('/api/projects')).projects; } catch {} S.wEdit = { type: 'stat', size: 's', cfg: {} }; render(true); }
     else if (a === 'w-edit') { try { S.cache.projList = (await api('/api/projects')).projects; } catch {} S.wEdit = JSON.parse(JSON.stringify(S.board.widgets.find((x) => x.id === d.w))); render(true); }
     else if (a === 'w-cancel') { S.wEdit = null; render(true); }
-    else if (a === 'w-del') { if (!confirmBox('Remove this widget?')) return; await saveWidgets(S.board.widgets.filter((x) => x.id !== d.w)); render(true); }
+    else if (a === 'w-del') { if (!await confirmBox('Remove this widget?')) return; await saveWidgets(S.board.widgets.filter((x) => x.id !== d.w)); render(true); }
     else if (a === 'w-move') { const ws = [...S.board.widgets]; const i = ws.findIndex((x) => x.id === d.w); const j = i + Number(d.v); if (j < 0 || j >= ws.length) return; [ws[i], ws[j]] = [ws[j], ws[i]]; await saveWidgets(ws); render(true); }
     else if (a === 'w-size') { const ws = S.board.widgets.map((x) => x.id === d.w ? { ...x, size: { s: 'm', m: 'l', l: 's' }[x.size] } : x); await saveWidgets(ws); render(true); }
     else if (a === 'w-check') { const ws = S.board.widgets.map((x) => x.id === d.w ? { ...x, cfg: { ...x.cfg, items: x.cfg.items.map((it, k) => k === Number(d.k) ? { ...it, done: b.checked } : it) } } : x); S.board.widgets = ws; await saveWidgets(ws); }
@@ -2523,8 +2554,8 @@ document.addEventListener('click', async (ev) => {
       const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: chosen } }); toast('Ready. It\u2019s a project now.'); go('project/' + r.id);
     }
     else if (a === 'custom-add') { await api('/api/engines/custom', { method: 'POST', body: { name: d.n, template: d.v } }); S.cache.eng = null; toast(`${d.n} added.`); render(true); }
-    else if (a === 'custom-del') { if (!confirmBox('Remove this engine? Tasks that use it will need another engine.')) return; await api('/api/engines/custom/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
-    else if (a === 'control-on') { if (d.v === '1' && !confirmBox('Turn on computer control? Tasks you allow will be able to use the screen, mouse and keyboard on this computer.')) return; await api('/api/control', { method: 'POST', body: { enabled: d.v === '1' } }); S.cache.eng = null; render(true); }
+    else if (a === 'custom-del') { if (!await confirmBox('Remove this engine? Tasks that use it will need another engine.')) return; await api('/api/engines/custom/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
+    else if (a === 'control-on') { if (d.v === '1' && !await confirmBox('Turn on computer control? Tasks you allow will be able to use the screen, mouse and keyboard on this computer.')) return; await api('/api/control', { method: 'POST', body: { enabled: d.v === '1' } }); S.cache.eng = null; render(true); }
     else if (a === 'control-setup') { await api('/api/control/setup', { method: 'POST' }); toast('Installing. This takes a minute.'); render(true); const tick = setInterval(async () => { if (route()[1] !== 'control') return clearInterval(tick); const c = await api('/api/control'); if (!c.busy) { clearInterval(tick); S.cache.eng = null; } render(true); }, 2500); }
     else if (a === 'pull') { b.disabled = true; await api('/api/local/pull', { method: 'POST', body: { model: d.v } }); toast('Download started. You can keep using the app.'); }
     else if (a === 'folder-del') { await api('/api/folders/' + d.id, { method: 'DELETE' }); render(true); }
@@ -2532,12 +2563,12 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'theme') { setTheme(d.v); const r = await api('/api/profile', { method: 'POST', body: { prefs: { theme: d.v } } }); S.user = r.user; render(true); }
     else if (a === 'guard') { await api('/api/admin/settings', { method: 'POST', body: { guard: { [d.k]: d.v === '1' } } }); render(true); }
     else if (a === 'feature') { await api('/api/admin/settings', { method: 'POST', body: { features: { [d.k]: d.v === '1' } } }); S.meta.features[d.k] = d.v === '1'; render(true); }
-    else if (a === 'delete-account') { if (!confirmBox('Delete your account? This can’t be undone. Your project folders stay on your computer.')) return; await api('/api/account', { method: 'DELETE' }); S.user = null; location.hash = '/'; boot(); }
+    else if (a === 'delete-account') { if (!await confirmBox('Delete your account? This can’t be undone. Your project folders stay on your computer.')) return; await api('/api/account', { method: 'DELETE' }); S.user = null; location.hash = '/'; boot(); }
     else if (a === 'admin-reg') { await api('/api/admin/settings', { method: 'POST', body: { registration: d.v } }); S.meta.registration = d.v; render(true); }
     else if (a === 'admin-invite') { const r = await api('/api/admin/invites', { method: 'POST', body: {} }); toast('Invite code: ' + r.code); render(true); }
     else if (a === 'admin-uninvite') { await api('/api/admin/invites/' + d.v, { method: 'DELETE' }); render(true); }
     else if (a === 'admin-disable') { await api('/api/admin/users/' + d.id, { method: 'PATCH', body: { disabled: d.v === '1' } }); render(true); }
-    else if (a === 'admin-remove') { if (!confirmBox('Remove this user? Their keys and chats are deleted. Their project folders stay on this computer.')) return; await api('/api/admin/users/' + d.id, { method: 'DELETE' }); render(true); }
+    else if (a === 'admin-remove') { if (!await confirmBox('Remove this user? Their keys and chats are deleted. Their project folders stay on this computer.')) return; await api('/api/admin/users/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'admin-open-data') { await api('/api/admin/open-data', { method: 'POST' }); }
   } catch (e) { toast(e.message); }
 });
@@ -2568,7 +2599,21 @@ document.addEventListener('change', async (ev) => {
   } catch (e) { toast(e.message); render(true); }
 });
 
-function confirmBox(text) { return window.confirm(text); }
+window.confirmBox = (...a) => confirmBox(...a);
+// Milo's own yes/no pop-up (in place of the plain system box). Resolves true or false.
+function confirmBox(text, opts = {}) {
+  return new Promise((done) => {
+    const danger = /\b(delete|remove|erase|wipe|turn off|stop|forget|disconnect|replace)\b/i.test(text);
+    const yes = opts.yes || (/^update/i.test(text) ? 'Update' : danger ? 'Yes, do it' : 'OK');
+    const [first, ...rest] = String(text).split(/(?<=[.?!])\s+/);
+    modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">${h(opts.title || first)}</h2></div>
+      ${opts.title ? `<p class="cf-body">${h(text)}</p>` : rest.length ? `<p class="cf-body">${h(rest.join(' '))}</p>` : ''}
+      <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn2" data-act="modal-close">${h(opts.no || 'Cancel')}</button><button class="btn${danger ? ' danger' : ''}" id="cfYes">${h(yes)}</button></div>`);
+    const d = document.getElementById('mdl'); d.classList.add('cf'); let val = false;
+    const y = document.getElementById('cfYes'); y.addEventListener('click', () => { val = true; closeModal(); }); setTimeout(() => y.focus(), 30);
+    d.addEventListener('close', () => done(val));
+  });
+}
 // Asks for a bit of text in Milo's own pop-up (the browser's built-in prompt doesn't exist in Milo's app window).
 function askText(title, def = '', choices) {
   return new Promise((done) => {

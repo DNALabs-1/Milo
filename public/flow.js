@@ -271,7 +271,7 @@ export function mountFlow() {
       else if (a === 'step-run') { await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}/run`, { method: 'POST' }); ctx.toast('Started.'); ctx.render(true); }
       else if (a === 'step-done') { await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}`, { method: 'PATCH', body: { status: 'done' } }); ctx.render(true); }
       else if (a === 'step-back') { await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}`, { method: 'PATCH', body: { status: 'todo' } }); ctx.render(true); }
-      else if (a === 'step-del') { if (!window.confirm('Delete this step? Its connections are removed too. Files it already made stay in the project folder.')) return; s.sel = null; await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}`, { method: 'DELETE' }); ctx.render(true); }
+      else if (a === 'step-del') { if (!await (window.confirmBox || window.confirm)('Delete this step? Its connections are removed too. Files it already made stay in the project folder.')) return; s.sel = null; await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}`, { method: 'DELETE' }); ctx.render(true); }
       else if (a === 'icon') { root.querySelectorAll('[data-wf=icon]').forEach((x) => x.classList.toggle('on', x === b)); }
     } catch (err) { ctx.toast(err.message); b.disabled = false; }
   });
