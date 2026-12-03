@@ -1,5 +1,5 @@
 // What Milo's pages may ask of the Milo app: only the computer's own permission screens and settings.
-// Also draws Milo's dark title bar at the top of the window.
+// Inside a tab, it also tells the tab strip what this screen is showing.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('miloDesktop', {
   status: () => ipcRenderer.invoke('desk:status'),
@@ -7,12 +7,27 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   askMic: () => ipcRenderer.invoke('desk:mic'),
   askControl: () => ipcRenderer.invoke('desk:control'),
   reveal: () => ipcRenderer.invoke('desk:reveal'),
-  notify: (t, b) => ipcRenderer.invoke('desk:notify', t, b)
+  notify: (t, b) => ipcRenderer.invoke('desk:notify', t, b),
+  newTab: (hash) => ipcRenderer.send('tab:new', typeof hash === 'string' && hash.startsWith('#/') ? hash.slice(0, 300) : '#/home')
 });
+let inTab = false; try { inTab = ipcRenderer.sendSync('tab:is'); } catch {}
 window.addEventListener('DOMContentLoaded', () => {
-  if (window.top !== window || document.getElementById('miloTitlebar')) return;
-  const root = document.documentElement; root.classList.add('tb'); if (process.platform === 'darwin') root.classList.add('mac');
-  const bar = document.createElement('div'); bar.id = 'miloTitlebar';
-  if (process.platform !== 'darwin') { const i = document.createElement('img'); i.src = '/icon.svg'; i.alt = ''; bar.appendChild(i); const t = document.createElement('span'); t.textContent = 'Milo'; bar.appendChild(t); }
-  document.body.prepend(bar);
+  if (window.top !== window) return;
+  document.documentElement.classList.add('desk');
+  if (!inTab) return;
+  let last = '', timer = 0;
+  const tell = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const h = document.querySelector('.su-head h1, .setbody .seth, main h1, main .h1, .landing h1');
+      let title = h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
+      const set = document.querySelector('.setnav'); if (set && title) title = 'Settings · ' + title;
+      if (!title) { const NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'Help', setup: 'Setup', tab: 'Board' }; title = NAMES[(location.hash.replace(/^#\/?/, '').split('/')[0]) || 'home'] || 'Milo'; }
+      const msg = title + '|' + location.hash;
+      if (msg !== last) { last = msg; ipcRenderer.send('tab:info', { title, hash: location.hash || '#/home' }); }
+    }, 250);
+  };
+  addEventListener('hashchange', tell);
+  new MutationObserver(tell).observe(document.body, { childList: true, subtree: true });
+  tell();
 });

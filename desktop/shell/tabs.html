@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Milo tabs</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: file:">
+<style>
+:root{--a:#5CFFE0;--b:#4CC9F0;--ink:#D6F5F1;--mut:#7FB5AE}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#04080B;overflow:hidden;font:500 12.5px Inter,-apple-system,"Segoe UI",system-ui,sans-serif;color:var(--mut);-webkit-user-select:none;user-select:none}
+.bar{display:flex;align-items:flex-end;height:100%;padding:0 150px 0 10px;gap:2px;-webkit-app-region:drag;border-bottom:1px solid rgba(92,255,224,.10)}
+body.mac .bar{padding:0 12px 0 84px}
+.logo{display:flex;align-items:center;gap:7px;height:100%;padding:0 10px 0 4px;color:#B5D9D4;font-weight:600;letter-spacing:.02em}
+body.mac .logo{display:none}
+.dot{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#F2FFFC 0%,var(--a) 35%,#1d6f80 80%);box-shadow:0 0 8px rgba(92,255,224,.6);flex:none}
+.tabs{display:flex;align-items:flex-end;gap:2px;min-width:0;flex:0 1 auto;height:100%;overflow:hidden}
+.tabs .tab{flex:0 1 200px;width:200px}
+.tab{-webkit-app-region:no-drag;position:relative;display:flex;align-items:center;gap:8px;height:31px;padding:0 8px 0 12px;min-width:84px;max-width:220px;flex:1 1 220px;border-radius:10px 10px 0 0;cursor:default;color:var(--mut);transition:background .12s,color .12s}
+.tab:hover{background:rgba(92,255,224,.05);color:var(--ink)}
+.tab.on{background:#0A161C;color:#E9FFFB;box-shadow:inset 0 2px 0 var(--a),0 0 0 1px rgba(92,255,224,.10)}
+.tab .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab .x{-webkit-app-region:no-drag;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;flex:none;opacity:0;color:var(--mut);border:0;background:transparent;font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.tab:hover .x,.tab.on .x{opacity:1}.tab .x:hover{background:rgba(92,255,224,.12);color:#E9FFFB}
+.tab.busy .dot{animation:pulse 1s ease-in-out infinite}
+.add{-webkit-app-region:no-drag;width:30px;height:28px;margin:0 0 2px 4px;border-radius:8px;border:0;background:transparent;color:var(--mut);font-size:18px;line-height:1;cursor:pointer;flex:none}
+.add:hover{background:rgba(92,255,224,.10);color:#E9FFFB}
+.tab+.tab:not(.on)::before{content:"";position:absolute;left:-1px;top:9px;bottom:9px;width:1px;background:rgba(127,181,174,.18)}
+.tab.on+.tab::before{display:none}
+@keyframes pulse{50%{opacity:.45}}
+</style></head>
+<body>
+<div class="bar" id="bar"><span class="logo"><span class="dot"></span>Milo</span><div class="tabs" id="tabs"></div><button class="add" id="add" title="New tab (Ctrl+T)" aria-label="New tab">+</button></div>
+<script>
+const $t = document.getElementById('tabs');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+window.tabsApi.on((m) => {
+  document.body.classList.toggle('mac', !!m.mac);
+  $t.innerHTML = m.tabs.map((t) => `<div class="tab${t.id === m.active ? ' on' : ''}${t.loading ? ' busy' : ''}" data-id="${t.id}" title="${esc(t.title)}"><span class="dot"></span><span class="t">${esc(t.title)}</span><button class="x" data-x="${t.id}" title="Close tab" aria-label="Close ${esc(t.title)}">×</button></div>`).join('');
+});
+$t.addEventListener('mousedown', (e) => {
+  const x = e.target.closest('[data-x]'); const tab = e.target.closest('.tab'); if (!tab) return;
+  if (e.button === 1 || x) { e.preventDefault(); window.tabsApi.close(Number(tab.dataset.id)); return; }
+  if (e.button === 0) window.tabsApi.select(Number(tab.dataset.id));
+});
+$t.addEventListener('contextmenu', (e) => { const tab = e.target.closest('.tab'); if (tab) { e.preventDefault(); window.tabsApi.menu(Number(tab.dataset.id)); } });
+document.getElementById('add').onclick = () => window.tabsApi.newTab();
+document.getElementById('bar').addEventListener('dblclick', (e) => { if (!e.target.closest('.tab,.add')) window.tabsApi.max(); });
+</script>
+</body></html>

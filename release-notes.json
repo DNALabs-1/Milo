@@ -111,5 +111,14 @@
     "Setup shows every kind of AI: agents that use your plan, any AI with an API key (ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek and more), and Milo's free AI on your computer.",
     "Milo now finds the Claude Code that comes with the Claude desktop app.",
     "Check again now tells you what it found."
+  ],
+  "1.9.0": [
+    "Tabs: open several Milo screens in one window, like a browser. Press + or Ctrl+T for a new tab, Ctrl+W to close, Ctrl+Tab to switch. Right-click a tab for more. Your tabs come back next time. Any chat or project can open in a new tab from its ⋯ menu.",
+    "My tabs are now called Boards: your own pages of numbers, charts, daily reports and notes.",
+    "Settings is organized like a normal app: a short list on the left in five groups, one section at a time on the right.",
+    "New Milo-styled dropdowns everywhere.",
+    "Sidebar: drag its edge to make it wider or narrower (drag it small to close it, double-click the edge to open or close). Cleaner closed look and New chat / New project buttons that fit.",
+    "Milo-styled scrollbars.",
+    "Fixed: renaming, editing memory and new boards didn't work in Milo's app window."
   ]
 }

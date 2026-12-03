@@ -30,6 +30,7 @@ function engLabel(id) {
 const ENG = new Proxy({}, { get: (_, k) => engLabel(k) });
 const KIND = { agent: 'On this computer (can edit files and run things)', cli: 'Other command-line AIs', local: 'Local models (free, on this computer)', key: 'By API key (writes answers into files)' };
 function engOptions(list, sel) {
+  if (!list || !list.length) return '<option value="">No AI connected yet</option>';
   const groups = {};
   for (const e of list) (groups[e.kind] = groups[e.kind] || []).push(e);
   return Object.keys(KIND).filter((k) => groups[k]).map((k) => `<optgroup label="${h(KIND[k])}">${groups[k].map((e) => `<option value="${h(e.id)}" ${e.id === sel ? 'selected' : ''}>${h(e.name)}</option>`).join('')}</optgroup>`).join('');
@@ -287,6 +288,23 @@ async function render(soft) {
 }
 
 // ---------- sidebar: collapse, pinned and recent chats, the ⋯ menu ----------
+// sidebar width: drag the edge to resize; drag it small to close it, drag a closed one out to open it
+const SBW = () => { const w = Number(LS.get('sbWidth')) || 260; return Math.max(220, Math.min(420, w)); };
+document.documentElement.style.setProperty('--sbw', SBW() + 'px');
+document.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest && e.target.closest('[data-grip]'); if (!g) return;
+  e.preventDefault(); const x0 = e.clientX, nav = document.getElementById('sideNav'); const w0 = nav.getBoundingClientRect().width; let moved = false;
+  document.body.classList.add('sbdrag');
+  const mv = (ev) => {
+    const w = w0 + ev.clientX - x0; if (Math.abs(ev.clientX - x0) > 3) moved = true;
+    if (SB.collapsed) { if (w > 150) { SB.collapsed = false; LS.set('sbCollapsed', null); document.querySelector('.shell').classList.remove('sbcol'); } else return; }
+    if (w < 150) { SB.collapsed = true; LS.set('sbCollapsed', true); document.querySelector('.shell').classList.add('sbcol'); return; }
+    const c = Math.max(220, Math.min(420, w)); document.documentElement.style.setProperty('--sbw', c + 'px'); LS.set('sbWidth', c);
+  };
+  const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.body.classList.remove('sbdrag'); if (moved) render(true); };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+});
+document.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('[data-grip]')) { const t = document.querySelector('[data-act=side-toggle]'); if (t) t.click(); } });
 const SB = { collapsed: !!LS.get('sbCollapsed'), chats: [], projects: [], at: 0, problems: 0, menu: null };
 async function sideLoad(force) {
   if (!force && Date.now() - SB.at < 8000) return;
@@ -308,7 +326,7 @@ function sideMenu(btn) {
   const x = k === 'chat' ? SB.chats.find((c) => c.id === id) : SB.projects.find((p) => p.id === id); if (!x) return;
   const it = (act, icon, label, danger) => `<button type="button" role="menuitem" data-act="${act}" data-k="${k}" data-id="${id}" class="${danger ? 'smdanger' : ''}">${svg(icon)}<span>${label}</span></button>`;
   const m = document.createElement('div'); m.className = 'smenu pn'; m.id = 'sMenu'; m.setAttribute('role', 'menu');
-  m.innerHTML = [it('sm-usage', ICON.usage, 'Usage report'), it('sm-pin', 'M12 17v5M8 3h8l-1 6 3 4H6l3-4z', x.pinned ? 'Unpin' : 'Pin'),
+  m.innerHTML = [...(window.miloDesktop && window.miloDesktop.newTab ? [it('sm-newtab', 'M4 6h16v12H4zM4 10h16', 'Open in new tab')] : []), it('sm-usage', ICON.usage, 'Usage report'), it('sm-pin', 'M12 17v5M8 3h8l-1 6 3 4H6l3-4z', x.pinned ? 'Unpin' : 'Pin'),
     k === 'chat' ? it('sm-project', ICON.projects, x.projectId ? 'Move to another project' : 'Add to project') : it('sm-open', ICON.projects, 'Open project'),
     it('sm-rename', 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', 'Rename'),
     k === 'chat' ? it('sm-save', 'M5 3h11l3 3v15H5zM8 3v6h8', x.saved ? 'Unsave' : 'Save chat') : it('sm-tt', ICON.thinktank, 'Send to Think Tank'),
@@ -340,11 +358,12 @@ function shell(view, inner) {
   return `<div class="shell${col ? ' sbcol' : ''}">
 <nav class="side pn" aria-label="Main" id="sideNav">
   <div class="brand">${orb(col ? 30 : 40, true)}<div class="brandtx"><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.meta && S.meta.owner && S.user.role === 'admin' ? 'OWNER · ADMIN' : S.user.role === 'admin' ? 'ADMIN' : 'AI DASHBOARD'}</div></div><button type="button" class="sbtog" data-act="side-toggle" aria-label="${col ? 'Expand the sidebar' : 'Hide the sidebar'}" title="${col ? 'Expand sidebar' : 'Hide sidebar'}">${svg('M4 4h16v16H4zM9 4v16' + (col ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'))}</button></div>
-  <div class="sbnew"><button type="button" data-act="chat-new" class="btn sm" title="New chat">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><a href="#/projects/new" class="btn2 sm" title="New project">${svg(ICON.projects)}<span>New project</span></a></div>
+  <div class="sbnew"><button type="button" data-act="chat-new" class="btn sm sbchat" title="New chat">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><a href="#/projects/new" class="btn2 sm sbproj" title="New project" aria-label="New project">${svg(ICON.projects)}<span class="pl">Project</span></a></div>
   <div class="navlist">${items.map(([k, l]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`).join('')}
-  <span class="navsec lb">MY TABS</span>${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}${(SB.tools || []).filter((t) => t.status !== 'failed').map((t) => `<a href="#/tool/${t.id}" class="mytab${view === 'tool' && route()[1] === t.id ? ' on' : ''}" title="${h(t.name)}"><span class="tabico" aria-hidden="true">${h(t.icon)}</span><span>${h(t.name)}</span></a>`).join('')}<a href="#" data-act="tab-new" class="mytab add" title="New tab"><span class="tabico" aria-hidden="true">+</span><span>New tab</span></a></div>
+  <span class="navsec lb">BOARDS</span>${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}${(SB.tools || []).filter((t) => t.status !== 'failed').map((t) => `<a href="#/tool/${t.id}" class="mytab${view === 'tool' && route()[1] === t.id ? ' on' : ''}" title="${h(t.name)}"><span class="tabico" aria-hidden="true">${h(t.icon)}</span><span>${h(t.name)}</span></a>`).join('')}<a href="#" data-act="tab-new" class="mytab add" title="New board"><span class="tabico" aria-hidden="true">+</span><span>New board</span></a></div>
   <div class="sbchats" id="sbChats">${sideListHtml()}</div>
   <a href="#/help" class="btn2 sm sbhelp" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px" title="How to use">${svg(ICON.help)}<span>How to use</span></a>
+  <div class="sbgrip" data-grip title="Drag to resize. Double-click to ${col ? 'open' : 'close'}." aria-hidden="true"></div>
 </nav>
 <main>
   <div id="updSlot">${updBanner()}</div>
@@ -474,7 +493,7 @@ function suFrame(key, title, sub, body, foot) {
     <div class="su-body col">${body}</div><div class="su-foot">${foot}</div></main></div>`;
 }
 const suFoot = (back, skip, next, nextLabel) => `${back ? `<button class="btn2" data-act="${back}">Back</button>` : '<span></span>'}<span class="grow"></span>${skip ? `<button class="btn2 su-skip" data-act="${skip}">Skip for now</button>` : ''}<button class="btn" data-act="${next}">${nextLabel || 'Continue'}</button>`;
-const stripSettings = (html) => html.replace(/^<h1 class="h1">Settings<\/h1><div class="tabs"[^]*?<\/div>/, '');
+const stripSettings = (html) => html;
 
 async function deskPermsHtml() {
   const D = window.miloDesktop; let st = null; try { st = D ? await D.status() : null; } catch {}
@@ -549,7 +568,7 @@ async function renderSetup(key) {
     try {
       if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
       if (key !== 'ai') S.suFound = '';
-      body = key === 'ai' ? await suAiHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : stripSettings(await vSettings(SU_INFO[key][2]));
+      body = key === 'ai' ? await suAiHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : await vSettings(SU_INFO[key][2], true);
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
   }
@@ -996,7 +1015,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 function pageLabel() {
   const r = route(); const h1 = document.querySelector('main .h1'); const t = h1 ? h1.textContent.trim() : '';
-  const names = { home: 'Home', chats: 'Chats', projects: 'Projects', project: 'Project', thinktank: 'Think Tank', workers: 'Workers', run: 'A run’s log', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', settings: 'Settings', help: 'How to use', tab: 'Your tab', talk: 'Talk mode' };
+  const names = { home: 'Home', chats: 'Chats', projects: 'Projects', project: 'Project', thinktank: 'Think Tank', workers: 'Workers', run: 'A run’s log', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', settings: 'Settings', help: 'How to use', tab: 'Your board', talk: 'Talk mode' };
   const base = names[r[0] || 'home'] || 'Home';
   return r[0] === 'project' ? `${t || 'Project'} · ${({ flow: 'Workflow', tasks: 'Steps list', reports: 'Reports', routines: 'Routines', handoffs: 'Handoffs', runs: 'Runs', github: 'GitHub', sync: 'Sync' })[r[2] || 'flow'] || ''}` : r[0] === 'settings' ? `Settings · ${r[1] || 'account'}` : t && t !== base ? `${base} · ${t}` : base;
 }
@@ -1548,7 +1567,7 @@ async function vStudio(tab, id) {
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="listen-make" data-k="" data-v="">My day</button>${pr.projects.slice(0, 8).map((p) => `<button class="btn2 sm" data-act="listen-make" data-k="projectId" data-v="${p.id}">${h(p.name)}</button>`).join('')}</div></section>
     ${st.listens.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span><b>${h(x.title)}</b><br><span class="mono small" style="color:var(--mut)">${ago(x.at)}</span></span>${stTag(x.status)}</div>${x.status === 'done' ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="listen-play" data-id="${x.id}" data-audio="${x.audio ? 1 : 0}">▶ Play</button><button class="btn2 sm" data-act="listen-stop">Stop</button></div><details><summary class="small">Read it</summary><p class="small" style="white-space:pre-wrap">${h(x.script || '')}</p></details>` : ''}</section>`).join('')}`;
   } else if (tab === 'tools') {
-    body = `<section class="pn col" style="gap:10px"><span class="lb okc">MAKE ME A TOOL</span><span class="muted small">Describe a small app and Milo builds it as a tab: a quote calculator, a job tracker, a price list, a checklist. Your strongest AI builds it. Tools run in a locked box: no internet, and their data stays in your Milo.</span>
+    body = `<section class="pn col" style="gap:10px"><span class="lb okc">MAKE ME A TOOL</span><span class="muted small">Describe a small app and Milo builds it as a board: a quote calculator, a job tracker, a price list, a checklist. Your strongest AI builds it. Tools run in a locked box: no internet, and their data stays in your Milo.</span>
     <form data-form="tool" class="col" style="gap:10px"><textarea name="description" class="inp" rows="3" placeholder="A flood barrier quote calculator: enter opening widths and heights, pick aluminum or steel, add install cost, and show a total with tax." required></textarea>
     <div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:2 1 200px"><label class="lb" for="tln">NAME</label><input id="tln" name="name" class="inp" placeholder="Quote calculator" required></div><div class="field" style="flex:0 0 90px"><label class="lb" for="tli">ICON</label><input id="tli" name="icon" class="inp" value="🧰" maxlength="4"></div>${await aiPick('engine', 'deep')}</div><div class="err" id="formErr"></div><div><button class="btn">Build it</button></div></form></section>
     ${st.tools.length ? `<div class="grid">${st.tools.map((x) => `<section class="pn col" style="gap:6px"><div class="spread"><span class="hd" style="font-size:17px">${h(x.icon)} ${h(x.name)}</span>${x.status === 'ready' ? '<span class="tag okc">READY</span>' : stTag(x.status === 'building' ? 'running' : x.status)}</div><span class="muted small">${h((x.want || '').slice(0, 140))}</span><div style="display:flex;gap:6px">${x.status === 'ready' ? `<a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/tool/${x.id}">Open</a>` : ''}<button class="btn-danger" data-act="tool-del" data-id="${x.id}">Delete</button></div></section>`).join('')}</div>` : ''}`;
@@ -1729,7 +1748,7 @@ async function fixWithMilo(id) {
 }
 
 // ---------- settings ----------
-async function vSettings(tab) {
+async function vSettings(tab, bodyOnly) {
   const admin = S.user.role === 'admin';
   const tabs = [['account', 'Account'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems' + (SB.problems ? ` (${SB.problems})` : '')], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Computers']] : []).concat(admin ? [['admin', 'Admin']] : []);
   let body = '';
@@ -1935,7 +1954,11 @@ async function vSettings(tab) {
   } else if (tab === 'admin' && admin) {
     body = await vAdmin();
   }
-  return `<h1 class="h1">Settings</h1><div class="tabs" role="group" aria-label="Settings sections">${tabs.map(([k, l]) => `<a href="#/settings/${k}" class="chip${tab === k ? ' on' : ''}" style="display:inline-flex;align-items:center;text-decoration:none">${l}</a>`).join('')}</div>${body}`;
+  if (bodyOnly) return body;
+  const GROUPS = [['General', ['account', 'look', 'voice', 'alerts', 'memory']], ['AI', ['engines', 'local', 'cloud', 'connectors', 'repos']], ['This computer', ['web', 'files', 'control', 'guard']], ['Devices', ['sync', 'phone', 'connections', 'computers']], ['Help & data', ['problems', 'data', 'admin']]];
+  const name = Object.fromEntries(tabs); const cur = name[tab] ? tab : 'account';
+  const nav = GROUPS.map(([g, ks]) => { const it = ks.filter((k) => name[k]); return it.length ? `<div class="setgrp"><span class="lb">${h(g)}</span>${it.map((k) => `<a href="#/settings/${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${name[k]}</a>`).join('')}</div>` : ''; }).join('');
+  return `<div class="settings"><aside class="setnav" aria-label="Settings sections"><h1 class="h1">Settings</h1>${nav}</aside><div class="setbody col"><h2 class="seth">${name[cur] || 'Settings'}</h2>${body}</div></div>`;
 }
 
 async function vAdmin() {
@@ -2128,7 +2151,7 @@ function vHelp() {
     ['Handoffs and chaining', `When a task can start only after others, tick them under "Start after these tasks hand off". The moment a handoff note appears, ${n} starts the next task. Turn this off per project with the switch on the task board.`],
     ['Pilots', 'Tick "Pilot first" and the engine makes only 2 examples, then stops for your look. Run it again without the pilot box to do the rest.'],
     ['Project handbook', `On any project, press "Write the project handbook". The engine reads the folder and writes 00_brief/HANDBOOK.md: what it is, how it’s built, how to run and fix it. That file becomes ${n}’s memory for the project.`],
-    ['My tabs', `Make ${n} yours: press "New tab" in the menu, then add numbers, graphs, daily reports, checklists, notes, links and project cards. Or describe what you want under "Build with AI" and an engine builds the tab for you. Daily reports run on their own at the time you set, as long as ${n} is running.`],
+    ['Boards', `Make ${n} yours: press "New board" in the menu, then add numbers, graphs, daily reports, checklists, notes, links and project cards. Or describe what you want under "Build with AI" and an engine builds the board for you. Daily reports run on their own at the time you set, as long as ${n} is running.`],
     ['Engines', `Settings, Engines shows every AI ${n} can use: Claude Code, Codex and Gemini CLI on this computer, any other command-line AI, free local models, and anything with an API key (Grok, Gemini, ChatGPT, Perplexity and more). You pick the engine for each chat and task.`],
     ['Chats', `Chats run on any engine. Attach a project to give the chat that project\u2019s files and rules.`],
     ['Computer control', `Admins can turn it on in Settings, Computer control. Then tick \u201cLet this task control the computer\u201d on a task, and Claude Code, Codex or Gemini CLI can use the screen, mouse and keyboard. A red banner with a Stop button shows the whole time.`],
@@ -2314,7 +2337,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'mini-ask') { const r = await api(`/api/minis/${d.id}/chat`, { method: 'POST', body: { text: d.v } }); go('chats/' + r.id); }
     else if (a === 'mem-on') { await api('/api/memory', { method: 'POST', body: { on: d.v === '1' } }); render(true); }
     else if (a === 'mem-del') { await api('/api/memory/' + d.id, { method: 'DELETE' }); render(true); }
-    else if (a === 'mem-edit') { const t = prompt('Edit', d.v); if (!t || !t.trim()) return; await api('/api/memory/' + d.id, { method: 'PATCH', body: { text: t } }); render(true); }
+    else if (a === 'mem-edit') { const t = await askText('Edit', d.v); if (!t || !t.trim()) return; await api('/api/memory/' + d.id, { method: 'PATCH', body: { text: t } }); render(true); }
     else if (a === 'mem-clear') { if (!confirmBox('Forget everything in Milo memory? This can’t be undone.')) return; await api('/api/memory/clear', { method: 'POST' }); render(true); }
     else if (a === 'push-on') { try { const { key } = await api('/api/push'); const reg = await navigator.serviceWorker.ready; if ((await Notification.requestPermission()) !== 'granted') { toast('Notifications were blocked. Allow them in this phone’s settings.'); return; } const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) }); await api('/api/push/subscribe', { method: 'POST', body: { sub: sub.toJSON(), name: /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'This device' } }); toast('Notifications are on. Sending a test…'); await api('/api/push/test', { method: 'POST' }); render(true); } catch (e) { toast('Couldn’t turn on notifications: ' + e.message); } }
     else if (a === 'push-off') { await api('/api/push/' + d.id, { method: 'DELETE' }); render(true); }
@@ -2343,7 +2366,8 @@ document.addEventListener('click', async (ev) => {
       const x = k === 'chat' ? SB.chats.find((c) => c.id === id) : SB.projects.find((p) => p.id === id);
       if (a === 'sm-usage') await usageModal(k, id);
       else if (a === 'sm-pin') { await api(path, { method: 'PATCH', body: { pinned: !(x && x.pinned) } }); toast(x && x.pinned ? 'Unpinned.' : 'Pinned to the top of the sidebar.'); }
-      else if (a === 'sm-rename') { const n = prompt('New name', x ? (x.title || x.name) : ''); if (!n || !n.trim()) return; await api(path, { method: 'PATCH', body: k === 'chat' ? { title: n.trim() } : { name: n.trim() } }); }
+      else if (a === 'sm-newtab') { window.miloDesktop.newTab(k === 'chat' ? '#/chats/' + id : '#/project/' + id); }
+      else if (a === 'sm-rename') { const n = await askText('New name', x ? (x.title || x.name) : ''); if (!n || !n.trim()) return; await api(path, { method: 'PATCH', body: k === 'chat' ? { title: n.trim() } : { name: n.trim() } }); }
       else if (a === 'sm-save') { await api(path, { method: 'PATCH', body: { saved: !(x && x.saved) } }); }
       else if (a === 'sm-open') { go('project/' + id); }
       else if (a === 'sm-tt') { S.tt = { idea: '', projectId: id, title: '' }; go('thinktank/new'); }
@@ -2476,9 +2500,9 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
     else if (a === 'repo-remove') { if (!confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
     else if (a === 'repo-forget') { if (!confirmBox(`Take ${d.v} off your list${''}? Its downloaded copy is deleted too.`)) return; await api('/api/repos/forget', { method: 'POST', body: { full: d.v } }); render(true); }
-    else if (a === 'tab-new') { ev.preventDefault(); const name = window.prompt('Name your new tab', 'Morning brief'); if (!name) return; const r = await api('/api/boards', { method: 'POST', body: { name, icon: '\u25c6' } }); await loadBoards(); go('tab/' + r.id); }
+    else if (a === 'tab-new') { ev.preventDefault(); const name = await askText('Name your new board', 'Morning brief'); if (!name) return; const r = await api('/api/boards', { method: 'POST', body: { name, icon: '\u25c6' } }); await loadBoards(); go('tab/' + r.id); }
     else if (a === 'tab-edit') { S.tabEdit = !S.tabEdit; render(true); }
-    else if (a === 'tab-del') { if (!confirmBox(`Delete the tab "${S.board.name}" and everything on it?`)) return; await api('/api/boards/' + S.board.id, { method: 'DELETE' }); S.tabEdit = false; await loadBoards(); go('home'); }
+    else if (a === 'tab-del') { if (!confirmBox(`Delete the board "${S.board.name}" and everything on it?`)) return; await api('/api/boards/' + S.board.id, { method: 'DELETE' }); S.tabEdit = false; await loadBoards(); go('home'); }
     else if (a === 'w-add') { try { S.cache.projList = (await api('/api/projects')).projects; } catch {} S.wEdit = { type: 'stat', size: 's', cfg: {} }; render(true); }
     else if (a === 'w-edit') { try { S.cache.projList = (await api('/api/projects')).projects; } catch {} S.wEdit = JSON.parse(JSON.stringify(S.board.widgets.find((x) => x.id === d.w))); render(true); }
     else if (a === 'w-cancel') { S.wEdit = null; render(true); }
@@ -2493,8 +2517,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'repo-clone') {
       const sel = document.getElementById('cloneParent'); const opts = sel ? [...sel.options].map((o) => o.value) : [];
       if (!opts.length) { toast('Add a read & write folder first (Settings \u203a Files & folders).'); return; }
-      const parent = opts.length === 1 ? opts[0] : window.prompt('Download into which folder?\n' + opts.map((o, i) => `${i + 1}. ${o}`).join('\n'), '1');
-      const chosen = opts.length === 1 ? parent : opts[Number(parent) - 1];
+      const chosen = opts.length === 1 ? opts[0] : await askText('Download into which folder?', '', opts);
       if (!chosen) return;
       b.disabled = true; toast('Downloading ' + d.v + '\u2026');
       const r = await api('/api/repos/mine/clone', { method: 'POST', body: { full: d.v, parent: chosen } }); toast('Ready. It\u2019s a project now.'); go('project/' + r.id);
@@ -2546,6 +2569,18 @@ document.addEventListener('change', async (ev) => {
 });
 
 function confirmBox(text) { return window.confirm(text); }
+// Asks for a bit of text in Milo's own pop-up (the browser's built-in prompt doesn't exist in Milo's app window).
+function askText(title, def = '', choices) {
+  return new Promise((done) => {
+    modal(`<h2 class="h2" style="margin:0">${h(title)}</h2>${choices ? `<select id="askV" class="inp">${choices.map((c, i) => `<option value="${i}">${h(c)}</option>`).join('')}</select>` : `<input id="askV" class="inp" value="${h(def)}" autocomplete="off">`}
+      <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn2" data-act="modal-close">Cancel</button><button class="btn" id="askOk">OK</button></div>`);
+    const d = document.getElementById('mdl'), inp = document.getElementById('askV'); let val = null;
+    const ok = () => { val = choices ? choices[Number(inp.value)] : inp.value; closeModal(); };
+    document.getElementById('askOk').addEventListener('click', ok);
+    if (!choices) { inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }); setTimeout(() => { inp.focus(); inp.select(); }, 30); }
+    d.addEventListener('close', () => done(val));
+  });
+}
 // A simple pop-up panel (Esc or Close to dismiss).
 function modal(html) {
   closeModal();
@@ -2569,3 +2604,71 @@ function toggleMic() {
 }
 
 boot();
+
+// ---------- Milo's own dropdowns (in place of the plain system list) ----------
+// Every <select> gets a Milo-styled button and list. The real <select> stays in the page (hidden) so forms,
+// change handlers and keyboard users keep working exactly as before.
+(() => {
+  let open = null; // { sel, btn, list }
+  const label = (sel) => { const o = sel.options[sel.selectedIndex]; return o ? o.textContent : ''; };
+  const close = (focus) => { if (!open) return; open.list.remove(); open.btn.setAttribute('aria-expanded', 'false'); if (focus) open.btn.focus(); open = null; };
+  const pick = (sel, i) => { if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } sync(sel); };
+  const sync = (sel) => { const b = sel._dd; if (b) { b.querySelector('.dd-tx').textContent = label(sel); b.disabled = sel.disabled; } };
+  function show(sel, btn) {
+    close(); const list = document.createElement('div'); list.className = 'dd-list'; list.setAttribute('role', 'listbox');
+    let idx = 0;
+    for (const node of sel.children) {
+      const opts = node.tagName === 'OPTGROUP' ? [...node.children] : [node];
+      if (node.tagName === 'OPTGROUP') { const g = document.createElement('div'); g.className = 'dd-group'; g.textContent = node.label; list.appendChild(g); }
+      for (const o of opts) {
+        const i = idx++; if (o.hidden) continue;
+        const it = document.createElement('div'); it.className = 'dd-opt' + (o.selected ? ' on' : '') + (o.disabled ? ' off' : ''); it.setAttribute('role', 'option'); it.setAttribute('aria-selected', o.selected ? 'true' : 'false');
+        it.textContent = o.textContent; it.dataset.i = i;
+        if (!o.disabled) it.addEventListener('click', () => { pick(sel, i); close(true); });
+        list.appendChild(it);
+      }
+    }
+    document.body.appendChild(list);
+    const r = btn.getBoundingClientRect(); const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    const h = Math.min(list.scrollHeight, 320); const up = below < Math.min(h, 220) && above > below;
+    Object.assign(list.style, { left: Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, 200) - 8)) + 'px', minWidth: r.width + 'px', maxHeight: Math.max(120, Math.min(320, up ? above : below)) + 'px', top: (up ? r.top - Math.min(h, above) - 6 : r.bottom + 6) + 'px' });
+    const cur = list.querySelector('.dd-opt.on'); if (cur) { cur.classList.add('hl'); cur.scrollIntoView({ block: 'nearest' }); }
+    btn.setAttribute('aria-expanded', 'true'); open = { sel, btn, list };
+  }
+  function move(d) {
+    const items = [...open.list.querySelectorAll('.dd-opt:not(.off)')]; if (!items.length) return;
+    let k = items.findIndex((x) => x.classList.contains('hl')); items.forEach((x) => x.classList.remove('hl'));
+    k = k < 0 ? 0 : Math.max(0, Math.min(items.length - 1, k + d)); items[k].classList.add('hl'); items[k].scrollIntoView({ block: 'nearest' });
+  }
+  function enhance(sel) {
+    if (sel._dd || sel.multiple || sel.size > 1 || sel.closest('.dd-skip')) return;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn ' + [...sel.classList].filter((c) => c !== 'dd-native').join(' ');
+    btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    if (sel.title) btn.title = sel.title;
+    const lab = sel.id && document.querySelector(`label[for="${CSS.escape(sel.id)}"]`); btn.setAttribute('aria-label', (lab ? lab.textContent.trim() + ': ' : '') + label(sel));
+    if (sel.getAttribute('style')) btn.setAttribute('style', sel.getAttribute('style'));
+    btn.innerHTML = '<span class="dd-tx"></span><svg class="dd-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    sel.classList.add('dd-native'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    sel.after(btn); sel._dd = btn; sync(sel);
+    if (lab) lab.addEventListener('click', (e) => { e.preventDefault(); btn.focus(); });
+    btn.addEventListener('click', () => (open && open.sel === sel ? close(true) : show(sel, btn)));
+    btn.addEventListener('keydown', (e) => {
+      if (open && open.sel === sel) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); move(e.key === 'ArrowDown' ? 1 : -1); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const hl = open.list.querySelector('.dd-opt.hl'); if (hl) pick(sel, Number(hl.dataset.i)); close(true); }
+        else if (e.key === 'Escape' || e.key === 'Tab') close(e.key === 'Escape');
+      } else if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); show(sel, btn); }
+    });
+    sel.addEventListener('change', () => sync(sel));
+    new MutationObserver(() => sync(sel)).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+  }
+  const scan = (root) => (root.querySelectorAll ? root.querySelectorAll('select') : []).forEach(enhance);
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'SELECT') enhance(n); else scan(n); } }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', () => scan(document));
+  scan(document);
+  document.addEventListener('mousedown', (e) => { if (open && !open.list.contains(e.target) && !open.btn.contains(e.target)) close(); }, true);
+  addEventListener('resize', () => close()); document.addEventListener('scroll', (e) => { if (open && !open.list.contains(e.target)) close(); }, true);
+  // a select's value set by code (sel.value = x) doesn't fire events; keep the button honest
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(HTMLSelectElement.prototype, 'value', { get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); if (this._dd) sync(this); }, configurable: true });
+})();
