@@ -310,5 +310,8 @@
     "iPhone: Milo on your Home Screen now pairs from inside the app. Tap “Scan the QR code” and point the phone at your computer (or paste the link). It stays paired after you close it.",
     "The orb no longer shows a square behind it on iPhone.",
     "The pairing and sign-in screens scroll properly on small phones."
+  ],
+  "1.18.4": [
+    "Phone: “Copy pairing link” (Settings › Your Milos, and on the Safari welcome screen) moves your pairing from Safari to the Home Screen app without needing the computer."
   ]
 }
