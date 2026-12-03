@@ -515,3 +515,4 @@ html.classic .probcard{background:var(--surf)!important}
 .camview{position:fixed;inset:0;z-index:9995;background:#000;display:flex;flex-direction:column}.camview video{flex:1;min-height:0;width:100%;object-fit:cover}
 .camui{display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));background:rgba(4,10,14,.94)}.camans{margin:0;max-height:30vh;overflow:auto;color:#E6FFFB;line-height:1.5}
 @media (max-width:700px){.memrow{grid-template-columns:1fr}}
+.connmore>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.connmore>summary::-webkit-details-marker{display:none}.connmore>summary::before{content:'▸';color:var(--a)}.connmore[open]>summary::before{content:'▾'}

@@ -66,5 +66,9 @@
     "Show it with your camera on the phone.",
     "Gmail, Google Calendar and Slack connectors.",
     "Big jobs automatically use the strongest AI you have connected."
+  ],
+  "1.6.1": [
+    "Connectors › Show more: 110+ more connectors with search and categories, including Outlook, Teams, Zoom, Dropbox, HubSpot, Salesforce, Shopify, QuickBooks, Canva, Asana, PayPal, Square and Resend.",
+    "Official connections sign in with the company itself; others work through one Zapier connection."
   ]
 }

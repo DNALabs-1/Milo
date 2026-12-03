@@ -69,7 +69,7 @@ export const PILLARS = {
   ],
 };
 
-export const ENGINES = ["Claude Code", "Codex", "Gemini", "Antigravity", "ChatGPT", "Grok", "Kimi", "DeepSeek", "Meta Muse", "Mistral", "Groq", "Cerebras", "OpenRouter", "Perplexity", "Free local AI", "RunPod GPUs", "Higgsfield", "Tripo 3D", "Blender", "Figma", "Notion", "Linear", "Vercel", "Supabase", "Stripe", "Gmail", "Google Calendar", "Slack", "GitHub", "Google Drive", "Web browser", "Any MCP tool"];
+export const ENGINES = ["Claude Code", "Codex", "Gemini", "Antigravity", "ChatGPT", "Grok", "Kimi", "DeepSeek", "Meta Muse", "Mistral", "Groq", "Cerebras", "OpenRouter", "Perplexity", "Free local AI", "RunPod GPUs", "Higgsfield", "Tripo 3D", "Blender", "Figma", "Notion", "Linear", "Vercel", "Supabase", "Stripe", "Gmail", "Google Calendar", "Slack", "Outlook", "Teams", "Zoom", "HubSpot", "Salesforce", "Shopify", "QuickBooks", "Canva", "Asana", "Dropbox", "Resend", "Zapier", "GitHub", "Google Drive", "Web browser", "Any MCP tool"];
 
 /** everything inside, grouped: the feature tour on the home page */
 export const FEATURES = {
@@ -137,7 +137,7 @@ export const FEATURES = {
         ["One Milo, every device", "Your computers, phone and tablet. The same Milo on all of them."],
         ["Move in a minute", "New computer? Bring your whole Milo over with one code."],
         ["Bring projects in", "Move your projects from other AI chats into Milo."],
-        ["Connectors", "Gmail, Calendar, Slack, GitHub, Drive, Vercel, Stripe and more."],
+        ["120+ connectors", "Gmail, Outlook, Slack, Zoom, HubSpot, Shopify, QuickBooks, Canva and many more."],
         ["Locked to you", "Your data stays on your devices. Milo checks itself and updates only from us."],
         ["Always improving", "New features arrive on their own. Tell us what to build next."],
       ],

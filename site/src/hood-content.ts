@@ -38,7 +38,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Any MCP tool", d: "MCP is the open standard AI tools use to talk to each other. Paste any MCP server's address and Milo sets it up for Claude, Codex, Gemini and Antigravity at the same time." },
       { t: "Sign in where it belongs", d: "When a tool needs you to log in, Milo opens that tool's own sign-in. Milo never sees your passwords." },
       { t: "Each project gets only what it needs", d: "You decide which tools a project can use. A store project doesn't need your 3D tools, so it doesn't get them." },
-      { t: "Connectors in one place", d: "GitHub, Google Drive, Vercel, Supabase, Stripe, Figma, Notion, Linear and more sit on one Connectors page, each showing whether it's connected, with one-click Connect." },
+      { t: "120+ connectors in one place", d: "Email, calendars, chat, meetings, files, CRMs, payments, stores, marketing, design and developer tools, searchable by category. Official ones sign in with the company itself. The rest work through one Zapier connection." },
     ],
   },
   {
