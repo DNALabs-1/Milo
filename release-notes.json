@@ -487,5 +487,10 @@
   ],
   "1.28.3": [
     "“Connect an AI” shows ✓ CONNECTED for the AIs you’re already signed in to, instead of a Connect button. The ones on your computer but not signed in say “Sign in”."
+  ],
+  "1.28.4": [
+    "The “Hey Milo can’t hear you” note shows once, ever, instead of every time Milo opens. Ask the orb about the microphone any time.",
+    "Setup: Milo’s own free AI is set up right inside the wizard. Milo checks your computer, recommends a size and installs it, without leaving setup.",
+    "AIs found on your computer (like GitHub Copilot CLI) now say ✓ CONNECTED, like the others."
   ]
 }

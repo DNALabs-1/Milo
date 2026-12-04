@@ -790,6 +790,12 @@ async function cgOpen(k) {
   else { CG.phase = 'install'; cgDraw(); try { const r = await api('/api/install/' + k, { method: 'POST' }); if (r.opened) { CG.note = 'Its download page opened. Install it, then come back.'; } } catch (e) { CG.phase = 'signin'; CG.note = e.message; cgDraw(); } }
   CG.timer = setInterval(() => cgCheck(true), 3000);
 }
+// Milo's own free AI, set up right here in setup: Milo checks this computer, recommends a size, and installs it.
+async function suLocalHtml() {
+  if (!ST.scan) { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {} }
+  if (ST.ready || (ST.job && ST.job.done && !ST.job.error)) return `<div class="su-tiles"><div class="su-tile on"><b>Milo's own AI</b><span class="muted small">Free and private, on this computer.</span><span class="su-tact"><span class="tag okc">✓ CONNECTED</span></span></div></div>`;
+  return `${starterCard()}<span class="muted small">Milo checked your computer and picked the size that fits. You can change it any time in Settings › Local models.</span>`;
+}
 async function suAiHtml() {
   const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
   let inst = null; try { inst = await api('/api/install'); } catch {}
@@ -799,7 +805,7 @@ async function suAiHtml() {
   const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length + (e.extras || []).length;
   const KEYS = [['openai', 'ChatGPT (OpenAI)'], ['anthropic', 'Claude (Anthropic)'], ['google', 'Gemini (Google)'], ['xai', 'Grok (xAI)'], ['perplexity', 'Perplexity'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['moonshot', 'Kimi'], ['meta', 'Meta']];
   const have = new Set((e.keys || []).map((x) => x.provider));
-  const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc">✓ READY</span></span></div>`).join('');
+  const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc" title="Found on this computer and ready to use">✓ CONNECTED</span></span></div>`).join('');
   return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
     ${REMOTE ? '' : `<div class="su-scan">${svg(ICON.search)}<span><b>Already have AIs installed?</b><br><span class="muted small">Milo can look around this computer once (read only, names only) and find Claude Code, Codex, GitHub Copilot, Gemini and more, wherever they are.</span></span><button class="btn2 sm" data-act="scan-open">Find my AIs</button></div>`}
     <span class="lb su-sec">AI AGENTS · USE YOUR PLAN</span>
@@ -808,7 +814,7 @@ async function suAiHtml() {
     <div class="su-keys">${KEYS.map(([k, n]) => `<span class="chip${have.has(k) ? ' on' : ''}">${have.has(k) ? '✓ ' : ''}${h(n)}</span>`).join('')}</div>
     <form data-form="add-key" class="su-keyform"><label for="suk" class="sr">API key</label><input id="suk" name="key" type="password" class="inp mono" placeholder="Paste any API key: Milo works out which AI it's for" autocomplete="off"><button class="btn2">Add</button></form>
     <span class="lb su-sec">FREE · RUNS ON THIS COMPUTER</span>
-    <div class="su-tiles"><div class="su-tile"><b>Milo's own AI</b><span class="muted small">Free and private. No account needed.</span><span class="su-tact"><a class="btn2 sm" href="#/settings/local" style="text-decoration:none;display:inline-flex;align-items:center">Set up</a></span></div></div>
+    ${REMOTE ? '' : await suLocalHtml()}
     <p class="muted small su-alt">Installed something just now? <button class="link small" data-act="eng-refresh">Check again</button>${REMOTE ? '' : ` · Have an AI Milo didn’t spot? <button class="link small" data-act="scan-open">Look around this computer</button>`}</p>`;
 }
 // What's happening with the desktop orb, in words: downloading, starting, on the screen, or why it didn't start.
@@ -1847,7 +1853,7 @@ function starterCard() {
   const j = ST.job; const busy = j && !j.done; const sc = ST.scan;
   const pick = sc ? sc.list.find((b) => b.id === ST.pick) || sc.list[0] : null;
   const opt = (b) => `<button type="button" class="brain${b.id === ST.pick ? ' on' : ''}" data-act="starter-pick" data-v="${b.id}" ${b.fit === 'no' || busy ? 'disabled' : ''}><span class="spread"><b>${h(b.name)}</b>${b.id === sc.recommend ? '<span class="tag" style="color:var(--a)">BEST FOR YOU</span>' : ''}</span><span class="muted small">${h(b.good)}</span><span class="mono small"><span class="${FIT[b.fit][1]}" style="${FIT[b.fit][1] ? '' : 'color:var(--amber)'}">${FIT[b.fit][0]}</span> · ${b.gb} GB</span></button>`;
-  return `<div class="card starter" id="starterBox" style="gap:12px"><div><b>Starter brain</b> <span class="tag" style="color:var(--a)">FREE</span><br><span class="muted small">A small AI that runs on this computer. Private, no account, works offline. Good for questions, chats and talk mode. Big project work still needs one of the options below.</span></div>
+  return `<div class="card starter" id="starterBox" style="gap:12px"><div><b>Milo’s own AI</b> <span class="tag" style="color:var(--a)">FREE</span><br><span class="muted small">A small AI that runs on this computer. Private, no account, works offline. Good for questions, chats and talk mode. Big project work goes better with a bigger AI like Claude or ChatGPT.</span></div>
     ${sc ? `<span class="small"><span class="scan-ico">${svg('M4 5h16v11H4zM8 20h8M12 16v4')}</span> <b>Scanned:</b> ${h(sc.computer)}</span><div class="brains">${sc.list.map(opt).join('')}</div>` : ''}
     ${busy ? '' : `<div><button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : `Set up ${pick ? h(pick.name) + ' brain (' + pick.gb + ' GB)' : 'the starter brain'}`}</button></div>`}
     ${j ? `<div class="col" style="gap:6px"><span class="small ${j.error ? '' : 'okc'}" style="${j.error ? 'color:var(--amber)' : ''}" id="starterMsg">${h(j.msg || '')}</span>${busy && j.step === 'download' ? `<div class="pbar"><i id="starterBar" style="width:${j.pct || 0}%"></i></div>` : ''}</div>` : ''}</div>`;
@@ -3544,7 +3550,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'auto-new') autoNew(d.k);
     else if (a === 'auto-run') { try { const r = await api(`/api/automations/${d.id}/run`, { method: 'POST' }); toast(`Started ${r.started} step${r.started === 1 ? '' : 's'}.`); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'team-budget') { const v = await askText('Monthly budget for this key, in dollars (0 for none)', ''); if (v === null) return; try { await api('/api/team/budget', { method: 'POST', body: { engine: d.v, budget: Number(String(v).replace(/[^\d.]/g, '')) || 0 } }); render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'hey-toggle') { const on = b.checked; WK.denied = false; WK.srBroken = false; try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { heyMilo: on } } }); S.user = r.user; } catch (e) { toast(e.message); } wakeSync(); setTimeout(() => render(true), 900); if (on) toast('Say “Hey Milo” any time Milo is open.'); }
+    else if (a === 'hey-toggle') { const on = b.checked; WK.denied = false; WK.srBroken = false; if (on) LS.set('micTold', 0); try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { heyMilo: on } } }); S.user = r.user; } catch (e) { toast(e.message); } wakeSync(); setTimeout(() => render(true), 900); if (on) toast('Say “Hey Milo” any time Milo is open.'); }
     else if (a === 'clip-x') { S.clip = null; render(true); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!await confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
@@ -3861,7 +3867,7 @@ function wakeStop() {
 // The desktop app's built-in speech service isn't reliable, so there Milo listens with its own detector.
 // If the microphone is truly blocked, it says so once and stops trying until you turn "Hey Milo" on again.
 function wakeStart() { if (WK.on || WK.denied) return; WK.on = true; if (SR && !WK.srBroken && !window.miloDesktop) wakeSR(); else wakeVAD(); try { helperDraw(); } catch {} }
-function wakeDenied() { WK.on = false; if (WK.denied) return; WK.denied = true; toast(window.miloDesktop ? '“Hey Milo” can’t hear you: the microphone is blocked for Milo. ' + (S.meta.platform === 'darwin' ? 'Open System Settings › Privacy & Security › Microphone and turn on Milo' : 'Open Windows Settings › Privacy & security › Microphone and turn on “Let desktop apps access your microphone”') + ', then turn “Hey Milo” off and on again in Settings › Milo’s voice.' : '“Hey Milo” needs the microphone. Allow it in the browser, then turn it off and on again in Settings › Milo’s voice.', 15000); }
+function wakeDenied() { WK.on = false; if (WK.denied) return; WK.denied = true; if (LS.get('micTold')) return; LS.set('micTold', 1); toast(window.miloDesktop ? '“Hey Milo” can’t hear you: the microphone is blocked for Milo. ' + (S.meta.platform === 'darwin' ? 'Open System Settings › Privacy & Security › Microphone and turn on Milo' : 'Open Windows Settings › Privacy & security › Microphone and turn on “Let desktop apps access your microphone”') + ', then turn “Hey Milo” off and on again in Settings › Milo’s voice.' : '“Hey Milo” needs the microphone. Allow it in the browser, then turn it off and on again in Settings › Milo’s voice.', 15000); }
 const wakePaused = () => !!S.mic || route()[0] === 'talk' || (typeof REC !== 'undefined' && REC.on) || document.getElementById('tourx');
 function wakeHeard(text) {
   text = String(text || '').trim(); if (!text || wakePaused()) return;
