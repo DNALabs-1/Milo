@@ -2750,7 +2750,8 @@ async function vSettings(tab, bodyOnly) {
   } else if (tab === 'phone' && admin && !REMOTE) {
     body = await vPhone();
   } else if (tab === 'admin' && admin) {
-    body = await vAdmin();
+    body = `<section class="pn col" style="gap:12px"><span class="lb">SETUP AND WALKTHROUGH</span><span class="muted small">See exactly what a new person sees, or finish setting Milo up yourself. Nothing you’ve already set up is lost: each step shows what’s done, and you can skip anything.</span>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><a href="#/setup/welcome" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">${svg('M5 12l4 4L19 6')} Run setup</a><button class="btn2" data-act="run-tour">${svg('M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z')} Run walkthrough</button><button class="btn2" data-act="run-tour-settings">Settings walkthrough</button></div></section>` + await vAdmin();
   }
   const ASKS = { connectors: ['What kind of connector are you looking for?', 'e.g. “something that reads my QuickBooks” or “post to Instagram”'], repos: ['What kind of repo are you looking for?', 'e.g. “an open-source CRM I can run myself” or “a video editing tool”'] };
   if (ASKS[tab]) body = `<form class="askbar" data-form="askbar" data-ctx="${tab}" autocomplete="off">${orb(34, 'mini')}<span class="askq"><b>${ASKS[tab][0]}</b><input name="text" class="inp" placeholder="${h(ASKS[tab][1])}" aria-label="${h(ASKS[tab][0])}"></span><button class="btn">Ask Milo</button></form>` + body;
@@ -3311,6 +3312,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tour-back') tourGo(S.tour - 1);
     else if (a === 'tour-skip') tourGo(99);
     else if (a === 'tour-start') tourStart('app');
+    else if (a === 'run-tour') { location.hash = '/home'; setTimeout(() => tourStart('app'), 900); }
+    else if (a === 'run-tour-settings') { setTimeout(() => tourStart('settings'), 200); }
     else if (a === 'tour-settings') tourStart('settings');
     else if (a === 'tour-project') { const pr = SB.projects.find((x) => x.kind !== 'automation'); if (!pr) { toast('Make a project first, then the tour shows you around it.'); return; } go('project/' + pr.id); setTimeout(() => tourStart('project'), 1200); }
     else if (a === 'logout') { await api('/api/auth/logout', { method: 'POST' }); S.user = null; if (REMOTE) LS.set(tokKey(), null); if (S.es) S.es.close(); location.hash = '/'; render(); }

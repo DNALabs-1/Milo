@@ -402,5 +402,8 @@
   ],
   "1.22.1": [
     "Updating from the orb checks for the newest version first, so if several updates came out, Milo installs the newest one. Opening the orb also refreshes which version is ready."
+  ],
+  "1.22.2": [
+    "Settings › Admin has Run setup, Run walkthrough and Settings walkthrough, so you can see exactly what a new person sees, or finish setting Milo up yourself."
   ]
 }
