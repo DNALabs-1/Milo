@@ -1363,3 +1363,5 @@ html.classic .acro-pill i{background:var(--ink);box-shadow:none}
 .mh-orb.has-char.alert .chr{filter:drop-shadow(0 0 10px var(--a)) drop-shadow(0 6px 12px rgba(0,0,0,.35))}
 .mh-orb.has-char{width:76px;height:76px}
 .chprev .chwrap{width:74px!important;height:74px!important;margin:0!important}
+.chredo{margin-top:6px;font-size:12px;color:var(--a);padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--a) 35%,transparent)}
+.chredo:hover{background:color-mix(in srgb,var(--a) 10%,transparent)}

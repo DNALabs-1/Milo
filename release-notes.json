@@ -369,5 +369,9 @@
   "1.20.2": [
     "Wisp and Blob have their own colours now (a teal-to-violet flame, a mint-to-blue jelly) instead of turning grey in some looks.",
     "Characters are bigger, about the size of the orb with its rings, in the app corner and on the desktop."
+  ],
+  "1.20.3": [
+    "Owl, Fox and Cat are redrawn to look like the real animals: a great horned owl on a branch, a red fox with black socks and a white-tipped tail, and a tabby cat with green eyes.",
+    "Characters you make: “Change it” lets your AI redraw one from what it already is. Wings now flap on their own, and a face is optional."
   ]
 }

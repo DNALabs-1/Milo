@@ -140,10 +140,10 @@ const ORB_HTML = $('orb').innerHTML; let CHAR_KEY = 'orb';
 async function loadChar() {
   try {
     const st = await window.orb.api('GET', '/api/state'); const c = ((((st || {}).user || {}).prefs || {}).orbChar) || { id: 'orb' };
-    const key = c.id + (c.custom ? ':c' : ''); if (key === CHAR_KEY) return;
+    let key = c.id + (c.custom ? ':c' : ''); if (key === CHAR_KEY && !c.custom) return;
     let inner = '';
     if (c.id && c.id !== 'orb' && window.MiloChars) {
-      if (c.custom) { const r = await window.orb.api('GET', '/api/characters/' + c.id); if (r && r.svg) inner = window.MiloChars.svg(c.id, r.svg); }
+      if (c.custom) { const r = await window.orb.api('GET', '/api/characters/' + c.id); if (r && r.svg) { key += ':' + r.svg.length + ':' + r.svg.slice(-40); if (key === CHAR_KEY) return; inner = window.MiloChars.svg(c.id, r.svg); } }
       else if (window.MiloChars.has(c.id)) inner = window.MiloChars.svg(c.id);
     }
     const badge = $('badge').outerHTML; CHAR_KEY = inner ? key : 'orb';

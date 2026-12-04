@@ -68,3 +68,12 @@
 @keyframes fxPulse{0%,100%{opacity:.45}50%{opacity:1}}
 @keyframes fxDot{0%,100%{opacity:.25}50%{opacity:1}}
 @keyframes fxPop{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+/* wings (on characters you make): each wing flaps from where it joins the body */
+.chr .ch-wing-l{transform-origin:100% 70%;animation:chFlapL .32s ease-in-out infinite alternate}
+.chr .ch-wing-r{transform-origin:0% 70%;animation:chFlapR .32s ease-in-out infinite alternate}
+.chr .ch-wings:not(:has(.ch-wing-l)){animation:chFlap .3s ease-in-out infinite alternate}
+.s-thinking .chr .ch-wing-l,.s-thinking .chr .ch-wing-r,.alert .chr .ch-wing-l,.alert .chr .ch-wing-r,[data-alert] .chr .ch-wing-l,[data-alert] .chr .ch-wing-r{animation-duration:.18s}
+.s-offline .chr .ch-wing-l,.s-offline .chr .ch-wing-r,.s-sleep .chr .ch-wing-l,.s-sleep .chr .ch-wing-r{animation:none}
+@keyframes chFlapL{from{transform:rotate(14deg) scaleX(1)}to{transform:rotate(-18deg) scaleX(.7)}}
+@keyframes chFlapR{from{transform:rotate(-14deg) scaleX(1)}to{transform:rotate(18deg) scaleX(.7)}}
+@keyframes chFlap{from{transform:scaleX(1)}to{transform:scaleX(.75)}}

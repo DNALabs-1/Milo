@@ -137,7 +137,7 @@ async function api(req, res, url, user, token, preBody) {
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
   const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
-  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : p === '/api/characters' ? 8e6 : /\/brand\/logo$/.test(p) ? 6e6 : 2e6);
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : /^\/api\/characters/.test(p) ? 8e6 : /\/brand\/logo$/.test(p) ? 6e6 : 2e6);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -430,6 +430,7 @@ async function api(req, res, url, user, token, preBody) {
     if (m === 'GET') { const c = chars.get(user.id, mm[1]); return c ? ok(res, { id: c.id, name: c.name, svg: c.svg }) : bad(res, 'Not found.'); }
     if (m === 'DELETE') return ok(res, chars.remove(user.id, mm[1]));
   }
+  if ((mm = p.match(/^\/api\/characters\/([^/]+)\/redo$/)) && m === 'POST') { r = await chars.redo(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- Brains ----
   if (p === '/api/brains' && m === 'GET') return ok(res, { brains: brains.list(user.id) });
   if (p === '/api/brains' && m === 'POST') { r = brains.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
