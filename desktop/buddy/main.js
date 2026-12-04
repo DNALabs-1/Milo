@@ -7,7 +7,8 @@ const fs = require('fs');
 const URL0 = process.env.MILO_URL || 'http://127.0.0.1:4777';
 const KEY = process.env.MILO_BUDDY_KEY || '';
 let ORB = 96;              // the orb window when it's just the orb (you can resize it from the orb's bubble)
-const BIG = { w: 380, h: 460 }; // with the speech bubble open
+const BIG = { w: 380, h: 460 }; // with the speech bubble open (bigger if you pick a bigger chat)
+const CHAT = { normal: { w: 380, h: 460 }, large: { w: 560, h: 680 }, huge: { w: 780, h: 900 } };
 let win = null, big = false, watch = null, full = null;
 
 // Only one orb at a time. If it's already running, the new copy says so and closes, and the one that's
@@ -101,6 +102,7 @@ ipcMain.handle('sound', async () => { // your own orb sound, if you uploaded one
   try { const r = await fetch(URL0 + '/api/orb-sound', { headers: { 'x-milo-buddy': KEY } }); if (!r.ok) return ''; return 'data:' + (r.headers.get('content-type') || 'audio/mpeg') + ';base64,' + Buffer.from(await r.arrayBuffer()).toString('base64'); } catch { return ''; }
 });
 ipcMain.handle('big', (_e, on) => setBig(!!on));
+ipcMain.handle('chat-size', (_e, k) => { const c = CHAT[k] || CHAT.normal; const wa = screen.getPrimaryDisplay().workArea; BIG.w = Math.min(c.w, wa.width - 20); BIG.h = Math.min(c.h, wa.height - 20); if (big && win) { const b = win.getBounds(); const ox = b.x + b.width - ORB, oy = b.y + b.height - ORB; const bh = BIG.h - 96 + ORB, bw = Math.max(BIG.w, ORB + 40); win.setBounds(clamp({ x: ox + ORB - bw, y: oy + ORB - bh, width: bw, height: bh })); } });
 // Resizing: the orb (or character) grows from its bottom-right corner, which stays put.
 ipcMain.handle('orb-size', (_e, n) => {
   n = Math.round(Math.min(260, Math.max(56, Number(n) || 96))); if (!win) return ORB;

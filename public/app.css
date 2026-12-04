@@ -1410,3 +1410,7 @@ html.classic #guidex .gcard{background:var(--bg)}
 .micbad{color:var(--amber,#F5B75A)}
 .mtbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden;margin-top:6px;max-width:360px}
 .mtbar i{display:block;height:100%;width:0;background:var(--a);transition:width .08s}
+.cstop{background:#FF7A85!important;color:#2A0509!important}
+.saystop{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 18px;border-radius:999px;border:1px solid color-mix(in srgb,var(--a) 45%,transparent);background:color-mix(in srgb,var(--bg,#04080B) 88%,transparent);color:var(--ink);font:inherit;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer;backdrop-filter:blur(8px)}
+.saystop:hover{border-color:var(--a)}
+.ss-dot{width:10px;height:10px;border-radius:2px;background:#FF7A85}

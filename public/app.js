@@ -684,7 +684,7 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['orb', 'Milo orb'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
 const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
   ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
@@ -723,9 +723,16 @@ async function deskPermsHtml() {
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
   const on = (x) => x === 'granted';
   const row = (title, why, granted, btns) => `<div class="su-perm${granted ? ' on' : ''}"><span class="su-pi" aria-hidden="true">${granted ? '✓' : ''}</span><span class="su-pt"><b>${title}</b><span class="muted small">${why}</span></span><span class="su-pb">${granted ? '<span class="tag okc">ON</span>' : btns}</span></div>`;
+  const real = S.cache.micReal; if (real === 'ok') mic = 'granted'; else if (real === 'blocked') mic = 'denied';
+  let vo = null; if (!REMOTE) { try { vo = await api('/api/voice'); } catch {} }
+  let pr = null; try { pr = await api('/api/perms'); } catch {}
+  const win = st ? st.platform === 'win32' : /Win/i.test(navigator.platform || navigator.userAgent);
+  const vj = VO.job;
   const rows = [
+    row('Microphone', 'So you can talk to Milo. It only listens when you press the mic or say “Hey Milo”.' + (mic === 'denied' ? `<br><span class="small" style="color:var(--amber)">Your computer is blocking it. ${win ? 'In the window that opens, turn on <b>Microphone access</b> and <b>Let desktop apps access your microphone</b>.' : mac ? 'In the window that opens, switch <b>Milo</b> on.' : 'Allow the microphone for this page (lock icon by the address).'} Then come back and press Allow again.</span>` : ''), on(mic) && real === 'ok', `${mic === 'denied' && D && st.panes.includes('mic') ? '<button class="btn2 sm" data-act="dp-pane" data-v="mic">Open computer settings</button>' : ''}<button class="btn sm" data-act="dp-mic">Allow</button>`),
+    ...(vo ? [row('Milo’s voice and ears', 'A natural voice (with different voices and speeds to pick from) and the ears that understand you in this app. Free, about 100 MB, stays on this computer.' + (vj && !vj.done ? `<br><span class="small okc">${h(vj.msg || 'Getting it…')}</span>` : vj && vj.error ? `<br><span class="small" style="color:var(--amber)">${h(vj.msg)}</span>` : ''), vo.installed && !(vj && vj.error), vj && !vj.done ? '<span class="small muted">Downloading…</span>' : `<button class="btn sm" data-act="voice-install">${vj && vj.error ? 'Try again' : 'Get it'}</button>`)] : []),
+    ...(pr ? [`<div class="su-perm${pr.perms.web !== 'off' ? ' on' : ''}" style="flex-wrap:wrap"><span class="su-pi" aria-hidden="true">${pr.perms.web !== 'off' ? '✓' : ''}</span><span class="su-pt"><b>Internet for Milo’s own AI</b><span class="muted small">Lets Milo’s own AI (and API-key AIs) search the web and read public pages, so it can answer about today. It never signs in or fills in forms. Claude Code, Codex and Gemini use their own web settings.</span></span><span class="su-pb" style="gap:6px;flex-wrap:wrap">${[['on', 'Always'], ['ask', 'Ask me'], ['off', 'Off']].map(([v, l]) => `<button class="${pr.perms.web === v ? 'btn' : 'btn2'} sm" data-act="perm-web" data-v="${v}" aria-pressed="${pr.perms.web === v}">${l}</button>`).join('')}</span></div>`] : []),
     row('Notifications', 'So Milo can tell you when a job finishes or something needs you.', on(notif), notif === 'denied' ? (D && st.panes.includes('notifications') ? '<button class="btn2 sm" data-act="dp-pane" data-v="notifications">Open settings</button>' : '<span class="small muted">Turned off for Milo. Turn it on in your computer’s settings.</span>') : '<button class="btn sm" data-act="dp-notify">Allow</button>'),
-    row('Microphone', 'So you can talk to Milo. It only listens when you press the mic or say “Hey Milo”.', on(mic), mic === 'denied' && D && st.panes.includes('mic') ? '<button class="btn2 sm" data-act="dp-pane" data-v="mic">Open settings</button>' : '<button class="btn sm" data-act="dp-mic">Allow</button>')
   ];
   if (D && mac) {
     rows.push(row('Files and Photos', 'Lets Milo read your Photos library and folders outside your Milo folder, when you ask it to (like finding every coffee photo).', on(st.files), '<button class="btn2 sm" data-act="dp-reveal">Show Milo</button><button class="btn sm" data-act="dp-pane" data-v="files">Open settings</button>'));
@@ -784,6 +791,31 @@ async function cgCheck(quiet) {
 async function cgLogin() { CG.q = null; try { const r = await api(`/api/install/${CG.k}/login`, { method: 'POST' }); if (r.quiet) { CG.q = { quiet: true }; cgDraw(); setTimeout(() => cgCheck(true), 1500); } } catch (e) { CG.note = e.message; cgDraw(); } }
 // Gemini, the easy way: a free key from Google AI Studio, all in the browser and Milo. (Gemini CLI can only
 // sign in inside its own text window, which isn't friendly; it stays as the other option.)
+// Press an AI's name to see where its key comes from, whether it's free, and paste it right there.
+const KEY_HOW = {
+  openai: ['ChatGPT (OpenAI)', 'https://platform.openai.com/api-keys', 'paid', 'A ChatGPT Plus subscription doesn’t include this: the key is billed separately, per use. (Have ChatGPT Plus? Connect <b>Codex</b> above instead: it uses your plan.)', 'sk-'],
+  anthropic: ['Claude (Anthropic)', 'https://platform.claude.com/', 'paid', 'A Claude Pro or Max subscription doesn’t include this: the key is billed separately, per use. (Have Claude Pro or Max? Connect <b>Claude Code</b> above instead: it uses your plan.)', 'sk-ant-'],
+  xai: ['Grok (xAI)', 'https://console.x.ai', 'paid', 'Grok can only be connected with a key: the Grok app and website can’t be linked to other apps. A Grok or X Premium subscription doesn’t cover it, so add some credit on that page first; you pay a little per use. Want free instead? Gemini and Groq keys are free.', 'xai-'],
+  perplexity: ['Perplexity', 'https://www.perplexity.ai/settings/api', 'paid', 'Billed per use; add credit on that page first.', 'pplx-'],
+  deepseek: ['DeepSeek', 'https://platform.deepseek.com/api_keys', 'paid', 'Very cheap, billed per use; add a little credit first.', 'sk-'],
+  mistral: ['Mistral', 'https://console.mistral.ai/api-keys', 'free', 'Has a free plan to start with (pick it when it asks).', ''],
+  openrouter: ['OpenRouter', 'https://openrouter.ai/keys', 'free', 'One key for hundreds of AIs, including Grok, Claude and ChatGPT. Some models are free; the rest are billed per use.', 'sk-or-'],
+  groq: ['Groq', 'https://console.groq.com/keys', 'free', 'Free, very fast open AIs (not the same as Grok).', 'gsk_'],
+  moonshot: ['Kimi (Moonshot)', 'https://platform.moonshot.ai/', 'paid', 'Billed per use; add credit first.', 'sk-'],
+  meta: ['Meta (Muse)', 'https://dev.meta.ai/', 'paid', 'Get a key from Meta’s developer site.', '']
+};
+function keyHowModal(k) {
+  if (k === 'google') return geminiKeyModal();
+  const x = KEY_HOW[k]; if (!x) return;
+  const [name, url, cost, note, pre] = x;
+  modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect ${h(name)}</h2><span class="tag ${cost === 'free' ? 'okc' : ''}" style="margin-left:auto">${cost === 'free' ? 'FREE' : 'PAID · PER USE'}</span></div>
+    <p class="small" style="margin:0">${note}</p>
+    <ol class="keysteps"><li><span>Press <b>Get my key</b>. The page opens in your browser.</span></li><li><span>Sign in (or make an account), then create an API key and copy it.</span></li><li><span>Paste it here and press <b>Connect</b>.</span></li></ol>
+    <div><a class="btn2" href="${h(url)}" target="_blank" rel="noopener noreferrer">Get my key ↗</a></div>
+    <form data-form="add-key" class="row" style="gap:8px" autocomplete="off"><input type="hidden" name="provider" value="${h(k)}"><input name="key" type="password" class="inp mono" placeholder="Paste your key${pre ? ` (starts with ${h(pre)}…)` : ''}" style="flex:1" aria-label="${h(name)} key"><button class="btn2">Connect</button></form>
+    <span class="muted small">Milo keeps the key locked on this computer.</span>
+    <div class="row" style="justify-content:flex-end"><button class="btn2" data-act="modal-close">Close</button></div>`);
+}
 function geminiKeyModal() {
   modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect Gemini (free)</h2></div>
     <ol class="keysteps"><li><span>Press <b>Get my free key</b>. Google AI Studio opens in your browser.</span></li><li><span>Sign in with your Google account, press <b>Create API key</b>, then copy it.</span></li><li><span>Paste it here and press <b>Connect</b>.</span></li></ol>
@@ -822,7 +854,7 @@ async function suAiHtml() {
     <span class="lb su-sec">AI AGENTS · USE YOUR PLAN</span>
     <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}${extra}</div>
     <span class="lb su-sec">ANY AI WITH AN API KEY</span>
-    <div class="su-keys">${KEYS.map(([k, n]) => `<span class="chip${have.has(k) ? ' on' : ''}">${have.has(k) ? '✓ ' : ''}${h(n)}</span>`).join('')}</div>
+    <div class="su-keys">${KEYS.map(([k, n]) => `<button type="button" class="chip${have.has(k) ? ' on' : ''}" data-act="key-how" data-v="${k}" title="How to get a ${h(n)} key">${have.has(k) ? '✓ ' : ''}${h(n)}</button>`).join('')}</div>
     <form data-form="add-key" class="su-keyform"><label for="suk" class="sr">API key</label><input id="suk" name="key" type="password" class="inp mono" placeholder="Paste any API key: Milo works out which AI it's for" autocomplete="off"><button class="btn2">Add</button></form>
     <span class="lb su-sec">FREE · RUNS ON THIS COMPUTER</span>
     ${REMOTE ? '' : await suLocalHtml()}
@@ -1038,7 +1070,7 @@ async function vChats(id, sub) {
   S.ctx = { k: 'chat', id: chat.id, title: chat.title, projectId: chat.projectId };
   const pending = chat.messages.find((m) => m.pending);
   return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai"><span class="typing" id="typing-${m.runId}">${h(ENG[m.engine] || '')} is working…</span></div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}</div>`).join('') : `<span class="muted small" style="text-align:center;margin:auto">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>`}</div>
-  ${composerHtml({ form: 'chat-send', id: chat.id, plus: true, tt: true, files: S.files, mini: chat.miniId ? (S.miniList || []).find((m) => m.id === chat.miniId) || { name: 'Mini' } : null, placeholder: `Message ${ENG[chat.engine] || chat.engine}`, engines: installed, engine: chat.engine, engChange: 'chat-engine', extraEng: installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`, disabled: !!pending, autofocus: true })}
+  ${composerHtml({ form: 'chat-send', id: chat.id, stopRun: pending ? pending.runId || '' : '', plus: true, tt: true, files: S.files, mini: chat.miniId ? (S.miniList || []).find((m) => m.id === chat.miniId) || { name: 'Mini' } : null, placeholder: `Message ${ENG[chat.engine] || chat.engine}`, engines: installed, engine: chat.engine, engChange: 'chat-engine', extraEng: installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`, disabled: !!pending, autofocus: true })}
   <div class="chatfoot"><button class="link small" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="link small" data-act="chat-del" data-id="${chat.id}">Delete chat</button></div></div>`;
 }
 
@@ -1051,7 +1083,7 @@ function composerHtml(o) {
   ${o.mini ? `<div class="cclip"><span>${h(o.mini.icon || '✨')} Using the Mini <b>${h(o.mini.name)}</b></span><button type="button" class="link small" data-act="mini-off" ${o.id ? `data-id="${o.id}"` : ''}>Remove</button></div>` : ''}
   ${o.files && o.files.length ? `<div class="cclip"><span>📎 ${o.files.map((f) => h(f.name)).join(', ')}</span><button type="button" class="link small" data-act="files-x">Remove</button></div>` : ''}
   <div class="cbar"><span class="cleft">${o.plus ? `<button type="button" class="cbtn cplus" data-act="chat-plus" ${o.id ? `data-id="${o.id}"` : ''} title="Add to this chat: a project, a Mini, a file" aria-label="Add to this chat">${svg('M12 5v14M5 12h14')}</button>` : ''}${o.projects ? `<label class="sr" for="cbP">Project</label><select id="cbP" name="projectId" class="cbsel" title="Use a project’s knowledge in this chat"><option value="">No project</option>${o.projects.map((p) => `<option value="${p.id}" ${o.projectId === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select>` : ''}${o.engines && o.engines.length ? `<label class="sr" for="cbE">Which AI</label><select id="cbE" name="engine" class="cbsel engsel" ${o.engChange ? `data-change="${o.engChange}"` : ''} ${o.id ? `data-id="${o.id}"` : ''} title="Which AI answers">${o.extraEng || ''}${engOptions(o.engines, o.engine)}</select>` : ''}${o.tt ? `<button type="button" class="cbtn ctt" data-act="tt-panel" ${o.id ? `data-id="${o.id}"` : ''} title="Turn this into a Think Tank session: several AIs pressure-test it" aria-label="Send to Think Tank">${svg(ICON.thinktank)}</button>` : ''}</span>
-  <span class="cright"><button type="button" class="cbtn mic${S.mic ? ' live' : ''}" data-act="mic" aria-label="${S.mic ? 'Stop listening' : 'Speak'}" title="Speak">${MIC_SVG}</button><a href="#/talk" class="cbtn" title="Talk mode: talk back and forth out loud" aria-label="Talk mode">${svg(ICON.talk)}</a><button class="cbtn csend" aria-label="Send" title="Send (Enter)" ${o.disabled ? 'disabled' : ''}>${svg('M12 19V5M6 11l6-6 6 6')}</button></span></div></form>`;
+  <span class="cright"><button type="button" class="cbtn mic${S.mic ? ' live' : ''}" data-act="mic" aria-label="${S.mic ? 'Stop listening' : 'Speak'}" title="Speak">${MIC_SVG}</button><a href="#/talk" class="cbtn" title="Talk mode: talk back and forth out loud" aria-label="Talk mode">${svg(ICON.talk)}</a>${o.stopRun ? `<button type="button" class="cbtn csend cstop" data-act="run-stop" data-id="${h(o.stopRun)}" aria-label="Stop" title="Stop">${svg('M7 7h10v10H7z')}</button>` : `<button class="cbtn csend" aria-label="Send" title="Send (Enter)" ${o.disabled ? 'disabled' : ''}>${svg('M12 19V5M6 11l6-6 6 6')}</button>`}</span></div></form>`;
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.matches && e.target.matches('textarea.cbin')) { e.preventDefault(); if (e.target.value.trim()) e.target.form.requestSubmit(); }
@@ -1921,8 +1953,12 @@ const SAY = { audio: null };
 const VO = { job: null };
 const PL = { key: '', pid: '' };
 const BD = { job: null };
+// While Milo talks out loud, a Stop button shows at the bottom of the screen (and Esc stops it too).
+function talkingOn(on) { document.body.classList.toggle('milo-talking', !!on); let b = document.getElementById('sayStop'); if (on && !b) { b = document.createElement('button'); b.id = 'sayStop'; b.className = 'saystop'; b.dataset.act = 'say-stop'; b.innerHTML = '<span class="ss-dot"></span>Stop talking'; document.body.appendChild(b); } if (!on && b) b.remove(); }
+function hushAll() { try { if (SAY.audio) { SAY.audio.pause(); SAY.audio = null; } } catch {} try { speechSynthesis.cancel(); } catch {} talkingOn(false); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('milo-talking')) hushAll(); });
 function speakHere(text, done) {
-  let fin = false; const end = () => { if (fin) return; fin = true; done && done(); };
+  let fin = false; const end0 = () => { if (fin) return; fin = true; talkingOn(false); done && done(); }; const end = end0; talkingOn(true);
   const eng = (S.user && S.user.prefs && S.user.prefs.tts) || '';
   if (eng === 'milo' || eng === 'openai') {
     try { if (SAY.audio) SAY.audio.pause(); speechSynthesis.cancel(); } catch {}
@@ -1946,7 +1982,7 @@ function browserSay(text, done) {
   try { speechSynthesis.cancel(); } catch {}
   u.onboundary = () => { const o = document.querySelector('.talk-orb .oc'); if (o) { o.style.transform = 'scale(1.08)'; setTimeout(() => { o.style.transform = ''; }, 120); } };
   let fin = false; const end = () => { if (fin) return; fin = true; done && done(); };
-  u.onend = end; u.onerror = end; setTimeout(end, Math.max(4000, text.length * 90)); // if the browser blocks speech, don't get stuck
+  u.onstart = () => talkingOn(true); u.onend = () => { talkingOn(false); end(); }; u.onerror = () => { talkingOn(false); end(); }; setTimeout(end, Math.max(4000, text.length * 90)); // if the browser blocks speech, don't get stuck
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 function talkEvent(d) {
@@ -2815,7 +2851,7 @@ async function vSettings(tab, bodyOnly) {
     const ecard = (id, title, sub, extra) => `<button type="button" class="pchoice${eng === id ? ' on' : ''}" aria-pressed="${eng === id}" data-act="tts-engine" data-v="${id}" ${extra || ''}><b>${title}</b><span class="muted small">${sub}</span></button>`;
     const voiceRow = eng === 'milo' ? `<select id="vName" class="inp" data-change="tts-voice">${vo.voices.map((v) => `<option value="${v.id}" ${(vo.voice || 'bm_george') === v.id ? 'selected' : ''}>${h(v.name)} · ${h(v.note)}</option>`).join('')}</select>`
       : eng === 'openai' ? `<select id="vName" class="inp" data-change="tts-voice">${vo.openaiVoices.map((v) => `<option value="${v}" ${(vo.voice || 'onyx') === v ? 'selected' : ''}>${h(v[0].toUpperCase() + v.slice(1))}</option>`).join('')}</select>`
-      : vs.length ? `<select id="vName" class="inp" data-change="voice-name"><option value="">Automatic</option>${vs.map((v) => `<option value="${h(v.name)}" ${cur.name === v.name ? 'selected' : ''}>${h(v.name)} · ${h(v.lang)}${v.localService ? '' : ' (online)'}</option>`).join('')}</select>` : '<span class="muted small">This browser has no voices to pick from.</span>';
+      : vs.length ? `<select id="vName" class="inp" data-change="voice-name"><option value="">Automatic</option>${vs.map((v) => `<option value="${h(v.name)}" ${cur.name === v.name ? 'selected' : ''}>${h(v.name)} · ${h(v.lang)}${v.localService ? '' : ' (online)'}</option>`).join('')}</select>` : `<span class="muted small">This computer has only one built-in voice. For different voices and speeds, pick <b>${h(sysName())}’s own voice</b> above and press Get (free).</span>`;
     const cl = lv.levels.find((x) => x.n === lv.current) || lv.levels[3];
     const lsel = await langSelect('langSel', userLang());
     body = hey + `<section class="pn col" style="gap:10px"><span class="lb okc">LANGUAGE</span><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:0 1 280px">${lsel}</div><span class="muted small" style="flex:1 1 300px">${h(sysName())} answers, talks and listens in this language, and translates the app the first time each page opens (with your own AI), then keeps it.</span></div></section>
@@ -3489,7 +3525,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'su-finish' || a === 'su-finish-skip') { await suMark('done', 'finish'); if (a === 'su-finish') setTimeout(() => tourStart('app'), 900); else api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {}); }
     else if (a === 'dp-check') render(true);
     else if (a === 'dp-notify') { const r = await Notification.requestPermission(); if (r === 'granted') { if (window.miloDesktop) window.miloDesktop.notify(sysName(), 'Notifications are on.'); else new Notification(sysName(), { body: 'Notifications are on.' }); } render(true); }
-    else if (a === 'dp-mic') { try { if (window.miloDesktop) await window.miloDesktop.askMic(); const ms = await navigator.mediaDevices.getUserMedia({ audio: true }); ms.getTracks().forEach((t) => t.stop()); toast('Microphone is on.'); } catch { toast('The microphone wasn’t allowed. You can turn it on in your computer’s settings.'); } render(true); }
+    else if (a === 'dp-mic') { try { if (window.miloDesktop && window.miloDesktop.askMic && !(await window.miloDesktop.askMic())) throw new Error('no'); const ms = await navigator.mediaDevices.getUserMedia({ audio: true }); ms.getTracks().forEach((t) => t.stop()); S.cache.micReal = 'ok'; WK.denied = false; toast('Microphone is on.'); } catch (e) { S.cache.micReal = /NotFound/i.test((e && e.name) || '') ? 'none' : 'blocked'; if (S.cache.micReal === 'none') toast('No microphone found. Plug one in or turn on your headset, then press Allow again.', 8000); else if (window.miloDesktop) { try { await window.miloDesktop.openPane('mic'); } catch {} } } render(true); }
+    else if (a === 'dp-mic-old') { try { if (window.miloDesktop) await window.miloDesktop.askMic(); const ms = await navigator.mediaDevices.getUserMedia({ audio: true }); ms.getTracks().forEach((t) => t.stop()); toast('Microphone is on.'); } catch { toast('The microphone wasn’t allowed. You can turn it on in your computer’s settings.'); } render(true); }
     else if (a === 'dp-pane') { if (window.miloDesktop) await window.miloDesktop.openPane(d.v); }
     else if (a === 'dp-reveal') { if (window.miloDesktop) await window.miloDesktop.reveal(); }
     else if (a === 'dp-control') { if (window.miloDesktop) await window.miloDesktop.askControl(); setTimeout(() => render(true), 1500); }
@@ -3563,7 +3600,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'auto-new') autoNew(d.k);
     else if (a === 'auto-run') { try { const r = await api(`/api/automations/${d.id}/run`, { method: 'POST' }); toast(`Started ${r.started} step${r.started === 1 ? '' : 's'}.`); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'team-budget') { const v = await askText('Monthly budget for this key, in dollars (0 for none)', ''); if (v === null) return; try { await api('/api/team/budget', { method: 'POST', body: { engine: d.v, budget: Number(String(v).replace(/[^\d.]/g, '')) || 0 } }); render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'hey-toggle') { const on = b.checked; WK.denied = false; WK.srBroken = false; if (on) LS.set('micTold', 0); try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { heyMilo: on } } }); S.user = r.user; } catch (e) { toast(e.message); } wakeSync(); setTimeout(() => render(true), 900); if (on) toast('Say “Hey Milo” any time Milo is open.'); }
+    else if (a === 'hey-toggle') { const on = b.checked; WK.denied = false; WK.userAsked = on; WK.srBroken = false; if (on) LS.set('micTold', 0); try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { heyMilo: on } } }); S.user = r.user; } catch (e) { toast(e.message); } wakeSync(); setTimeout(() => render(true), 900); if (on) toast('Say “Hey Milo” any time Milo is open.'); }
     else if (a === 'clip-x') { S.clip = null; render(true); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!await confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
@@ -3611,6 +3648,9 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'copy-text') { try { await navigator.clipboard.writeText(d.v); toast('Copied.'); } catch { toast('Select it and copy.'); } }
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'mic-test') micTest();
+    else if (a === 'key-how') keyHowModal(d.v);
+    else if (a === 'run-stop') { hushAll(); if (d.id) { try { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); } catch {} } toast('Stopped.'); render(true); }
+    else if (a === 'say-stop') hushAll();
     else if (a === 'voice-try') speakHere('Hi, I’m ' + sysName() + '. This is how I’ll sound when I talk to you.');
     else if (a === 'mg') { if (d.step === 'project' && !await confirmBox('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
     else if (a === 'mg-more-done') { MG.more = ''; render(true); }
@@ -3882,7 +3922,7 @@ function wakeStop() {
 // The desktop app's built-in speech service isn't reliable, so there Milo listens with its own detector.
 // If the microphone is truly blocked, it says so once and stops trying until you turn "Hey Milo" on again.
 function wakeStart() { if (WK.on || WK.denied) return; WK.on = true; if (SR && !WK.srBroken && !window.miloDesktop) wakeSR(); else wakeVAD(); try { helperDraw(); } catch {} }
-function wakeDenied() { WK.on = false; if (WK.denied) return; WK.denied = true; if (LS.get('micTold')) return; LS.set('micTold', 1); toast(window.miloDesktop ? '“Hey Milo” can’t hear you: the microphone is blocked for Milo. ' + (S.meta.platform === 'darwin' ? 'Open System Settings › Privacy & Security › Microphone and turn on Milo' : 'Open Windows Settings › Privacy & security › Microphone and turn on “Let desktop apps access your microphone”') + ', then turn “Hey Milo” off and on again in Settings › Milo’s voice.' : '“Hey Milo” needs the microphone. Allow it in the browser, then turn it off and on again in Settings › Milo’s voice.', 15000); }
+function wakeDenied() { WK.on = false; if (WK.denied) return; WK.denied = true; if (WK.userAsked && window.miloDesktop && window.miloDesktop.openPane) { WK.userAsked = false; try { window.miloDesktop.openPane('mic'); } catch {} toast('Your computer is blocking the microphone for Milo. In the settings window that just opened, turn the microphone on for apps, then come back.', 12000); return; } if (LS.get('micTold')) return; LS.set('micTold', 1); toast(window.miloDesktop ? '“Hey Milo” can’t hear you: the microphone is blocked for Milo. ' + (S.meta.platform === 'darwin' ? 'Open System Settings › Privacy & Security › Microphone and turn on Milo' : 'Open Windows Settings › Privacy & security › Microphone and turn on “Let desktop apps access your microphone”') + ', then turn “Hey Milo” off and on again in Settings › Milo’s voice.' : '“Hey Milo” needs the microphone. Allow it in the browser, then turn it off and on again in Settings › Milo’s voice.', 15000); }
 const wakePaused = () => !!S.mic || route()[0] === 'talk' || (typeof REC !== 'undefined' && REC.on) || document.getElementById('tourx');
 function wakeHeard(text) {
   text = String(text || '').trim(); if (!text || wakePaused()) return;

@@ -8,7 +8,7 @@ const WATCH = /\b(watch|keep an eye|follow along|watch this)\b/i;
 const STOPWATCH = /\b(stop watching|done|that'?s it|explain|what did (you|it) (see|show)|how do (i|you) do (this|that)|summari[sz]e)\b/i;
 const LABEL = { idle: 'Here if you need me', listening: 'Listening… press again to send', thinking: 'Thinking…', watching: 'Watching', speaking: 'Speaking', offline: 'Milo isn’t running' };
 
-function set(state) { S.state = state; $('app').className = 's-' + state + ($('app').classList.contains('dragging') ? ' dragging' : ''); $('state').textContent = LABEL[state] || ''; $('watchBtn').classList.toggle('on', S.watching); $('watchBtn').textContent = S.watching ? 'Explain what you saw' : 'Watch this'; $('talkBtn').classList.toggle('on', !!S.rec); }
+function set(state) { S.state = state; setTimeout(sendPaint, 0); $('app').className = 's-' + state + ($('app').classList.contains('dragging') ? ' dragging' : ''); $('state').textContent = LABEL[state] || ''; $('watchBtn').classList.toggle('on', S.watching); $('watchBtn').textContent = S.watching ? 'Explain what you saw' : 'Watch this'; $('talkBtn').classList.toggle('on', !!S.rec); }
 function add(role, text, go, action) { S.msgs.push({ role, text, go, action }); S.msgs = S.msgs.slice(-12); draw(); }
 function draw() {
   const box = $('msgs'); box.innerHTML = '';
@@ -24,8 +24,18 @@ async function open(on) { S.open = on; if (on) { await window.orb.big(true); $('
 
 // ---- speaking ----
 let audio = null;
+// The send button turns into a stop button while Milo is thinking or talking (like Claude and ChatGPT).
+function busy() { return S.pending || S.state === 'speaking' || S.state === 'thinking'; }
+function sendPaint() { const b = $('sendBtn'); if (!b) return; const on = busy(); b.classList.toggle('stop', on); b.textContent = on ? '■' : '↑'; b.setAttribute('aria-label', on ? 'Stop' : 'Send'); b.title = on ? 'Stop' : 'Send'; }
+function hush() { try { if (audio) { audio.pause(); audio = null; } } catch {} try { speechSynthesis.cancel(); } catch {} }
+function stopAll() {
+  hush();
+  if (S.pending) { S.pending = false; S.ignoreNext = true; add('milo', 'Stopped.'); }
+  if (S.sg) sgStop();
+  set(S.watching ? 'watching' : 'idle');
+}
 async function speak(text) {
-  set('speaking');
+  hush(); set('speaking');
   const done = () => { if (S.state === 'speaking') set(S.watching ? 'watching' : 'idle'); };
   try {
     const r = await window.orb.api('POST', '/api/tts', { text });
@@ -111,6 +121,7 @@ async function stopTalk() {
 window.orb.on('event', ({ type, data }) => {
   if (type === 'offline') { set('offline'); return; }
   if (S.state === 'offline') set('idle');
+  if (type === 'look' && data.state === 'reply' && S.ignoreNext) { S.ignoreNext = false; return; }
   if (type === 'look' && data.state === 'reply') { S.pending = false; S.chat = data.chat || S.chat; add('milo', data.text, '', data.action); if (!S.open) open(true); speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
   else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
   else if (type === 'relay-setup' && data) { if (data.error) { buzz('problem'); pop(data.error); } else if (data.done) { buzz('done'); pop('Your own relay is ready. Milo restarts now; then pair your phone again in Settings › Phone.'); speak('Your own relay is ready.'); } else if (data.step && data.step !== S.relayStep) { S.relayStep = data.step; add('milo', data.step); } }
@@ -156,7 +167,7 @@ $('orb').addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag.moved = true; $('app').classList.add('dragging'); drag.x = e.screenX; drag.y = e.screenY; window.orb.move(dx, dy);
 });
-$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (S.resizing && !d.moved) { sizeMode(false); return; } if (d.moved) { window.orb.moved(); return; } if ($('app').dataset.alert) { seen(); open(true); return; } open(!S.open); });
+$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (S.resizing && !d.moved) { sizeMode(false); return; } if (d.moved) { window.orb.moved(); return; } if (S.state === 'speaking') { hush(); set('idle'); return; } if ($('app').dataset.alert) { seen(); open(true); return; } open(!S.open); });
 $('orb').addEventListener('contextmenu', (e) => { e.preventDefault(); window.orb.menu(); });
 $('close').onclick = () => open(false);
 $('full').onclick = () => window.orb.openMilo('');
@@ -178,19 +189,25 @@ $('sizeh').addEventListener('pointermove', (e) => { if (!RS) return; const d = (
 $('sizeh').addEventListener('pointerup', () => { RS = null; });
 window.orb.on('zoom', (z) => { $('orb').style.zoom = z; });
 $('orbset').onclick = () => { open(false); window.orb.openMilo('#/settings/orb'); };
-$('ask').addEventListener('submit', (e) => { e.preventDefault(); const v = $('q').value; $('q').value = ''; command(v); });
+$('ask').addEventListener('submit', (e) => { e.preventDefault(); if (busy() && !$('q').value.trim()) return stopAll(); const v = $('q').value; $('q').value = ''; if (busy()) hush(); command(v); });
+$('sendBtn').addEventListener('click', (e) => { if (busy()) { e.preventDefault(); stopAll(); } });
 document.querySelector('.quick').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.q === 'look') command('What’s on my screen?');
   else if (b.dataset.q === 'watch') { if (S.watching) stopWatch(); else startWatch(); }
   else if (b.dataset.q === 'talk') talk();
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (S.resizing) sizeMode(false); open(false); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (S.state === 'speaking') { hush(); set('idle'); return; } if (S.resizing) sizeMode(false); open(false); } });
+// Make the chat bigger: three sizes, press to go to the next one. Milo remembers your pick.
+const CHAT_SIZES = ['normal', 'large', 'huge'];
+$('chatsize').onclick = async () => { const i = (CHAT_SIZES.indexOf(S.chatSize || 'normal') + 1) % CHAT_SIZES.length; S.chatSize = CHAT_SIZES[i]; await window.orb.chatSize(S.chatSize); chatSizeIcon(); try { await window.orb.api('POST', '/api/profile', { prefs: { orbChatSize: S.chatSize } }); } catch {} };
+function chatSizeIcon() { const b = $('chatsize'); if (!b) return; const big = S.chatSize === 'huge'; b.title = big ? 'Make this chat smaller' : 'Make this chat bigger'; b.setAttribute('aria-label', b.title); b.classList.toggle('on', S.chatSize && S.chatSize !== 'normal'); }
 // ---- the character (Milo › Settings › Orb): the orb, one of Milo's characters, or one you made ----
 const ORB_HTML = $('orb').innerHTML; let CHAR_KEY = 'orb';
 async function loadChar() {
   try {
     const st = await window.orb.api('GET', '/api/state'); const pr = (((st || {}).user || {}).prefs || {}); const c = pr.orbChar || { id: 'orb' };
+    if (pr.orbChatSize && pr.orbChatSize !== S.chatSize) { S.chatSize = pr.orbChatSize; if (window.orb.chatSize) window.orb.chatSize(S.chatSize); chatSizeIcon(); }
     if (window.orb.roam) window.orb.roam(pr.orbRoam || 'float'); S.roam = pr.orbRoam || 'float'; S.roamLast = pr.orbRoamLast || 'walk'; walkIcon();
     let key = c.id + (c.custom ? ':c' : ''); if (key === CHAR_KEY && !c.custom) return;
     let inner = '';
