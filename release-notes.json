@@ -484,5 +484,8 @@
     "The desktop orb stays quiet unless you ask: no more setup tips popping up on their own (they show only when you press “Let the orb walk you through it”).",
     "Just say “I can’t find it”, “can you show me?”, “where’s the …?” or “show me how to …” and the orb looks at your screen and points. The separate “Show me where” button is gone.",
     "The orb’s chat gives the conversation more room: the quick buttons are one small row, and the scrollbar matches the rest of Milo."
+  ],
+  "1.28.3": [
+    "“Connect an AI” shows ✓ CONNECTED for the AIs you’re already signed in to, instead of a Connect button. The ones on your computer but not signed in say “Sign in”."
   ]
 }

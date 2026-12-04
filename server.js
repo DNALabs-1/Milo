@@ -113,11 +113,15 @@ async function refreshLocal(force) {
   localAt = Date.now();
   try { const l = await local.status(); engines.setLocalModels(l.running ? l.models : []); } catch {}
 }
+// Whether each AI app is signed in (checked at most once a minute; Claude Code's check takes a moment).
+const SIGNED = {};
+function signedCached(k, force) { const c = SIGNED[k]; if (c && !force && Date.now() - c.at < 60000) return c.v; let v = null; try { v = installer.signedIn(k); } catch {} SIGNED[k] = { v, at: Date.now() }; return v; }
 async function engineSummary(userId, force) {
   await refreshLocal(force);
   const d = engines.detect(force);
   const custom = engines.listCustom();
-  return { cli: { claude: d.claude, codex: d.codex, agy: d.agy, gemini: d.gemini }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(force), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
+  const withSign = (k) => d[k] && d[k].installed ? { ...d[k], signedIn: signedCached(k, force) } : d[k];
+  return { cli: { claude: withSign('claude'), codex: withSign('codex'), agy: withSign('agy'), gemini: withSign('gemini') }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(force), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
 }
 
 function setupChecklist(user) {
