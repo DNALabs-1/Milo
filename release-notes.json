@@ -428,5 +428,8 @@
   "1.24.1": [
     "Your own relay in one step: make a free Supabase account, paste an access token, and Milo sets up and connects your relay by itself (Settings › Phone › Relay › Set up my own). The token isn’t kept.",
     "Your own relay stays awake: Milo checks in on it once a day so the free plan doesn’t put it to sleep."
+  ],
+  "1.24.2": [
+    "Setup puts the Milo orb on your computer first. Then it talks you through each step: what it's for and what to pick."
   ]
 }

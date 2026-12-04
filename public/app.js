@@ -660,7 +660,7 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['orb', 'Milo orb'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['perms', 'Permissions'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
 const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
   ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
@@ -670,7 +670,7 @@ const SU_INFO = {
   phone: ['Milo on your phone', 'Use Milo from your phone, anywhere. Optional.', 'phone'],
   voice: ['Milo’s voice', 'How Milo sounds, and how much it says out loud.', 'voice'],
   how: ['How Milo works', 'Your AIs, working together. Here’s the idea in 30 seconds.', ''],
-  orb: ['Put the Milo orb on your computer', 'A small orb that floats over every app. Ask it anything, any time.', ''],
+  orb: ['First, meet your Milo orb', 'A small orb that floats over every app. Put it on now and it walks you through the rest of setup. Ask it anything, any time.', ''],
   bring: ['Bring your work from other AIs', 'Projects you started in ChatGPT, Claude or Gemini can move into Milo. Optional.', '']
 };
 const suState = () => { const x = (S.user && S.user.setup) || {}; return { done: x.done || [], skipped: x.skipped || [], finished: !!x.finished }; };
@@ -817,7 +817,7 @@ async function suAccountsHtml() {
 async function renderSetup(key) {
   if (REMOTE) { go('home'); return; }
   const hp = document.getElementById('miloHelper'); if (hp) hp.remove(); // the corner orb would sit on the buttons
-  const keys = suKeys(); if (!keys.includes(key) || SU_OB.includes(key)) key = 'ai';
+  const keys = suKeys(); if (!keys.includes(key) || SU_OB.includes(key)) key = keys.find((k) => !SU_OB.includes(k)) || 'ai';
   const i = keys.indexOf(key); const prev = keys[i - 1] && !SU_OB.includes(keys[i - 1]) ? keys[i - 1] : '';
   let body = '', title, sub, foot;
   if (key === 'done') {
@@ -838,7 +838,9 @@ async function renderSetup(key) {
   const scroll = document.querySelector('.su-main') ? document.querySelector('.su-main').scrollTop : 0;
   $app.innerHTML = suFrame(key, h(title), h(sub), body, foot);
   $app.querySelector('.su-foot').dataset.k = key;
-  const m = document.querySelector('.su-main'); if (m && S.suKey === key) m.scrollTop = scroll; S.suKey = key;
+  const m = document.querySelector('.su-main'); if (m && S.suKey === key) m.scrollTop = scroll;
+  if (S.suKey !== key && !REMOTE) api('/api/orb/tip', { method: 'POST', body: { step: key } }).catch(() => {}); // the desktop orb talks you through each step
+  S.suKey = key;
   if (I18N.lang() !== userLang()) I18N.set(userLang());
 }
 async function suMark(key, how) {
@@ -3417,7 +3419,7 @@ document.addEventListener('click', async (ev) => {
       let r;
       const skipped = S.ob.skipped.filter((x) => SU_OB.includes(x)), done = SU_OB.filter((x) => !skipped.includes(x));
       try { r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs, perms: S.ob.perms, home: S.ob.makeHome && !skipped.includes('home') ? S.ob.home : '', done, skipped } }); } catch (e) { toast(e.message); return; }
-      S.user = r.user; location.hash = REMOTE ? '/home' : '/setup/ai'; render();
+      S.user = r.user; location.hash = REMOTE ? '/home' : '/setup/orb'; render();
     }
     else if (a === 'tour-next') tourGo(S.tour + 1);
     else if (a === 'tour-back') tourGo(S.tour - 1);
@@ -3518,7 +3520,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tts-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { tts: d.v } } }); S.user = r.user; render(true); }
     else if (a === 'voice-install') { try { await api('/api/voice/install', { method: 'POST' }); VO.job = { msg: 'Getting Milo’s voice…' }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'buddy-install') { try { await api('/api/buddy/install', { method: 'POST' }); BD.job = { msg: 'Getting the desktop orb (about 100 MB, once)…' }; render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'buddy-on') { try { await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); } catch (e) { toast(e.message); } }
+    else if (a === 'buddy-on') { try { await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); if (d.v === '1' && route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); } catch (e) { toast(e.message); } }
     else if (a === 'pulse-read') { b.disabled = true; const r = await api('/api/projects/' + d.id + '/pulse/read', { method: 'POST' }).catch((e) => ({ error: e.message })); if (r.error) toast(r.error); render(true); }
     else if (a === 'pulse-newkey') { if (!await confirmBox('Make a new key? The old one stops working, so you’ll need to update MILO_PULSE_KEY on the host.')) return; const r = await api('/api/projects/' + d.id + '/pulse', { method: 'POST', body: { newKey: true } }); PL.key = r.key; PL.pid = d.id; render(true); }
     else if (a === 'pulse-off') { if (!await confirmBox('Switch off Milo Pulse for this project? Milo stops reading its numbers.')) return; await api('/api/projects/' + d.id + '/pulse', { method: 'DELETE' }); PL.key = ''; render(true); }

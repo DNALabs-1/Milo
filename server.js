@@ -672,6 +672,19 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
   if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/orb/tip' && m === 'POST') { // setup: the desktop orb says what this step is for
+    const TIPS = {
+      orb: 'Hi, I’m your Milo orb. I float over every app. Drag me anywhere, and click me to ask anything. I’ll walk you through setup.',
+      ai: 'Next, connect an AI you already use. If you pay for ChatGPT or Claude, pick that one. Not sure? Ask me.',
+      how: 'This page shows how Milo’s AIs work together. Have a quick read, then press Next.',
+      perms: 'Here you choose what Milo may do on this computer. Turn on only what you’re comfortable with. You can change it any time.',
+      accounts: 'Connect the apps you use, like Gmail or Google Drive, so your AIs can work with them. Skip any you don’t need.',
+      bring: 'Started projects in ChatGPT, Claude or Gemini? Milo can move them in. Or skip this for now.',
+      phone: 'Want Milo on your phone? Turn on phone access and scan the code. Setting up your own relay keeps it all on your account.',
+      done: 'You’re all set! Press Start the tour for a one-minute look around. I’m here whenever you need me.'
+    };
+    const t = TIPS[String(b.step || '')]; if (t) events.emit(user.id, 'orb-tip', { text: t, step: b.step }); return ok(res, { ok: !!t });
+  }
   if (p === '/api/relay/auto' && m === 'GET') { if (!needAdmin()) return; return ok(res, supa.status()); }
   if (p === '/api/relay/auto' && m === 'POST') { // "Set it up for me" on the person's own Supabase account
     if (!needAdmin()) return; if (req.remote) return bad(res, 'Set this up on the computer itself.');
