@@ -95,3 +95,19 @@
 @keyframes chFlapRestL{0%,40%,100%{transform:rotate(4deg) scaleX(1)}8%,24%{transform:rotate(-16deg) scaleX(.75)}16%,32%{transform:rotate(10deg) scaleX(1)}}
 @keyframes chFlapRestR{0%,40%,100%{transform:rotate(-4deg) scaleX(1)}8%,24%{transform:rotate(16deg) scaleX(.75)}16%,32%{transform:rotate(-10deg) scaleX(1)}}
 @keyframes chFlapRest{0%,40%,100%{transform:scaleX(1)}8%,24%{transform:scaleX(.75)}16%,32%{transform:scaleX(1)}}
+/* Sparky: crackling arcs, drifting sparks, and a little jitter now and then */
+.chr .spk-arcs polyline{fill:none;stroke:#9FF3FF;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;opacity:0;filter:drop-shadow(0 0 2px #5CC8FF)}
+.chr .spk-arcs .a1{animation:spkArc 2.3s steps(1,end) infinite}
+.chr .spk-arcs .a2{animation:spkArc 2.9s steps(1,end) .6s infinite}
+.chr .spk-arcs .a3{animation:spkArc 3.4s steps(1,end) 1.1s infinite}
+.chr .spk-arcs .a4{animation:spkArc 2.6s steps(1,end) 1.7s infinite}
+.chr .spk-dots circle{fill:#FFF7A8;animation:spkDot 2.4s ease-in-out infinite}
+.chr .spk-dots .d2{animation-delay:.5s}.chr .spk-dots .d3{animation-delay:1s}.chr .spk-dots .d4{animation-delay:1.5s}.chr .spk-dots .d5{animation-delay:2s}
+.chr-sparky .ch-body{animation:chBob 3.2s ease-in-out infinite,spkJit 5s steps(1,end) infinite}
+.chr-sparky .ch-acc{transform-origin:50% 100%;animation:spkCrown 1.6s ease-in-out infinite}
+.s-thinking .chr .spk-arcs polyline,.busy .chr .spk-arcs polyline,[data-alert] .chr .spk-arcs polyline,.alert .chr .spk-arcs polyline{animation-duration:.7s}
+.s-offline .chr .spk-arcs,.s-sleep .chr .spk-arcs,.s-offline .chr .spk-dots,.s-sleep .chr .spk-dots{display:none}
+@keyframes spkArc{0%,100%{opacity:0}10%{opacity:1}14%{opacity:.2}18%{opacity:1}26%{opacity:0}}
+@keyframes spkDot{0%,100%{opacity:.2;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+@keyframes spkJit{0%,100%{translate:0 0}91%{translate:.6px -.4px}93%{translate:-.6px .4px}95%{translate:.4px .3px}97%{translate:0 0}}
+@keyframes spkCrown{0%,100%{transform:scaleY(1) rotate(0)}50%{transform:scaleY(1.08) rotate(2deg)}}

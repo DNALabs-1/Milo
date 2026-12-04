@@ -29,6 +29,21 @@
       <path class="ch-mouth" d="M46 66 Q50 69 54 66" stroke="#0b2530" stroke-width="2" fill="none" stroke-linecap="round"/>
     </g>
     <defs><radialGradient id="wispGlow"><stop offset="0" stop-color="#5CFFE0" stop-opacity=".9"/><stop offset=".55" stop-color="#4CC9F0" stop-opacity=".3"/><stop offset="1" stop-color="#4CC9F0" stop-opacity="0"/></radialGradient><radialGradient id="wispG" cx=".5" cy=".72" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".25" stop-color="#9BFFE9"/><stop offset=".55" stop-color="#2FE0C8"/><stop offset=".8" stop-color="#1FA8E8"/><stop offset="1" stop-color="#7B6CFF"/></radialGradient></defs>` };
+  C.sparky = { name: 'Sparky', blurb: 'A tiny spirit of pure electricity', svg: `
+    <circle class="ch-glow" cx="50" cy="54" r="42" fill="url(#spkGlow)"/>
+    <g class="ch-body">
+      <g class="spk-arcs"><polyline class="a1" points="14,40 22,44 18,50 27,54" /><polyline class="a2" points="86,38 78,44 83,49 74,55" /><polyline class="a3" points="20,74 28,70 26,78 35,76" /><polyline class="a4" points="80,76 72,71 75,79 66,77" /></g>
+      <g class="ch-acc"><path d="M40 30 L36 14 L44 22 L46 8 L52 22 L58 10 L58 24 L66 16 L61 31z" fill="url(#spkBolt)"/></g>
+      <path d="M50 26 L56 32 L66 30 L66 40 L74 46 L68 54 L72 64 L62 66 L58 76 L50 70 L42 76 L38 66 L28 64 L32 54 L26 46 L34 40 L34 30 L44 32z" fill="url(#spkCore)"/>
+      <path d="M50 26 L56 32 L66 30 L66 40 L74 46 L68 54 L72 64 L62 66 L58 76 L50 70 L42 76 L38 66 L28 64 L32 54 L26 46 L34 40 L34 30 L44 32z" fill="none" stroke="#7FE9FF" stroke-width="1.4" stroke-linejoin="round" opacity=".9"/>
+      <ellipse cx="50" cy="50" rx="11" ry="10" fill="#FFFFFF" opacity=".55"/>
+      <g class="ch-eyes"><path d="M41 47 l3.5 -3.5 l3.5 3.5 l-3.5 3.5z" fill="#1B2A6B"/><path d="M52 47 l3.5 -3.5 l3.5 3.5 l-3.5 3.5z" fill="#1B2A6B"/><circle cx="45" cy="45.6" r=".9" fill="#fff"/><circle cx="56" cy="45.6" r=".9" fill="#fff"/></g>
+      <path class="ch-mouth" d="M45 55.5 Q50 61 55 55.5" stroke="#1B2A6B" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <g class="spk-dots"><circle class="d1" cx="24" cy="30" r="1.6"/><circle class="d2" cx="78" cy="26" r="1.3"/><circle class="d3" cx="84" cy="62" r="1.5"/><circle class="d4" cx="16" cy="60" r="1.2"/><circle class="d5" cx="50" cy="86" r="1.4"/></g>
+    </g>
+    <defs><radialGradient id="spkGlow"><stop offset="0" stop-color="#FFF36B" stop-opacity=".75"/><stop offset=".5" stop-color="#5CC8FF" stop-opacity=".25"/><stop offset="1" stop-color="#5CC8FF" stop-opacity="0"/></radialGradient>
+      <radialGradient id="spkCore" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#FFF7A8"/><stop offset=".7" stop-color="#FFD21F"/><stop offset="1" stop-color="#FF9F1C"/></radialGradient>
+      <linearGradient id="spkBolt" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFE14A"/><stop offset="1" stop-color="#9FF3FF"/></linearGradient></defs>` };
   C.blob = { name: 'Blob', blurb: 'A squishy, happy jelly', svg: `
     <ellipse class="ch-shadow" cx="50" cy="93" rx="26" ry="4" fill="#000" opacity=".25"/>
     <g class="ch-body ch-squish">
