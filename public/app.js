@@ -2867,7 +2867,7 @@ async function vSettings(tab, bodyOnly) {
     body = await vPhone();
   } else if (tab === 'admin' && admin) {
     body = `<section class="pn col" style="gap:12px"><span class="lb">SETUP AND WALKTHROUGH</span><span class="muted small">See exactly what a new person sees, or finish setting Milo up yourself. Nothing you’ve already set up is lost: each step shows what’s done, and you can skip anything.</span>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><a href="#/setup/welcome" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">${svg('M5 12l4 4L19 6')} Run setup</a><button class="btn2" data-act="run-tour">${svg('M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z')} Run walkthrough</button><button class="btn2" data-act="run-tour-settings">Settings walkthrough</button></div></section>` + diagPanel() + await backupPanel() + devCheckPanel() + await vAdmin();
+      <div class="row" style="gap:8px;flex-wrap:wrap"><a href="#/setup/welcome" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">${svg('M5 12l4 4L19 6')} Run setup</a><button class="btn2" data-act="run-tour">${svg('M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z')} Run walkthrough</button><button class="btn2" data-act="run-tour-settings">Settings walkthrough</button></div></section>` + await vAdmin() + diagPanel() + await backupPanel() + devCheckPanel();
   }
   const ASKS = { connectors: ['What kind of connector are you looking for?', 'e.g. “something that reads my QuickBooks” or “post to Instagram”'], repos: ['What kind of repo are you looking for?', 'e.g. “an open-source CRM I can run myself” or “a video editing tool”'] };
   if (ASKS[tab]) body = `<form class="askbar" data-form="askbar" data-ctx="${tab}" autocomplete="off">${orb(34, 'mini')}<span class="askq"><b>${ASKS[tab][0]}</b><input name="text" class="inp" placeholder="${h(ASKS[tab][1])}" aria-label="${h(ASKS[tab][0])}"></span><button class="btn">Ask Milo</button></form>` + body;
@@ -3528,7 +3528,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'auto-new') autoNew(d.k);
     else if (a === 'auto-run') { try { const r = await api(`/api/automations/${d.id}/run`, { method: 'POST' }); toast(`Started ${r.started} step${r.started === 1 ? '' : 's'}.`); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'team-budget') { const v = await askText('Monthly budget for this key, in dollars (0 for none)', ''); if (v === null) return; try { await api('/api/team/budget', { method: 'POST', body: { engine: d.v, budget: Number(String(v).replace(/[^\d.]/g, '')) || 0 } }); render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'hey-toggle') { const on = b.checked; try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { heyMilo: on } } }); S.user = r.user; } catch (e) { toast(e.message); } wakeSync(); setTimeout(() => render(true), 900); if (on) toast('Say “Hey Milo” any time Milo is open.'); }
+    else if (a === 'hey-toggle') { const on = b.checked; WK.denied = false; WK.srBroken = false; try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { heyMilo: on } } }); S.user = r.user; } catch (e) { toast(e.message); } wakeSync(); setTimeout(() => render(true), 900); if (on) toast('Say “Hey Milo” any time Milo is open.'); }
     else if (a === 'clip-x') { S.clip = null; render(true); }
     else if (a === 'chat-save') { await api('/api/chats/' + d.id, { method: 'PATCH', body: { saved: d.v === '1' } }); render(true); }
     else if (a === 'chat-del') { if (!await confirmBox('Delete this chat?')) return; await api('/api/chats/' + d.id, { method: 'DELETE' }); go('chats'); }
@@ -3842,7 +3842,10 @@ function wakeStop() {
   try { WK.node && WK.node.disconnect(); WK.ctx && WK.ctx.close(); } catch {} WK.node = null; WK.ctx = null;
   try { WK.stream && WK.stream.getTracks().forEach((t) => t.stop()); } catch {} WK.stream = null; try { helperDraw(); } catch {}
 }
-function wakeStart() { if (WK.on) return; WK.on = true; if (SR && !WK.srBroken) wakeSR(); else wakeVAD(); try { helperDraw(); } catch {} }
+// The desktop app's built-in speech service isn't reliable, so there Milo listens with its own detector.
+// If the microphone is truly blocked, it says so once and stops trying until you turn "Hey Milo" on again.
+function wakeStart() { if (WK.on || WK.denied) return; WK.on = true; if (SR && !WK.srBroken && !window.miloDesktop) wakeSR(); else wakeVAD(); try { helperDraw(); } catch {} }
+function wakeDenied() { WK.on = false; if (WK.denied) return; WK.denied = true; toast(window.miloDesktop ? '“Hey Milo” can’t hear you: the microphone is blocked for Milo. ' + (S.meta.platform === 'darwin' ? 'Open System Settings › Privacy & Security › Microphone and turn on Milo' : 'Open Windows Settings › Privacy & security › Microphone and turn on “Let desktop apps access your microphone”') + ', then turn “Hey Milo” off and on again in Settings › Milo’s voice.' : '“Hey Milo” needs the microphone. Allow it in the browser, then turn it off and on again in Settings › Milo’s voice.', 15000); }
 const wakePaused = () => !!S.mic || route()[0] === 'talk' || (typeof REC !== 'undefined' && REC.on) || document.getElementById('tourx');
 function wakeHeard(text) {
   text = String(text || '').trim(); if (!text || wakePaused()) return;
@@ -3859,15 +3862,16 @@ function wakeSR() {
   const rec = new SR(); WK.rec = rec; rec.continuous = true; rec.interimResults = false; rec.lang = userLang() !== 'en' ? userLang() : (navigator.language || 'en-US');
   rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) wakeHeard(e.results[i][0].transcript); };
   rec.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'audio-capture') { WK.on = false; toast('“Hey Milo” needs the microphone. Allow it, then turn “Hey Milo” on again in Settings › Milo’s voice.', 9000); return; }
+    if (e.error === 'not-allowed' || e.error === 'audio-capture') { WK.srBroken = true; WK.rec = null; WK.on = false; wakeStart(); return; } // try Milo's own listener before giving up
     if (e.error === 'network' || e.error === 'service-not-allowed' || e.error === 'language-not-supported') { WK.srBroken = true; WK.rec = null; try { rec.abort(); } catch {} if (WK.on) { WK.on = false; wakeStart(); } }
   };
   rec.onend = () => { if (WK.rec === rec) WK.rec = null; if (WK.on && !WK.srBroken) setTimeout(() => { if (WK.on && !WK.rec) { try { wakeSR(); } catch {} } }, 400); };
   try { rec.start(); } catch { WK.srBroken = true; WK.on = false; wakeStart(); }
 }
 async function wakeVAD() {
+  if (window.miloDesktop && window.miloDesktop.askMic) { try { if (!(await window.miloDesktop.askMic())) { wakeDenied(); return; } } catch {} } // the Mac asks your OK for the microphone first
   try { WK.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-  catch { WK.on = false; toast('“Hey Milo” needs the microphone. Allow it, then turn it on again in Settings › Milo’s voice.', 9000); return; }
+  catch { wakeDenied(); return; }
   if (!WK.on) return wakeStop();
   const ctx = new AudioContext({ sampleRate: 16000 }); WK.ctx = ctx;
   const src = ctx.createMediaStreamSource(WK.stream); const node = ctx.createScriptProcessor(4096, 1, 1); WK.node = node;

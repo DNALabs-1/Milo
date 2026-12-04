@@ -455,5 +455,10 @@
     "Putting the orb on your computer now tells you what’s happening: downloading, starting, then “The orb is on your screen” once it has really appeared. The orb then says hi.",
     "If the orb can’t start, Milo now says why and shows a Try again button, instead of doing nothing.",
     "If an orb was already running, Milo brings it to the front instead of failing quietly. Turning the orb off closes it in every case."
+  ],
+  "1.26.2": [
+    "Fixed: the “Hey Milo needs the microphone” note kept popping up again and again. It now shows once, says exactly where to allow the microphone, and stops until you turn “Hey Milo” on again.",
+    "“Hey Milo” in the desktop app now uses Milo’s own listener, which works where the built-in one didn’t.",
+    "Updates is back near the top of Settings › Updates & system (it had been pushed to the bottom)."
   ]
 }
