@@ -41,7 +41,7 @@ async function ask(question, images, mode, seconds) {
   catch (e) { S.pending = false; add('milo', e.message); set('idle'); }
 }
 // ---- "Where do I click?": looks at your screen and points at the next thing, step by step ----
-const POINT_RE = /^(where (do|should|can) i (click|go|press|type|find)|what (do|should) i (click|press|do) next|what('?s| is) next|next step|(where'?s|where is|find|show me where|point (to|at)|help me find) )/i;
+const POINT_RE = /^(where (do|should|can) i (click|go|press|type|find)|what (do|should) i (click|press|do) next|what('?s| is) next|next step|(i )?(can'?t|cannot|can not|don'?t) (find|see)|(can|could) you (show|point|find)|show me|(where'?s|where is|where are|find|point (to|at)|help me find) )/i;
 const HELPDO_RE = /^(?:help me|walk me through|guide me(?: through)?|show me how to|how do i) (set ?up|sign up|create|connect|turn on|enable|configure|install|get to|change|add|make|log ?in|open|navigate|finish|do)\b(.{3,})/i;
 async function sgStart(goal) { S.sg = { goal, history: [] }; await sgStep(); }
 function sgStop(msg) { S.sg = null; window.orb.markHide && window.orb.markHide(); if (msg) add('milo', msg); else draw(); }
@@ -66,7 +66,7 @@ async function command(text) {
   if (S.pending) { add('milo', 'Still thinking about the last one…'); return; }
   if (WATCH.test(t)) return startWatch();
   if (S.awaitGoal) { S.awaitGoal = false; return sgStart(t); }
-  if (POINT_RE.test(t.trim())) { if (/^(what (do|should) i (click|press|do) next|what('?s| is) next|next step|where (do|should|can) i (click|go|press|type))\W*$/i.test(t.trim())) { if (S.sg) return sgStep(); S.awaitGoal = true; add('milo', 'What are you trying to do? (For example: “set up a project in Google Cloud Console”.)'); return; } return sgStart(t); }
+  if (POINT_RE.test(t.trim())) { if (/^(what (do|should) i (click|press|do) next|what('?s| is) next|next step|where (do|should|can) i (click|go|press|type)|(i )?(can'?t|cannot|don'?t) (find|see) (it|that|this|anything)|(can|could) you show me( where| how)?( it| that| this)?( please)?|show me( where| how)?( it| that| this)?( please)?)\W*$/i.test(t.trim())) { if (S.sg) return sgStep(); S.awaitGoal = true; add('milo', 'What are you trying to do? (For example: “set up a project in Google Cloud Console”.)'); return; } return sgStart(t); }
   { const hm = t.match(HELPDO_RE); // "help me set up Google Cloud Console": on-screen, step by step (Milo's own pages have their own walkthroughs)
     const miloPage = /\b(milo|relay|supabase|pods?|automations?|cowork|crew|engines?|my phone|pair)\b/i.test(t) && !/google|console|aws|azure|stripe|shopify|website|\bsite\b|portal|dashboard/i.test(t);
     if (hm && !miloPage) return sgStart(hm[2] + (hm[3] || '')); }
@@ -170,7 +170,6 @@ $('orbwalk').onclick = async () => {
   const on = S.roam && S.roam !== 'float'; const next = on ? 'float' : (S.roamLast && S.roamLast !== 'float' ? S.roamLast : 'walk');
   if (on) S.roamLast = S.roam; S.roam = next; walkIcon(); if (window.orb.roam) window.orb.roam(next);
   try { await window.orb.api('POST', '/api/profile', { prefs: { orbRoam: next, orbRoamLast: S.roamLast } }); } catch {}
-  add('milo', next === 'float' ? 'Okay, I’ll stay right here. (I’ll still pop over to point things out when you ask.)' : 'Okay, I’ll walk around. Press the feet again to keep me still.'); draw();
 };
 // Pointing at something Milo is showing you (it flew over here to do it).
 window.orb.on('point', (p) => { const el = $('pointer'); if (!el) return; el.classList.toggle('down', !p.up); el.classList.add('on'); clearTimeout(S.pointT); S.pointT = setTimeout(() => el.classList.remove('on'), 7000); });
@@ -182,8 +181,7 @@ $('orbset').onclick = () => { open(false); window.orb.openMilo('#/settings/orb')
 $('ask').addEventListener('submit', (e) => { e.preventDefault(); const v = $('q').value; $('q').value = ''; command(v); });
 document.querySelector('.quick').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.q === 'point') { if (S.sg) sgStep(); else { S.awaitGoal = true; add('milo', 'What are you trying to do? I’ll look at your screen and point at each thing to click.'); $('q').focus(); } }
-  else if (b.dataset.q === 'look') command('What’s on my screen?');
+  if (b.dataset.q === 'look') command('What’s on my screen?');
   else if (b.dataset.q === 'watch') { if (S.watching) stopWatch(); else startWatch(); }
   else if (b.dataset.q === 'talk') talk();
 });

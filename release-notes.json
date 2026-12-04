@@ -479,5 +479,10 @@
     "Connecting Claude Code, Codex or GitHub no longer opens a black text window. Milo signs in quietly in the background: your browser opens the sign-in page, you sign in, and Milo notices by itself.",
     "If the browser doesn’t open, the Connect window has an “Open the sign-in page” button, shows any code you need to type, and has a box to paste a code back.",
     "Gemini still uses its own sign-in window; the steps now explain what you’ll see and what to press."
+  ],
+  "1.28.2": [
+    "The desktop orb stays quiet unless you ask: no more setup tips popping up on their own (they show only when you press “Let the orb walk you through it”).",
+    "Just say “I can’t find it”, “can you show me?”, “where’s the …?” or “show me how to …” and the orb looks at your screen and points. The separate “Show me where” button is gone.",
+    "The orb’s chat gives the conversation more room: the quick buttons are one small row, and the scrollbar matches the rest of Milo."
   ]
 }

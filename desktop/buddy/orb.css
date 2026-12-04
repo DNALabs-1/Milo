@@ -91,3 +91,14 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .pointer{position:fixed;left:2px;top:-2px;font-size:26px;line-height:1;z-index:6;opacity:0;pointer-events:none;transform:rotate(-20deg);filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));transition:opacity .2s}
 .pointer.on{opacity:1;animation:ptbob .8s ease-in-out infinite}.pointer.down{top:auto;bottom:-2px;transform:rotate(160deg)}
 @keyframes ptbob{50%{translate:-3px -4px}}
+
+/* chat: the conversation gets the room; the quick buttons are one small row */
+.quick{flex-wrap:nowrap;overflow-x:auto;gap:5px;flex:none;scrollbar-width:none}.quick::-webkit-scrollbar{display:none}
+.quick button{padding:3px 9px;font-size:11px;white-space:nowrap;line-height:1.5}
+.msgs{min-height:120px}
+/* same scrollbars as Milo */
+::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-button{display:none;height:0;width:0}
+::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--a) 20%,transparent);border-radius:10px;border:3px solid transparent;background-clip:padding-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--a) 45%,transparent)}

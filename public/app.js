@@ -892,7 +892,7 @@ async function renderSetup(key) {
   $app.innerHTML = suFrame(key, h(title), h(sub), body, foot);
   $app.querySelector('.su-foot').dataset.k = key;
   const m = document.querySelector('.su-main'); if (m && S.suKey === key) m.scrollTop = scroll;
-  if (S.suKey !== key && !REMOTE) api('/api/orb/tip', { method: 'POST', body: { step: key } }).catch(() => {}); // the desktop orb talks you through each step
+  // (the orb stays quiet on its own; it only talks you through a step when you press “Let the orb walk you through it”)
   S.suKey = key;
   if (I18N.lang() !== userLang()) I18N.set(userLang());
 }
@@ -3584,7 +3584,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tts-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { tts: d.v } } }); S.user = r.user; render(true); }
     else if (a === 'voice-install') { try { await api('/api/voice/install', { method: 'POST' }); VO.job = { msg: 'Getting Milo’s voice…' }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'buddy-install') { try { await api('/api/buddy/install', { method: 'POST' }); BD.job = { msg: 'Getting the desktop orb (about 100 MB, once)…' }; render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'buddy-on') { try { if (d.v === '1') { const st = await api('/api/buddy'); if (!st.installed) { await api('/api/buddy/install', { method: 'POST' }); BD.autoOn = true; BD.job = { msg: 'Getting the desktop orb (about 100 MB, once). It turns on by itself when it’s ready…' }; render(true); return; } } if (d.v === '1') { BD.wait = Date.now(); BD.job = null; } else BD.wait = 0; await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); render(true); if (d.v === '1') for (const ms of [4000, 10000, 20000, 31000]) setTimeout(() => { if (['setup', 'settings'].includes(route()[0])) render(true); }, ms); if (d.v === '1' && route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); } catch (e) { toast(e.message); } }
+    else if (a === 'buddy-on') { try { if (d.v === '1') { const st = await api('/api/buddy'); if (!st.installed) { await api('/api/buddy/install', { method: 'POST' }); BD.autoOn = true; BD.job = { msg: 'Getting the desktop orb (about 100 MB, once). It turns on by itself when it’s ready…' }; render(true); return; } } if (d.v === '1') { BD.wait = Date.now(); BD.job = null; } else BD.wait = 0; await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); render(true); if (d.v === '1') for (const ms of [4000, 10000, 20000, 31000]) setTimeout(() => { if (['setup', 'settings'].includes(route()[0])) render(true); }, ms); } catch (e) { toast(e.message); } }
     else if (a === 'pulse-read') { b.disabled = true; const r = await api('/api/projects/' + d.id + '/pulse/read', { method: 'POST' }).catch((e) => ({ error: e.message })); if (r.error) toast(r.error); render(true); }
     else if (a === 'pulse-newkey') { if (!await confirmBox('Make a new key? The old one stops working, so you’ll need to update MILO_PULSE_KEY on the host.')) return; const r = await api('/api/projects/' + d.id + '/pulse', { method: 'POST', body: { newKey: true } }); PL.key = r.key; PL.pid = d.id; render(true); }
     else if (a === 'pulse-off') { if (!await confirmBox('Switch off Milo Pulse for this project? Milo stops reading its numbers.')) return; await api('/api/projects/' + d.id + '/pulse', { method: 'DELETE' }); PL.key = ''; render(true); }
