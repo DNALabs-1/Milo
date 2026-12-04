@@ -1381,3 +1381,12 @@ html.classic .acro-pill i{background:var(--ink);box-shadow:none}
 .htab{border:0;background:none;color:var(--mut);font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;cursor:pointer}
 .htab.on{background:color-mix(in srgb,var(--a) 16%,transparent);color:var(--ink);font-weight:600}
 html.classic .htab.on{background:var(--surf2)}
+/* notes: top right, with a × to close them */
+#toasts{top:calc(60px + env(safe-area-inset-top));bottom:auto!important;right:16px;pointer-events:none}
+.toast{display:flex;align-items:flex-start;gap:10px;padding:10px 8px 10px 14px;pointer-events:auto;animation:toastIn .2s ease-out}
+.toast.out{opacity:0;transform:translateX(12px);transition:opacity .18s,transform .18s}
+.toast-msg{flex:1;min-width:0;line-height:1.4}
+.toast-x{flex:none;width:24px;height:24px;margin:-2px 0 0;border:0;border-radius:7px;background:transparent;color:var(--mut);font-size:18px;line-height:1;cursor:pointer}
+.toast-x:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+@keyframes toastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (max-width:700px){#toasts{top:calc(70px + env(safe-area-inset-top));left:12px;right:12px;max-width:none}}

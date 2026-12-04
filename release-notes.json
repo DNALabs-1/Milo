@@ -405,5 +405,8 @@
   ],
   "1.22.2": [
     "Settings › Admin has Run setup, Run walkthrough and Settings walkthrough, so you can see exactly what a new person sees, or finish setting Milo up yourself."
+  ],
+  "1.22.3": [
+    "The little notes now pop up in the top-right corner, each with an × to close it. Hovering over one keeps it open until you move away."
   ]
 }

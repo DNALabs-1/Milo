@@ -64,7 +64,17 @@ async function api0(path, opts = {}) {
   if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.data = j; e.status = r.status; throw e; }
   return j;
 }
-function toast(text, ms = 5000) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.getElementById('toasts').appendChild(t); setTimeout(() => t.remove(), ms); }
+// Little notes in the top-right corner. They go away by themselves, or press × to close one straight away.
+function toast(text, ms = 5000) {
+  const box = document.getElementById('toasts'); if (!box) return;
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  const m = document.createElement('span'); m.className = 'toast-msg'; m.textContent = text;
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'toast-x'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
+  const close = () => { t.classList.add('out'); setTimeout(() => t.remove(), 180); };
+  x.onclick = close; t.append(m, x); box.appendChild(t);
+  let timer = setTimeout(close, ms);
+  t.onmouseenter = () => clearTimeout(timer); t.onmouseleave = () => { timer = setTimeout(close, 2500); };
+}
 function ago(iso) { if (!iso) return ''; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
 function dur(ms) { if (!ms) return '—'; const m = ms / 60000; return m < 1 ? Math.round(ms / 1000) + ' s' : m < 60 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' h'; }
 const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n || 0)));
