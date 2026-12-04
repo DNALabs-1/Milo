@@ -264,6 +264,8 @@ async function api(req, res, url, user, token, preBody) {
     r = installer.install(tool, (j) => { engines.detect(true); localAt = 0; events.emit(uid, 'install', { tool, status: j.status }); });
     if (r.error) return bad(res, r.error); store.log(user.id, 'install', `Installing ${tool}`); return ok(res, r);
   }
+  if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login$/)) && m === 'GET') return ok(res, installer.loginState(mm[1]));
+  if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login\/code$/)) && m === 'POST') { r = installer.loginCode(mm[1], b.code || ''); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login$/)) && m === 'POST') { r = installer.openLogin(mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/repos' && m === 'GET') return ok(res, { repos: repos.all(user.id), categories: repos.CATEGORIES, git: !!sys.which('git') });
   if (p === '/api/repos' && m === 'POST') { r = await repos.add(user.id, b.repo); if (r.error) return bad(res, r.error); return ok(res, r); }

@@ -742,19 +742,29 @@ async function deskPermsHtml() {
 
 // ---------- Connect an AI agent: a guided walk-through ----------
 const CG_HOW = {
-  claude: { plan: 'your Claude plan (Pro or Max)', steps: ['A sign-in window opens.', 'Choose “Claude account with subscription”.', 'Your browser opens claude.ai. Sign in and press <b>Authorize</b>.', 'Come back here. Milo checks it for you.'] },
-  codex: { plan: 'your ChatGPT plan', steps: ['Your browser opens ChatGPT.', 'Sign in with the ChatGPT account you pay for.', 'Press <b>Continue</b> to let Codex use it.', 'Come back here. Milo checks it for you.'] },
-  gemini: { plan: 'your Google account (free)', steps: ['A window opens and asks how to sign in.', 'Choose <b>Sign in with Google</b>.', 'Pick your Google account in the browser and press <b>Allow</b>.', 'Come back here. Milo checks it for you.'] },
+  claude: { plan: 'your Claude plan (Pro or Max)', steps: ['Your browser opens claude.ai.', 'Sign in with the Claude account you pay for and press <b>Authorize</b>.', 'Come back here. Milo notices by itself.'] },
+  codex: { plan: 'your ChatGPT plan', steps: ['Your browser opens ChatGPT.', 'Sign in with the ChatGPT account you pay for and press <b>Continue</b>.', 'Come back here. Milo notices by itself.'] },
+  gemini: { plan: 'your Google account (free)', steps: ['A black text window opens: that’s Gemini’s own sign-in screen. Nothing to worry about.', 'Use the arrow keys to pick <b>Sign in with Google</b> and press Enter (if it first asks about colours or a theme, just press Enter).', 'Your browser opens: pick your Google account and press <b>Allow</b>.', 'Come back here and close the black window. Milo notices by itself.'] },
+  gh: { plan: 'your GitHub account', steps: ['Your browser opens GitHub.', 'Type in the code shown below (if it asks), sign in and press <b>Authorize</b>.', 'Come back here. Milo notices by itself.'] },
   agy: { plan: 'your Google account (free)', steps: ['A window opens and asks you to sign in.', 'Sign in with your Google account in the browser.', 'Press <b>Allow</b>.', 'Come back here. Milo checks it for you.'] }
 };
-const CG = { k: '', phase: '', timer: 0, note: '' };
+const CG = { k: '', phase: '', timer: 0, note: '', q: null };
+// While a quiet sign-in runs: the link (if the browser didn't open), a code to type on the website, or a box
+// to paste a code from the website.
+function cgQuiet() {
+  const q = CG.q; if (!q || !q.quiet) return '';
+  return `${q.url ? `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="small muted">Browser didn’t open?</span><a class="btn2 sm" style="text-decoration:none" href="${h(q.url)}" target="_blank" rel="noopener noreferrer">Open the sign-in page ↗</a></div>` : '<div class="cg-work"><span class="spin"></span><span>Opening the sign-in page in your browser…</span></div>'}
+    ${q.userCode ? `<div class="small">Type this code on the website: <b class="mono" style="font-size:18px;letter-spacing:2px">${h(q.userCode)}</b> <button class="btn2 sm" data-act="copy-text" data-v="${h(q.userCode)}">Copy</button></div>` : ''}
+    ${q.needCode ? `<form class="row" data-form="cg-code" style="gap:8px"><input class="inp mono" name="code" placeholder="Paste the code from the website" autocomplete="off" style="flex:1"><button class="btn sm">Send</button></form>` : ''}
+    ${q.error && !q.done ? '' : q.error ? `<span class="small" style="color:#FFC46B">${h(q.error)}</span>` : ''}`;
+}
 function cgDraw() {
   const k = CG.k, how = CG_HOW[k] || { plan: 'your account', steps: ['Follow the sign-in window that opens.'] };
   const name = (S.cache.eng && S.cache.eng.cli[k] && S.cache.eng.cli[k].name) || k;
   const steps = [['install', 'Set it up on this computer'], ['signin', 'Sign in with ' + how.plan], ['done', 'Ready to use']];
   const at = steps.findIndex((x) => x[0] === CG.phase);
   const body = CG.phase === 'install' ? `<div class="cg-work"><span class="spin"></span><span>Setting up ${h(name)}… this takes a minute or two. You don’t need to do anything.</span></div>`
-    : CG.phase === 'signin' ? `<ol class="keysteps">${how.steps.map((x) => `<li><span>${x}</span></li>`).join('')}</ol><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="cg-login">Open the sign-in again</button><button class="btn sm" data-act="cg-check">I’m signed in</button></div>${CG.note ? `<span class="small" style="color:#FFC46B">${h(CG.note)}</span>` : ''}`
+    : CG.phase === 'signin' ? `<ol class="keysteps">${how.steps.map((x) => `<li><span>${x}</span></li>`).join('')}</ol>${cgQuiet()}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="cg-login">Open the sign-in again</button><button class="btn sm" data-act="cg-check">I’m signed in</button></div>${CG.note ? `<span class="small" style="color:#FFC46B">${h(CG.note)}</span>` : ''}`
     : CG.phase === 'done' ? `<div class="cg-work okc">✓ ${h(name)} is connected. Pick it in any chat or task, or let Milo choose.</div>` : '';
   modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect ${h(name)}</h2></div>
     <div class="cg-steps">${steps.map(([kk, l], i) => `<span class="${i < at ? 'done' : i === at ? 'cur' : ''}"><i>${i < at ? '✓' : i + 1}</i>${h(l)}</span>`).join('')}</div>
@@ -764,12 +774,14 @@ function cgDraw() {
   const d = document.getElementById('mdl'); if (d) d.addEventListener('close', () => { if (document.getElementById('mdl')) return; clearInterval(CG.timer); CG.timer = 0; if (CG.phase === 'done') { S.cache.eng = null; render(true); } });
 }
 async function cgCheck(quiet) {
+  if (CG.phase === 'signin') { try { const q = await api(`/api/install/${CG.k}/login`); const was = JSON.stringify(CG.q || {}); const now = JSON.stringify({ url: q.url, userCode: q.userCode, needCode: q.needCode, error: q.error, quiet: q.quiet });
+    if (was !== now && !(document.activeElement && document.activeElement.name === 'code')) { CG.q = { url: q.url, userCode: q.userCode, needCode: q.needCode, error: q.error, quiet: q.quiet, done: q.done }; cgDraw(); } } catch {} }
   let r = null; try { r = await api(`/api/install/${CG.k}/signed`); } catch { return; }
   if (CG.phase === 'install' && r.installed) { CG.phase = 'signin'; cgDraw(); cgLogin(); return; }
   if (CG.phase === 'signin' && r.signedIn) { clearInterval(CG.timer); CG.phase = 'done'; cgDraw(); orbAlert('done', `${(S.cache.eng && S.cache.eng.cli[CG.k] || {}).name || CG.k} is connected.`, 'settings/engines'); return; }
   if (!quiet && CG.phase === 'signin') { if (r.signedIn === null) { clearInterval(CG.timer); CG.phase = 'done'; cgDraw(); } else { CG.note = 'Milo can’t see the sign-in yet. Finish it in the window that opened, then press “I’m signed in” again.'; cgDraw(); } }
 }
-async function cgLogin() { try { await api(`/api/install/${CG.k}/login`, { method: 'POST' }); } catch (e) { CG.note = e.message; cgDraw(); } }
+async function cgLogin() { CG.q = null; try { const r = await api(`/api/install/${CG.k}/login`, { method: 'POST' }); if (r.quiet) { CG.q = { quiet: true }; cgDraw(); setTimeout(() => cgCheck(true), 1500); } } catch (e) { CG.note = e.message; cgDraw(); } }
 async function cgOpen(k) {
   CG.k = k; CG.note = ''; clearInterval(CG.timer);
   try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); } catch {}
@@ -3113,6 +3125,7 @@ document.addEventListener('submit', async (ev) => {
   if (kind === 'pair-paste') { pairFrom(v.link); return; }
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   if (kind === 'char-redo') { try { toast('Redrawing… this takes about a minute.'); closeModal(); await api(`/api/characters/${f.dataset.id}/redo`, { method: 'POST', body: { change: v.change } }); delete CHAR.svg[f.dataset.id]; delete CHAR.loading[f.dataset.id]; helperDraw(); toast('Redrawn. The desktop orb updates within a minute.'); render(true); } catch (e) { fail(e); } finally { if (btn && document.body.contains(btn)) btn.disabled = false; } return; }
+  if (kind === 'cg-code') { try { await api(`/api/install/${CG.k}/login/code`, { method: 'POST', body: { code: v.code } }); CG.q = { ...(CG.q || {}), needCode: false }; cgDraw(); toast('Sent. Finishing the sign-in…'); } catch (x) { toast(x.message); } finally { if (btn && document.body.contains(btn)) btn.disabled = false; } return; }
   if (kind === 'relay-auto') {
     const st = document.getElementById('relayStep'), er = document.getElementById('relayAutoErr'); er.textContent = '';
     const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || ''); const region = /^Europe|^Africa/.test(tz) ? 'emea' : /^Asia|^Australia|^Pacific/.test(tz) ? 'apac' : 'americas';
@@ -3603,7 +3616,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!await confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'tool-install') { if (b.dataset.su) S.suConnect = d.v; const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }
-    else if (a === 'tool-login') { const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
+    else if (a === 'tool-login') { if (['claude', 'codex', 'gemini', 'agy', 'gh'].includes(d.v)) { cgOpen(d.v); return; } const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
     else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
     else if (a === 'repo-remove') { if (!await confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
     else if (a === 'repo-forget') { if (!await confirmBox(`Take ${d.v} off your list${''}? Its downloaded copy is deleted too.`)) return; await api('/api/repos/forget', { method: 'POST', body: { full: d.v } }); render(true); }
