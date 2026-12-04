@@ -527,5 +527,11 @@
     "Setup asks for permissions right after the orb: microphone (really tested, and opens your computer’s settings if it’s blocked), Milo’s voice and ears, internet for Milo’s own AI, notifications and start with the computer.",
     "Every AI in the API-key list can be pressed: it shows where to get the key, whether it’s free or paid, and a box to paste it. Grok explains plainly that it needs a paid xAI key.",
     "Turning on “Hey Milo” when the computer blocks the microphone now opens the right computer settings page."
+  ],
+  "1.30.0": [
+    "Setup now starts with “Make it yours”: Milo’s look, colour theme, simple menu and orb character, right at the beginning.",
+    "New Voice step in setup: pick Milo’s voice and speed, how much it says, “Hey Milo”, and test your mic, without digging through Settings.",
+    "Bring in a bot: on the Minis page, move a bot from Grok, ChatGPT, Gemini or Claude into Milo as a Mini. It runs on any AI in Milo, including the free one on your computer, with no API key.",
+    "Milo’s own AI answers better: it now knows which computer you’re on, today’s date, and Milo’s own how-tos (like turning on the mic). If a small AI comes back empty, Milo asks it again instead of showing an error."
   ]
 }

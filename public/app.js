@@ -684,7 +684,7 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['look', 'Make it yours'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['voice', 'Voice'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
 const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
   ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
@@ -692,7 +692,8 @@ const SU_INFO = {
   perms: ['Permissions', 'Turn on what you want. Everything else can wait.', 'web'],
   accounts: ['Connect your accounts', 'The most popular ones. 100+ more are in Settings › Connectors.', 'connectors'],
   phone: ['Milo on your phone', 'Use Milo from your phone, anywhere. Optional.', 'phone'],
-  voice: ['Milo’s voice', 'How Milo sounds, and how much it says out loud.', 'voice'],
+  voice: ['Milo’s voice', 'Pick how Milo sounds, how fast it talks and how much it says. Press Hear it to try. Test checks your mic.', 'voice'],
+  look: ['Make it yours', 'Pick Milo’s look, colours and character. Change any of it later in Settings.', 'look'],
   how: ['How Milo works', 'Your AIs, working together. Here’s the idea in 30 seconds.', ''],
   orb: ['First, meet your Milo orb', 'A small orb that floats over every app. Put it on now and it walks you through the rest of setup. Ask it anything, any time.', ''],
   bring: ['Bring your work from other AIs', 'Projects you started in ChatGPT, Claude or Gemini can move into Milo. Optional.', '']
@@ -804,6 +805,32 @@ const KEY_HOW = {
   moonshot: ['Kimi (Moonshot)', 'https://platform.moonshot.ai/', 'paid', 'Billed per use; add credit first.', 'sk-'],
   meta: ['Meta (Muse)', 'https://dev.meta.ai/', 'paid', 'Get a key from Meta’s developer site.', '']
 };
+// Bring a bot from Grok (or a GPT, a Gem, a Claude project) into Milo as a Mini: the bot describes itself, you
+// paste its answer here, and the Mini runs on whatever AI you have in Milo, including the free one on this computer.
+const MINI_BRING = `I'm moving you into another app. Reply with ONLY this, filled in, nothing else:
+
+NAME: (your name, under 40 characters)
+ICON: (one emoji)
+INSTRUCTIONS:
+(your complete instructions, exactly as you were set up, word for word, including your tone, rules and steps)
+KNOWLEDGE:
+(everything important from your knowledge files and our past work that you'd need to keep doing your job, as plain text)
+STARTERS:
+(3 example requests people send you, one per line)`;
+function miniBringModal() {
+  modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Bring in a bot</h2></div>
+    <p class="small" style="margin:0">Move a bot you made in Grok, ChatGPT, Gemini or Claude into Milo as a Mini. It then runs on any AI you have in Milo, including the free one on this computer. No API key needed.</p>
+    <ol class="keysteps"><li><span>Press <b>Copy the message</b>.</span></li><li><span>Open your bot (on <a href="https://grok.com" target="_blank" rel="noopener noreferrer">grok.com</a> or wherever it lives), paste the message and send it.</span></li><li><span>Copy the bot’s whole reply, paste it below and press <b>Make my Mini</b>.</span></li></ol>
+    <div><button class="btn2" data-act="mini-bring-copy">Copy the message</button></div>
+    <form data-form="mini-bring" class="col" style="gap:8px"><textarea name="reply" class="inp" rows="7" placeholder="Paste the bot’s reply here (it starts with NAME:)" aria-label="The bot’s reply"></textarea><span id="mbErr" class="small" style="color:var(--amber)"></span>
+    <div class="row" style="justify-content:space-between;gap:8px"><button type="button" class="btn2" data-act="modal-close">Close</button><button class="btn">Make my Mini</button></div></form>`);
+}
+function miniBringParse(t) {
+  t = String(t || '').replace(/\r/g, '').replace(/\*\*/g, '');
+  const grab = (k, next) => { const m = t.match(new RegExp('(?:^|\\n)\\s*' + k + '\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(?:' + next + ')\\s*:|$)', 'i')); return m ? m[1].trim() : ''; };
+  const all = 'NAME|ICON|INSTRUCTIONS|KNOWLEDGE|STARTERS';
+  return { name: grab('NAME', all).split('\n')[0].slice(0, 40), icon: (grab('ICON', all).match(/\p{Extended_Pictographic}/u) || ['✨'])[0], instructions: grab('INSTRUCTIONS', all), notes: grab('KNOWLEDGE', all), starters: grab('STARTERS', all).split('\n').map((x) => x.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 4).join('\n') };
+}
 function keyHowModal(k) {
   if (k === 'google') return geminiKeyModal();
   const x = KEY_HOW[k]; if (!x) return;
@@ -933,7 +960,7 @@ async function renderSetup(key) {
     try {
       if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
       if (key !== 'ai') S.suFound = '';
-      body = key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : await vSettings(SU_INFO[key][2], true);
+      body = key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : key === 'look' ? (await vSettings('look', true)) + String(await vSettings('orb', true)).split('<section class="pn col" style="gap:12px"><span class="lb">MAKE YOUR OWN')[0] : await vSettings(SU_INFO[key][2], true);
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
   }
@@ -2560,7 +2587,7 @@ async function vMinis(id) {
     <div class="field"><label class="lb" for="mst">THINGS TO ASK IT (ONE PER LINE)</label><textarea id="mst" name="starters" class="inp" rows="3">${h((v.starters || []).join('\n'))}</textarea></div>
     <div class="err" id="formErr"></div><div style="display:flex;gap:8px"><button class="btn">${m ? 'Save' : 'Make my Mini'}</button>${m ? `<button type="button" class="btn-danger" data-act="mini-del" data-id="${m.id}">Delete</button>` : ''}</div></form></section>`;
   }
-  return `<div class="spread"><h1 class="h1">Milo Minis</h1><a href="#/minis/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none" data-act="mini-new">New Mini</a></div>
+  return `<div class="spread"><h1 class="h1">Milo Minis</h1><span class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2" data-act="mini-bring">Bring in a bot (Grok, ChatGPT, Gemini…)</button><a href="#/minis/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none" data-act="mini-new">New Mini</a></span></div>
   <section class="pn col" style="gap:6px"><span class="muted small">Little Milos you set up for one job, with their own instructions, knowledge and files. They use your best AI unless you pick one, and remember everything in Milo memory.</span></section>
   ${minis.length ? `<div class="grid">${minis.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="hd" style="font-size:18px">${h(x.icon)} ${h(x.name)}</span><a class="small" href="#/minis/${x.id}">Edit</a></div>${x.schedule && x.schedule.on ? `<span class="tag okc" style="align-self:flex-start">⏰ ${({ hour: 'EVERY HOUR', day: 'EVERY DAY', weekdays: 'WEEKDAYS', week: 'WEEKLY', month: 'MONTHLY' })[x.schedule.every] || ''} · NEXT ${new Date(x.schedule.next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).toUpperCase()}</span><button class="btn2 sm" data-act="mini-run" data-id="${x.id}" style="align-self:flex-start">Run its job now</button>` : ''}<span class="muted small">${h(x.instructions.slice(0, 160))}</span>
     <form data-form="mini-chat" data-id="${x.id}" class="row" style="gap:6px"><input name="text" class="inp" placeholder="Ask ${h(x.name)}…" style="flex:1"><button class="btn sm">Go</button></form>${(x.starters || []).length ? `<div class="tabs">${x.starters.slice(0, 3).map((q) => `<button class="chip" data-act="mini-ask" data-id="${x.id}" data-v="${h(q)}">${h(q)}</button>`).join('')}</div>` : ''}</section>`).join('')}</div>` : ''}
@@ -3306,6 +3333,11 @@ document.addEventListener('submit', async (ev) => {
       const t = String(v.text || '').trim(); if (!t) return; HP.hidden = false; HP.open = true; helperDraw();
       const what = f.dataset.ctx === 'repos' ? 'GitHub repo' : 'connector';
       helperSend(`I'm looking for a ${what}: ${t}. Suggest the best options I can add in Milo (name, what it does, free or paid), and tell me how to add the one you recommend.`); f.reset();
+    } else if (kind === 'mini-bring') {
+      const x = miniBringParse(v.reply); const err = document.getElementById('mbErr');
+      if (!x.instructions || x.instructions.length < 10) { if (err) err.textContent = 'That doesn’t look like the bot’s reply. It should start with NAME: and include INSTRUCTIONS:. Copy the bot’s whole answer and try again.'; return; }
+      const r = await api('/api/minis', { method: 'POST', body: { name: x.name || 'My bot', icon: x.icon, instructions: x.instructions, notes: x.notes, starters: x.starters, engine: 'auto' } });
+      closeModal(); toast(`${x.name || 'Your bot'} is now a Mini.`); go('minis/' + r.id);
     } else if (kind === 'add-key') {
       try { const r = await api('/api/vault', { method: 'POST', body: v }); closeModal(); orbAlert('done', `${r.entry.name} is connected. ${r.entry.models.length} models ready.`, 'settings/engines'); S.cache.eng = null; render(); }
       catch (e) { fail(e); }
@@ -3649,6 +3681,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'mic-test') micTest();
     else if (a === 'key-how') keyHowModal(d.v);
+    else if (a === 'mini-bring') miniBringModal();
+    else if (a === 'mini-bring-copy') { try { await navigator.clipboard.writeText(MINI_BRING); toast('Copied. Paste it into your bot and send it.'); } catch { toast('Couldn’t copy. Select the text and copy it yourself.'); } }
     else if (a === 'run-stop') { hushAll(); if (d.id) { try { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); } catch {} } toast('Stopped.'); render(true); }
     else if (a === 'say-stop') hushAll();
     else if (a === 'voice-try') speakHere('Hi, I’m ' + sysName() + '. This is how I’ll sound when I talk to you.');
