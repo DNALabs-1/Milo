@@ -124,10 +124,18 @@ $('orb').addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag.moved = true; $('app').classList.add('dragging'); drag.x = e.screenX; drag.y = e.screenY; window.orb.move(dx, dy);
 });
-$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (d.moved) { window.orb.moved(); return; } if ($('app').dataset.alert) { seen(); open(true); return; } open(!S.open); });
+$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (S.resizing && !d.moved) { sizeMode(false); return; } if (d.moved) { window.orb.moved(); return; } if ($('app').dataset.alert) { seen(); open(true); return; } open(!S.open); });
 $('orb').addEventListener('contextmenu', (e) => { e.preventDefault(); window.orb.menu(); });
 $('close').onclick = () => open(false);
 $('full').onclick = () => window.orb.openMilo('');
+// ---- resizing: drag the corner to make it bigger or smaller; click it (or press Esc) when it's right ----
+let RS = null;
+function sizeMode(on) { S.resizing = on; $('app').classList.toggle('resizing', on); $('sizeh').hidden = !on; }
+$('orbsize').onclick = async () => { await open(false); sizeMode(true); };
+$('sizeh').addEventListener('pointerdown', async (e) => { e.preventDefault(); e.stopPropagation(); $('sizeh').setPointerCapture(e.pointerId); RS = { x: e.screenX, y: e.screenY, s0: await window.orb.sizeGet() }; });
+$('sizeh').addEventListener('pointermove', (e) => { if (!RS) return; const d = ((RS.x - e.screenX) + (RS.y - e.screenY)) / 2; window.orb.size(RS.s0 + d); });
+$('sizeh').addEventListener('pointerup', () => { RS = null; });
+window.orb.on('zoom', (z) => { $('orb').style.zoom = z; });
 $('orbset').onclick = () => { open(false); window.orb.openMilo('#/settings/orb'); };
 $('ask').addEventListener('submit', (e) => { e.preventDefault(); const v = $('q').value; $('q').value = ''; command(v); });
 document.querySelector('.quick').addEventListener('click', (e) => {
@@ -136,7 +144,7 @@ document.querySelector('.quick').addEventListener('click', (e) => {
   else if (b.dataset.q === 'watch') { if (S.watching) stopWatch(); else startWatch(); }
   else if (b.dataset.q === 'talk') talk();
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (S.resizing) sizeMode(false); open(false); } });
 // ---- the character (Milo › Settings › Orb): the orb, one of Milo's characters, or one you made ----
 const ORB_HTML = $('orb').innerHTML; let CHAR_KEY = 'orb';
 async function loadChar() {

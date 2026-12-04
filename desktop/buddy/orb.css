@@ -79,3 +79,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .orb.has-char .chr{transform:scale(1.32);transform-origin:50% 55%}
 .face-left .orb.has-char .chr{transform:scale(-1.32,1.32)}
 .x.gear{display:grid;place-items:center;font-size:0}.x.gear:hover{color:var(--a)}
+/* resizing */
+.sizeh{position:fixed;left:3px;top:3px;width:16px;height:16px;border-radius:5px;background:var(--a);box-shadow:0 0 0 2px rgba(4,8,11,.85),0 0 10px var(--a);cursor:nwse-resize;z-index:5}
+.sizeh[hidden]{display:none}
+.resizing .orb{outline:1.5px dashed rgba(92,255,224,.75);outline-offset:-2px;border-radius:14px;animation:none!important}

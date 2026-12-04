@@ -95,32 +95,32 @@
 @keyframes chFlapRestL{0%,40%,100%{transform:rotate(4deg) scaleX(1)}8%,24%{transform:rotate(-16deg) scaleX(.75)}16%,32%{transform:rotate(10deg) scaleX(1)}}
 @keyframes chFlapRestR{0%,40%,100%{transform:rotate(-4deg) scaleX(1)}8%,24%{transform:rotate(16deg) scaleX(.75)}16%,32%{transform:rotate(-10deg) scaleX(1)}}
 @keyframes chFlapRest{0%,40%,100%{transform:scaleX(1)}8%,24%{transform:scaleX(.75)}16%,32%{transform:scaleX(1)}}
-/* Sparky: crackling arcs, drifting sparks, and a little jitter now and then */
-.chr .spk-arcs polyline{fill:none;stroke:#9FF3FF;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;opacity:0;filter:drop-shadow(0 0 2px #5CC8FF)}
-.chr .spk-arcs .a1{animation:spkArc 2.3s steps(1,end) infinite}
-.chr .spk-arcs .a2{animation:spkArc 2.9s steps(1,end) .6s infinite}
-.chr .spk-arcs .a3{animation:spkArc 3.4s steps(1,end) 1.1s infinite}
-.chr .spk-arcs .a4{animation:spkArc 2.6s steps(1,end) 1.7s infinite}
-.chr .spk-dots circle{fill:#FFF7A8;animation:spkDot 2.4s ease-in-out infinite}
-.chr .spk-dots .d2{animation-delay:.5s}.chr .spk-dots .d3{animation-delay:1s}.chr .spk-dots .d4{animation-delay:1.5s}.chr .spk-dots .d5{animation-delay:2s}
-.chr-sparky .ch-body{animation:chBob 3.2s ease-in-out infinite,spkJit 5s steps(1,end) infinite}
-.chr-sparky .ch-acc{transform-origin:50% 100%;animation:spkCrown 1.6s ease-in-out infinite}
-.s-thinking .chr .spk-arcs polyline,.busy .chr .spk-arcs polyline,[data-alert] .chr .spk-arcs polyline,.alert .chr .spk-arcs polyline{animation-duration:.7s}
-.s-offline .chr .spk-arcs,.s-sleep .chr .spk-arcs,.s-offline .chr .spk-dots,.s-sleep .chr .spk-dots{display:none}
-@keyframes spkArc{0%,100%{opacity:0}10%{opacity:1}14%{opacity:.2}18%{opacity:1}26%{opacity:0}}
-@keyframes spkDot{0%,100%{opacity:.2;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
-@keyframes spkJit{0%,100%{translate:0 0}91%{translate:.6px -.4px}93%{translate:-.6px .4px}95%{translate:.4px .3px}97%{translate:0 0}}
-@keyframes spkCrown{0%,100%{transform:scaleY(1) rotate(0)}50%{transform:scaleY(1.08) rotate(2deg)}}
-/* Sparky v2: plasma filaments flicker inside, the bolt tail and ears crackle */
-.chr .spk-fil polyline{fill:none;stroke:#F2FFFF;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 1.5px #7FE9FF);opacity:.15}
-.chr .spk-fil .f1{animation:spkFil 1.9s steps(1,end) infinite}.chr .spk-fil .f2{animation:spkFil 2.3s steps(1,end) .4s infinite}.chr .spk-fil .f3{animation:spkFil 1.7s steps(1,end) .9s infinite}.chr .spk-fil .f4{animation:spkFil 2.1s steps(1,end) 1.3s infinite}.chr .spk-fil .f5{animation:spkFil 2.6s steps(1,end) .2s infinite}
-.chr .spk-tail{transform-origin:80% 0%;animation:spkTail 2.4s ease-in-out infinite}
-.chr-sparky .ch-acc{transform-origin:50% 100%;animation:spkCrown 1.4s steps(2,jump-none) infinite}
-.s-thinking .chr .spk-fil polyline,.busy .chr .spk-fil polyline,.alert .chr .spk-fil polyline,[data-alert] .chr .spk-fil polyline{animation-duration:.6s}
-.s-offline .chr .spk-fil,.s-sleep .chr .spk-fil{display:none}
-@keyframes spkFil{0%,100%{opacity:.12}20%{opacity:1}26%{opacity:.3}32%{opacity:.95}48%{opacity:.12}}
-@keyframes spkTail{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
-@keyframes spkCrown{0%,100%{transform:scaleY(1);opacity:1}50%{transform:scaleY(.9);opacity:.75}}
-.chr-sparky .spk-fil polyline{stroke-width:1.5;opacity:.4}
-.chr-sparky .spk-dots circle{fill:#CFFAFF}
-@keyframes spkFil{0%,100%{opacity:.35}20%{opacity:1}26%{opacity:.45}32%{opacity:1}48%{opacity:.35}}
+
+/* Nimbus: a little storm cloud. It slowly changes shape, lightning flickers inside it now and then,
+   and when there's news, bolts strike down from underneath. */
+.chr .spk-cloud circle,.chr .spk-flash circle{transform-box:fill-box;transform-origin:center}
+.chr .spk-cloud .p1,.chr .spk-flash .p1{animation:spkM1 9s ease-in-out infinite}
+.chr .spk-cloud .p2,.chr .spk-flash .p2{animation:spkM2 11s ease-in-out infinite}
+.chr .spk-cloud .p3,.chr .spk-flash .p3{animation:spkM3 8s ease-in-out infinite}
+.chr .spk-cloud .p4,.chr .spk-flash .p4{animation:spkM4 10s ease-in-out infinite}
+.chr .spk-cloud .p5{animation:spkM5 12s ease-in-out infinite}
+.chr .spk-flash{opacity:0;mix-blend-mode:screen;animation:spkFlash 7s steps(1,end) infinite}
+.chr .spk-ibolt{opacity:0;animation:spkBolt 7s steps(1,end) infinite;filter:drop-shadow(0 0 2px #FFE14A)}
+.chr .spk-strike{opacity:0}
+.chr .spk-strike path{filter:drop-shadow(0 0 3px #FFE14A)}
+.chr-nimbus .ch-acc{animation:spkSpark 3s ease-in-out infinite}
+.s-thinking .chr .spk-flash,.busy .chr .spk-flash,.s-thinking .chr .spk-ibolt,.busy .chr .spk-ibolt{animation-duration:2.4s}
+[data-alert] .chr .spk-strike,.alert .chr .spk-strike{animation:spkStrike 1.8s steps(1,end) infinite}
+[data-alert] .chr .spk-strike .s2,.alert .chr .spk-strike .s2{animation:spkStrike 1.8s steps(1,end) .5s infinite}
+[data-alert] .chr .spk-flash,.alert .chr .spk-flash,[data-alert] .chr .spk-ibolt,.alert .chr .spk-ibolt{animation-duration:1.8s}
+.s-offline .chr .spk-flash,.s-sleep .chr .spk-flash,.s-offline .chr .spk-ibolt,.s-sleep .chr .spk-ibolt,.s-offline .chr-nimbus .ch-acc,.s-sleep .chr-nimbus .ch-acc{display:none}
+@keyframes spkM1{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(-1.5px,1px) scale(1.08)}66%{transform:translate(1px,-1px) scale(.94)}}
+@keyframes spkM2{0%,100%{transform:translate(0,0) scale(1)}40%{transform:translate(1.5px,-2px) scale(1.07)}75%{transform:translate(-1px,1px) scale(.95)}}
+@keyframes spkM3{0%,100%{transform:translate(0,0) scale(1)}30%{transform:translate(2px,1px) scale(.93)}70%{transform:translate(-1px,-1.5px) scale(1.09)}}
+@keyframes spkM4{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(1.5px,1px) scale(1.12)}}
+@keyframes spkM5{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-1.5px,-.5px) scale(1.15)}}
+@keyframes spkFlash{0%,100%{opacity:0}60%{opacity:.9}62%{opacity:.15}64%{opacity:.75}68%{opacity:0}}
+@keyframes spkBolt{0%,100%{opacity:0}60%{opacity:1}63%{opacity:.2}65%{opacity:1}69%{opacity:0}}
+@keyframes spkStrike{0%,100%{opacity:0}8%{opacity:1}12%{opacity:.2}16%{opacity:1}30%{opacity:0}}
+@keyframes spkSpark{0%,100%{opacity:.25}50%{opacity:1}}
+[data-alert] .chr-nimbus,.alert .chr-nimbus{filter:drop-shadow(0 0 10px #FFE14A)}

@@ -6,7 +6,7 @@ const fs = require('fs');
 
 const URL0 = process.env.MILO_URL || 'http://127.0.0.1:4777';
 const KEY = process.env.MILO_BUDDY_KEY || '';
-const ORB = 96;            // the orb window when it's just the orb
+let ORB = 96;              // the orb window when it's just the orb (you can resize it from the orb's bubble)
 const BIG = { w: 380, h: 460 }; // with the speech bubble open
 let win = null, big = false, watch = null, full = null;
 
@@ -15,6 +15,8 @@ app.setName('Milo');
 
 const posFile = () => path.join(app.getPath('userData'), 'orb-position.json');
 const loadPos = () => { try { return JSON.parse(fs.readFileSync(posFile(), 'utf8')); } catch { return null; } };
+const sizeFile = () => path.join(app.getPath('userData'), 'orb-size.json');
+function loadSize() { try { const n = JSON.parse(fs.readFileSync(sizeFile(), 'utf8')).size; return n >= 56 && n <= 260 ? n : 96; } catch { return 96; } }
 const savePos = () => { if (typeof R !== 'undefined' && R.mode !== 'float') return; try { const b = win.getBounds(); const p = big ? { x: b.x + b.width - ORB, y: b.y + b.height - ORB } : { x: b.x, y: b.y }; fs.writeFileSync(posFile(), JSON.stringify(p)); } catch {} };
 function clamp(b) {
   const wa = screen.getDisplayMatching(b).workArea;
@@ -22,6 +24,7 @@ function clamp(b) {
 }
 
 function create() {
+  ORB = loadSize();
   const wa = screen.getPrimaryDisplay().workArea;
   const p = loadPos() || { x: wa.x + wa.width - ORB - 24, y: wa.y + wa.height - ORB - 24 };
   win = new BrowserWindow({
@@ -33,6 +36,7 @@ function create() {
   try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
   win.loadFile(path.join(__dirname, 'orb.html'));
   win.on('moved', savePos);
+  win.webContents.on('did-finish-load', () => win.webContents.send('zoom', ORB / 96));
 }
 
 // Grow into the speech bubble (or shrink back), keeping the orb where it was on screen.
@@ -41,7 +45,8 @@ function setBig(on) {
   const b = win.getBounds();
   const orbX = big ? b.x + b.width - ORB : b.x, orbY = big ? b.y + b.height - ORB : b.y;
   big = on;
-  const nb = on ? { x: orbX + ORB - BIG.w, y: orbY + ORB - BIG.h, width: BIG.w, height: BIG.h } : { x: orbX, y: orbY, width: ORB, height: ORB };
+  const bh = BIG.h - 96 + ORB, bw = Math.max(BIG.w, ORB + 40);
+  const nb = on ? { x: orbX + ORB - bw, y: orbY + ORB - bh, width: bw, height: bh } : { x: orbX, y: orbY, width: ORB, height: ORB };
   win.setBounds(clamp(nb));
   win.webContents.send('size', { big, orbRight: true });
 }
@@ -91,6 +96,16 @@ ipcMain.handle('sound', async () => { // your own orb sound, if you uploaded one
   try { const r = await fetch(URL0 + '/api/orb-sound', { headers: { 'x-milo-buddy': KEY } }); if (!r.ok) return ''; return 'data:' + (r.headers.get('content-type') || 'audio/mpeg') + ';base64,' + Buffer.from(await r.arrayBuffer()).toString('base64'); } catch { return ''; }
 });
 ipcMain.handle('big', (_e, on) => setBig(!!on));
+// Resizing: the orb (or character) grows from its bottom-right corner, which stays put.
+ipcMain.handle('orb-size', (_e, n) => {
+  n = Math.round(Math.min(260, Math.max(56, Number(n) || 96))); if (!win) return ORB;
+  if (big) setBig(false);
+  const b = win.getBounds(); const nb = clamp({ x: b.x + b.width - n, y: b.y + b.height - n, width: n, height: n });
+  ORB = n; win.setBounds(nb); win.webContents.send('zoom', n / 96);
+  clearTimeout(global.__sz); global.__sz = setTimeout(() => { try { fs.writeFileSync(sizeFile(), JSON.stringify({ size: ORB })); } catch {} savePos(); }, 400);
+  return ORB;
+});
+ipcMain.handle('orb-size-get', () => ORB);
 ipcMain.handle('move', (_e, { dx, dy }) => { R.held = Date.now() + 15000; const b = win.getBounds(); win.setBounds(clamp({ ...b, x: b.x + dx, y: b.y + dy })); });
 ipcMain.handle('moved', () => savePos());
 ipcMain.handle('shot', async () => { const img = await shot(1280); return img && !img.isEmpty() ? 'data:image/jpeg;base64,' + img.toJPEG(62).toString('base64') : ''; });

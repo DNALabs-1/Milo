@@ -443,7 +443,7 @@ function sideMenu(btn) {
   SB.menu = m; const first = m.querySelector('button'); if (first) first.focus();
 }
 function sideMenuClose() { const m = document.getElementById('sMenu'); if (m) m.remove(); SB.menu = null; }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && SB.menu) sideMenuClose(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && HP.resizing) { HP.resizing = false; helperDraw(); } if (e.key === 'Escape' && SB.menu) sideMenuClose(); });
 document.addEventListener('click', (e) => { if (SB.menu && !e.target.closest('#sMenu') && !e.target.closest('[data-act=side-menu]')) sideMenuClose(); }, true);
 const usd = (n) => '$' + (Number(n) || 0).toFixed(2);
 async function usageModal(k, id) {
@@ -470,6 +470,7 @@ document.addEventListener('click', (e) => { if (S.bellOpen && !e.target.closest(
 const acroPill = (words) => `<span class="acro-pill" aria-label="${h(words.join(' '))}"><i aria-hidden="true"></i>${words.map((w) => `<span>${h(w).replace(/(^\p{L}|-\p{Lu})/gu, (m) => m.length > 1 ? `-<b>${m[1]}</b>` : `<b>${m}</b>`)}</span>`).join('')}</span>`;
 // The orb's look: the orb itself, one of Milo's characters, or one you made (Settings › Orb).
 const CHAR = { svg: {}, loading: {} };
+const orbScale = () => { const v = Number(LS.get('orbScale')); return v >= 0.5 && v <= 2.5 ? v : 1; };
 const charPref = () => ((S.user || {}).prefs || {}).orbChar || { id: 'orb' };
 function charHtml(size, pref) {
   const c = pref || charPref(); const M = window.MiloChars;
@@ -892,13 +893,11 @@ async function vHome() {
   ${suLeft ? `<div class="hsetup">${orb(26, 'mini')}<span><b>Finish setting up ${h(sysName())}</b> <span class="muted small">Pick up where you left off.</span></span><a href="#/setup/${h((su.skipped || [])[0] || 'ai')}" class="btn sm">Continue</a></div>` : ''}
   <div class="hhero">${orb(76, false, true)}<h1 class="hgreet">${greet}${d.name ? ', ' + h(d.name) : ''}</h1>${setupDone && sysName() === 'Milo' ? acroPill(['Multi-engine', 'Intelligence', 'Launchpad', 'Operator']) : ''}${briefOn && rest ? `<p class="hsay">${rest}</p>` : ''}</div>
   ${composerHtml({ form: 'cmd', placeholder: `Talk to ${sysName()}: ask anything, or start a chat`, engines: eng.list || [], engine: newEngine(eng), autofocus: true })}
-  ${boardsRow}
   <div class="hchips">${chip('#/projects/new', svg(ICON.projects), 'New project')}${chip('#/studio', svg(ICON.studio), 'Studio')}${chip('#/thinktank', svg(ICON.thinktank), 'Think Tank')}${chip('#/minis', `<span class="navorb">${orb(16, 'mini', true)}</span>`, 'Milo Minis')}${next ? chip('#/' + next.where, svg('M5 12l4 4L19 6'), `Set up · ${doneN} of ${d.checklist.length}`) : ''}</div>
+  ${boardsRow}
   ${free}
-  ${d.projects.length || d.recent.length ? `<div class="hgrid">
-    <section class="hcol"><div class="spread"><span class="lb">PROJECTS</span><a href="#/projects" class="small">All</a></div>${d.projects.length ? d.projects.slice(0, 5).map((p) => row('#/project/' + p.id, h(p.name), p.running ? `<span class="okc">${p.running} running</span>` : p.waiting ? `<span style="color:var(--amber)">${p.waiting} to check</span>` : `${p.done}/${p.tasks} done`)).join('') : '<span class="muted small">No projects yet.</span>'}</section>
-    <section class="hcol"><div class="spread"><span class="lb">RECENTLY FINISHED</span><a href="#/workers" class="small">All</a></div>${d.recent.length ? d.recent.slice(0, 5).map((r) => row('#/run/' + r.id, h(r.title || r.task || 'Run'), ago(r.endedAt || r.createdAt))).join('') : '<span class="muted small">Nothing yet.</span>'}</section>
-  </div>` : ''}
+  ${d.projects.length || d.recent.length ? `<section class="htabs"><div class="spread" style="gap:10px"><div class="htabbar" role="tablist"><button type="button" role="tab" class="htab${S.homeTab !== 'recent' ? ' on' : ''}" data-act="home-tab" data-v="projects" aria-selected="${S.homeTab !== 'recent'}">Projects</button><button type="button" role="tab" class="htab${S.homeTab === 'recent' ? ' on' : ''}" data-act="home-tab" data-v="recent" aria-selected="${S.homeTab === 'recent'}">Recently finished</button></div><a href="${S.homeTab === 'recent' ? '#/workers' : '#/projects'}" class="small">All</a></div>
+    <div class="hcol">${S.homeTab === 'recent' ? `${d.recent.length ? d.recent.slice(0, 5).map((r) => row('#/run/' + r.id, h(r.title || r.task || 'Run'), ago(r.endedAt || r.createdAt))).join('') : '<span class="muted small">Nothing yet.</span>'}` : `${d.projects.length ? d.projects.slice(0, 5).map((p) => row('#/project/' + p.id, h(p.name), p.running ? `<span class="okc">${p.running} running</span>` : p.waiting ? `<span style="color:var(--amber)">${p.waiting} to check</span>` : `${p.done}/${p.tasks} done`)).join('') : '<span class="muted small">No projects yet.</span>'}`}</div></section>` : ''}
   </div>`;
 }
 
@@ -1575,6 +1574,13 @@ function orbPlace(el) {
 }
 addEventListener('resize', () => { const el = document.getElementById('miloHelper'); if (el) orbPlace(el); });
 document.addEventListener('pointerdown', (e) => {
+  const hd = e.target.closest && e.target.closest('[data-sizeh]');
+  if (hd && !e.button) {
+    e.preventDefault(); const sx = e.clientX, sy = e.clientY, s0 = orbScale(); const ob = document.querySelector('#miloHelper .mh-orb');
+    const mv = (ev) => { const d = ((sx - ev.clientX) + (sy - ev.clientY)) / 2; const v = Math.min(2.5, Math.max(0.5, s0 + d / 70)); LS.set('orbScale', +v.toFixed(2)); if (ob) ob.style.zoom = v; };
+    const upp = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', upp); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', upp); return;
+  }
   const o = e.target.closest && e.target.closest('.mh-orb'); if (!o || e.button) return;
   const r = o.getBoundingClientRect(); const sx = e.clientX, sy = e.clientY, ox = sx - r.left, oy = sy - r.top; let moving = false;
   const move = (ev) => {
@@ -1617,10 +1623,10 @@ function helperDraw() {
   if (!cornerOrb() && !HP.open && !AL.open) { el.innerHTML = ''; return; } // the orb by the Milo name stands in for it
   const top = alTop();
   el.classList.toggle('noorb', !cornerOrb());
-  el.innerHTML = `${orbAlertsHtml()}${cornerOrb() ? '' : '<span hidden>'}<button class="mh-orb${charPref().id && charPref().id !== 'orb' ? ' has-char' : ''}${WK.on ? ' ears' : ''}${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${charHtml(54)}</button>${cornerOrb() ? '' : '</span>'}
+  el.innerHTML = `${orbAlertsHtml()}${cornerOrb() ? '' : '<span hidden>'}${HP.resizing ? `<div class="mh-sizebox"><button type="button" class="mh-sizedone" data-hp="resize-done">Done</button><span class="mh-sizeh" data-sizeh title="Drag to make it bigger or smaller" aria-label="Resize handle"></span>` : ''}<button style="zoom:${orbScale()}" class="mh-orb${charPref().id && charPref().id !== 'orb' ? ' has-char' : ''}${WK.on ? ' ears' : ''}${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${charHtml(54)}</button>${HP.resizing ? '</div>' : ''}${cornerOrb() ? '' : '</span>'}
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
     <div class="mh-head">${orb(26, 'mini')}<span class="mh-ttl"><b>Milo</b><span>${h(pageLabel())}</span></span>
-      ${updIconHtml('mh-ib')}<button class="mh-ib" data-hp="orbset" title="Orb settings" aria-label="Orb settings">${svg(ICON.settings)}</button>${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
+      ${updIconHtml('mh-ib')}<button class="mh-ib" data-hp="resize" title="Resize" aria-label="Resize the orb">${svg('M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7')}</button><button class="mh-ib" data-hp="orbset" title="Orb settings" aria-label="Orb settings">${svg(ICON.settings)}</button>${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
     <div class="mh-msgs" id="mhMsgs">${updOrbHtml()}${HP.msgs.length ? HP.msgs.map(msg).join('') : `<div class="mh-milo">What can I help you with?</div><div class="mh-sugg"><button class="mh-sg" data-hp="pageq">I have a question about the page I’m on<span aria-hidden="true">→</span></button>${sugg.map((x) => `<button class="mh-sg" data-hp="sugg" data-v="${h(x)}">${h(x)}<span aria-hidden="true">→</span></button>`).join('')}<button class="mh-sg" data-hp="tour">Show me around Milo<span aria-hidden="true">→</span></button></div>`}</div>
     <form class="mh-form" data-hp-form="1">${pid && !(HP.target && HP.target.step) ? `<label class="mh-mode"><input type="checkbox" name="change" ${HP.change ? 'checked' : ''}> Change this project’s workflow</label>` : ''}
       ${HP.target ? `<div class="mh-tgt"><span>◎ Editing: <b>${h(tgtName(HP.target))}</b></span><button type="button" class="link" data-hp="untarget" aria-label="Stop pointing">×</button></div>` : ''}
@@ -1650,6 +1656,8 @@ document.addEventListener('click', async (ev) => {
   if (a === 'tour') { HP.open = false; helperDraw(); tourStart('app'); return; }
   if (a === 'show') { HP.hidden = false; try { localStorage.removeItem('milo-orb-hidden'); } catch {} helperDraw(); return; }
   if (a === 'popout') { HP.open = false; helperDraw(); overlayOpen(); return; }
+  if (a === 'resize') { HP.open = false; HP.resizing = true; helperDraw(); toast('Drag the corner to make it bigger or smaller. Press Done when it’s right.'); return; }
+  if (a === 'resize-done') { HP.resizing = false; helperDraw(); return; }
   if (a === 'orbset') { HP.open = false; helperDraw(); go('settings/orb'); return; }
   if (a === 'toggle' && HP.dragged) { HP.dragged = false; return; }
   if (a === 'toggle' && alNew().length && !HP.open && !AL.open) { AL.open = true; alSeen(); helperDraw(); return; }
@@ -3231,6 +3239,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }
     else if (a === 'pair-scan') { pairScan(); }
     else if (a === 'char-use') { if (ev.target.closest('.chdel')) return; const pref = { id: d.v, custom: !!d.c }; const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: pref } } }); S.user = r.user; helperDraw(); render(true); toast('Milo’s look is changed. The desktop orb changes within a minute.'); }
+    else if (a === 'home-tab') { S.homeTab = d.v; render(true); }
     else if (a === 'char-roam') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbRoam: d.v } } }); S.user = r.user; render(true); toast('The desktop orb picks this up within half a minute.'); }
     else if (a === 'char-redo') { modal(`<h2 class="h2" style="margin:0">Change ${h(d.n)}</h2><form data-form="char-redo" data-id="${h(d.v)}" class="col" style="gap:12px"><textarea name="change" class="inp" rows="4" required placeholder="What to change: e.g. make the wings bigger and flap, remove the face, make it glow brighter"></textarea><span class="muted small">Your AI redraws it from the current drawing. Wings flap on their own, and a face is optional.</span><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Redraw it</button></div></form>`); }
     else if (a === 'char-del') { if (!await confirmBox('Delete this character?')) return; await api('/api/characters/' + d.v, { method: 'DELETE' }); if (charPref().id === d.v) { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: { id: 'orb' } } } }); S.user = r.user; helperDraw(); } render(true); }

@@ -29,25 +29,20 @@
       <path class="ch-mouth" d="M46 66 Q50 69 54 66" stroke="#0b2530" stroke-width="2" fill="none" stroke-linecap="round"/>
     </g>
     <defs><radialGradient id="wispGlow"><stop offset="0" stop-color="#5CFFE0" stop-opacity=".9"/><stop offset=".55" stop-color="#4CC9F0" stop-opacity=".3"/><stop offset="1" stop-color="#4CC9F0" stop-opacity="0"/></radialGradient><radialGradient id="wispG" cx=".5" cy=".72" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".25" stop-color="#9BFFE9"/><stop offset=".55" stop-color="#2FE0C8"/><stop offset=".8" stop-color="#1FA8E8"/><stop offset="1" stop-color="#7B6CFF"/></radialGradient></defs>` };
-  C.sparky = { name: 'Sparky', blurb: 'A tiny spirit of pure electricity', svg: `
-    <circle class="ch-glow" cx="50" cy="50" r="46" fill="url(#spkGlow)"/>
+  C.nimbus = { name: 'Nimbus', blurb: 'A little storm cloud full of lightning', svg: `
+    <circle class="ch-glow" cx="50" cy="56" r="44" fill="url(#spkGlow)"/>
+    <g class="spk-strike"><path class="s1" d="M40 70 L35 80 L40 80 L33 95 L46 78 L41 78 L45 70z" fill="#FFE14A"/><path class="s2" d="M62 70 L58 79 L63 79 L57 92 L68 77 L63 77 L66 70z" fill="#FFE14A"/></g>
     <g class="ch-body">
-      <g class="ch-tail2 spk-tail"><path d="M38 70 L30 78 L37 79 L24 94 L33 92 L28 99 L46 82 L39 81 L48 72z" fill="url(#spkBolt)"/></g>
-      <g class="ch-acc"><path d="M38 30 L33 16 L38 18 L36 8 L44 24 L39 23 L42 30z" fill="url(#spkBolt)"/><path d="M62 30 L67 16 L62 18 L64 8 L56 24 L61 23 L58 30z" fill="url(#spkBolt)"/></g>
-      <circle cx="50" cy="52" r="25" fill="url(#spkShell)"/>
-      <circle cx="50" cy="52" r="26.5" fill="none" stroke="#7FE9FF" stroke-width="3" opacity=".35"/><circle cx="50" cy="52" r="25" fill="none" stroke="#DFFBFF" stroke-width="1.1" opacity=".85"/>
-      <g class="spk-fil"><polyline class="f1" points="50,52 44,44 46,40 38,32"/><polyline class="f2" points="50,52 59,47 62,49 72,44"/><polyline class="f3" points="50,52 55,61 52,64 58,74"/><polyline class="f4" points="50,52 41,57 38,55 28,60"/><polyline class="f5" points="50,52 49,62 45,66 44,76"/></g>
-      <circle cx="50" cy="52" r="9" fill="url(#spkCore)"/>
-      <g class="ch-eyes"><ellipse cx="42" cy="49" rx="3.4" ry="4.2" fill="#FFFFFF"/><ellipse cx="58" cy="49" rx="3.4" ry="4.2" fill="#FFFFFF"/><ellipse cx="42.6" cy="50" rx="1.7" ry="2.3" fill="#2A2F9E"/><ellipse cx="58.6" cy="50" rx="1.7" ry="2.3" fill="#2A2F9E"/></g>
-      <path class="ch-mouth" d="M46.5 58 Q50 61.5 53.5 58" stroke="#2A2F9E" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-      <ellipse cx="42" cy="38" rx="7" ry="3.5" fill="#fff" opacity=".45"/>
-      <g class="spk-arcs"><polyline class="a1" points="18,40 24,45 20,49 27,54"/><polyline class="a2" points="82,38 76,44 81,48 73,54"/><polyline class="a3" points="78,72 70,70 73,77 64,76"/></g>
-      <g class="spk-dots"><circle class="d1" cx="22" cy="28" r="1.5"/><circle class="d2" cx="80" cy="24" r="1.2"/><circle class="d3" cx="86" cy="60" r="1.4"/><circle class="d4" cx="14" cy="62" r="1.1"/></g>
+      <g class="spk-cloud" fill="url(#spkCloud)"><circle class="p1" cx="32" cy="56" r="13"/><circle class="p2" cx="47" cy="45" r="17"/><circle class="p3" cx="64" cy="48" r="14"/><circle class="p4" cx="75" cy="59" r="10"/><circle class="p5" cx="22" cy="64" r="8"/><rect x="22" y="56" width="58" height="16" rx="8"/></g>
+      <g class="spk-flash" fill="url(#spkFlash)"><circle class="p1" cx="32" cy="56" r="13"/><circle class="p2" cx="47" cy="45" r="17"/><circle class="p3" cx="64" cy="48" r="14"/><circle class="p4" cx="75" cy="59" r="10"/><rect x="22" y="56" width="58" height="16" rx="8"/></g>
+      <path class="spk-ibolt" d="M58 38 L52 50 L57 50 L50 63 L62 47 L57 47 L62 38z" fill="#FFF3A0"/>
+      <g class="ch-eyes"><ellipse cx="42" cy="58" rx="2.4" ry="3" fill="#2B2A4A"/><ellipse cx="56" cy="58" rx="2.4" ry="3" fill="#2B2A4A"/><circle cx="42.9" cy="57" r=".8" fill="#fff"/><circle cx="56.9" cy="57" r=".8" fill="#fff"/></g>
+      <path class="ch-mouth" d="M46.5 63.5 Q49 66 51.5 63.5" stroke="#2B2A4A" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <g class="ch-acc"><path d="M20 40 l3 -5 l-1 4 l4 -2 l-3 5 l1 -3z" fill="#FFE14A"/><path d="M82 36 l3 -5 l-1 4 l4 -2 l-3 5 l1 -3z" fill="#FFE14A"/></g>
     </g>
-    <defs><radialGradient id="spkGlow"><stop offset="0" stop-color="#7FE9FF" stop-opacity=".7"/><stop offset=".45" stop-color="#5B6CFF" stop-opacity=".25"/><stop offset="1" stop-color="#5B6CFF" stop-opacity="0"/></radialGradient>
-      <radialGradient id="spkShell" cx=".45" cy=".4" r=".65"><stop offset="0" stop-color="#E8FDFF" stop-opacity=".95"/><stop offset=".45" stop-color="#6FE3FF" stop-opacity=".85"/><stop offset=".8" stop-color="#3D7BFF" stop-opacity=".9"/><stop offset="1" stop-color="#6A3DFF"/></radialGradient>
-      <radialGradient id="spkCore"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#FFFFFF" stop-opacity=".7"/><stop offset="1" stop-color="#BFF7FF" stop-opacity="0"/></radialGradient>
-      <linearGradient id="spkBolt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#7FE9FF"/><stop offset="1" stop-color="#6A5BFF"/></linearGradient></defs>
+    <defs><radialGradient id="spkGlow"><stop offset="0" stop-color="#FFE14A" stop-opacity=".45"/><stop offset=".6" stop-color="#FFC21A" stop-opacity=".12"/><stop offset="1" stop-color="#FFC21A" stop-opacity="0"/></radialGradient>
+      <linearGradient id="spkCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F2EA"/><stop offset=".55" stop-color="#C9C6D6"/><stop offset="1" stop-color="#8A87A6"/></linearGradient>
+      <radialGradient id="spkFlash" cx=".55" cy=".45" r=".6"><stop offset="0" stop-color="#FFF7B0"/><stop offset=".5" stop-color="#FFE14A" stop-opacity=".85"/><stop offset="1" stop-color="#FFB800" stop-opacity="0"/></radialGradient></defs>
 ` };
   C.blob = { name: 'Blob', blurb: 'A squishy, happy jelly', svg: `
     <ellipse class="ch-shadow" cx="50" cy="93" rx="26" ry="4" fill="#000" opacity=".25"/>
@@ -86,9 +81,10 @@
   }
   let N = 0;
   function svg(id, custom) {
+    if (id === 'sparky') id = 'nimbus'; // Sparky became Nimbus
     const inner = custom ? clean(custom).replace(/^[\s\S]*?<svg[^>]*>/i, '').replace(/<\/svg>[\s\S]*$/i, '') : (C[id] || C.blob).svg;
     const u = 'c' + (++N); const body = inner.replace(/id="([\w-]+)"/g, `id="$1-${u}"`).replace(/url\(#([\w-]+)\)/g, `url(#$1-${u})`).replace(/href="#([\w-]+)"/g, `href="#$1-${u}"`);
     return `<svg class="chr chr-${custom ? 'custom' : id}" viewBox="0 0 100 100" aria-hidden="true">${body}${FX}</svg>`;
   }
-  window.MiloChars = { list: LIST, svg, clean, has: (id) => !!C[id] };
+  window.MiloChars = { list: LIST, svg, clean, has: (id) => !!C[id === 'sparky' ? 'nimbus' : id] };
 })();

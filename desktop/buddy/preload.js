@@ -12,5 +12,7 @@ contextBridge.exposeInMainWorld('orb', {
   menu: () => ipcRenderer.invoke('menu'),
   sound: () => ipcRenderer.invoke('sound'),
   roam: (mode) => ipcRenderer.invoke('roam', mode),
+  size: (n) => ipcRenderer.invoke('orb-size', n),
+  sizeGet: () => ipcRenderer.invoke('orb-size-get'),
   on: (ch, f) => ipcRenderer.on(ch, (_e, d) => f(d))
 });
