@@ -476,9 +476,9 @@ function charHtml(size, pref) {
   if (!M || !c.id || c.id === 'orb') return orb(size, 'mini');
   if (c.custom) {
     if (!CHAR.svg[c.id] && !CHAR.loading[c.id]) { CHAR.loading[c.id] = true; api('/api/characters/' + c.id).then((r) => { CHAR.svg[c.id] = r.svg; try { helperDraw(); } catch {} if (route()[0] === 'settings') render(true); }).catch(() => {}); }
-    return CHAR.svg[c.id] ? `<span class="chwrap" style="width:${size}px;height:${size}px">${M.svg(c.id, CHAR.svg[c.id])}</span>` : orb(size, 'mini');
+    return CHAR.svg[c.id] ? `<span class="chwrap" style="width:${Math.round(size * 1.45)}px;height:${Math.round(size * 1.45)}px;margin:${-Math.round(size * 0.22)}px">${M.svg(c.id, CHAR.svg[c.id])}</span>` : orb(size, 'mini');
   }
-  return M.has(c.id) ? `<span class="chwrap" style="width:${size}px;height:${size}px">${M.svg(c.id)}</span>` : orb(size, 'mini');
+  return M.has(c.id) ? `<span class="chwrap" style="width:${Math.round(size * 1.45)}px;height:${Math.round(size * 1.45)}px;margin:${-Math.round(size * 0.22)}px">${M.svg(c.id)}</span>` : orb(size, 'mini');
 }
 const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['pods', 'Pods'], ['cowork', 'Cowork'], ['brains', 'Brains'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
 const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];

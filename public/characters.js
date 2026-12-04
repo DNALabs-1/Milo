@@ -11,13 +11,13 @@
   C.byte = { name: 'Byte', blurb: 'A little floating robot', svg: `
     <ellipse class="ch-shadow" cx="50" cy="93" rx="20" ry="3.5" fill="#000" opacity=".25"/>
     <g class="ch-body">
-      <g class="ch-acc"><line x1="50" y1="24" x2="50" y2="12" stroke="#9fb3c8" stroke-width="2.5" stroke-linecap="round"/><circle class="ch-light" cx="50" cy="10" r="4.5" fill="var(--a)"/></g>
+      <g class="ch-acc"><line x1="50" y1="24" x2="50" y2="12" stroke="#9fb3c8" stroke-width="2.5" stroke-linecap="round"/><circle class="ch-light" cx="50" cy="10" r="4.5" fill="#5CFFE0"/></g>
       <rect x="22" y="24" width="56" height="46" rx="16" fill="#dfe8f1"/><rect x="22" y="24" width="56" height="46" rx="16" fill="url(#byteShade)"/>
       <rect x="29" y="31" width="42" height="30" rx="10" fill="#0b1a22"/>
-      <g class="ch-eyes"><rect x="36" y="38" width="8" height="11" rx="4" fill="var(--a)"/><rect x="56" y="38" width="8" height="11" rx="4" fill="var(--a)"/></g>
-      <rect class="ch-mouth" x="44" y="53" width="12" height="3" rx="1.5" fill="var(--a)" opacity=".85"/>
+      <g class="ch-eyes"><rect x="36" y="38" width="8" height="11" rx="4" fill="#5CFFE0"/><rect x="56" y="38" width="8" height="11" rx="4" fill="#5CFFE0"/></g>
+      <rect class="ch-mouth" x="44" y="53" width="12" height="3" rx="1.5" fill="#5CFFE0" opacity=".85"/>
       <rect x="16" y="40" width="6" height="14" rx="3" fill="#b8c7d6"/><rect x="78" y="40" width="6" height="14" rx="3" fill="#b8c7d6"/>
-      <path d="M38 70 h24 l-4 9 h-16z" fill="#b8c7d6"/><ellipse cx="50" cy="82" rx="7" ry="2.5" fill="var(--b)" opacity=".8"/>
+      <path d="M38 70 h24 l-4 9 h-16z" fill="#b8c7d6"/><ellipse cx="50" cy="82" rx="7" ry="2.5" fill="#4CC9F0" opacity=".8"/>
     </g>
     <defs><linearGradient id="byteShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#7c8fa3" stop-opacity=".45"/></linearGradient></defs>` };
   C.wisp = { name: 'Wisp', blurb: 'A soft glowing spirit', svg: `
@@ -28,7 +28,7 @@
       ${eyes(42, 58, 58, 3.6, '#0b2530')}
       <path class="ch-mouth" d="M46 66 Q50 69 54 66" stroke="#0b2530" stroke-width="2" fill="none" stroke-linecap="round"/>
     </g>
-    <defs><radialGradient id="wispGlow"><stop offset="0" stop-color="var(--a)" stop-opacity=".9"/><stop offset=".55" stop-color="var(--a)" stop-opacity=".25"/><stop offset="1" stop-color="var(--a)" stop-opacity="0"/></radialGradient><radialGradient id="wispG" cx=".5" cy=".7" r=".7"><stop offset="0" stop-color="#F2FFFC"/><stop offset=".45" stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></radialGradient></defs>` };
+    <defs><radialGradient id="wispGlow"><stop offset="0" stop-color="#5CFFE0" stop-opacity=".9"/><stop offset=".55" stop-color="#4CC9F0" stop-opacity=".3"/><stop offset="1" stop-color="#4CC9F0" stop-opacity="0"/></radialGradient><radialGradient id="wispG" cx=".5" cy=".72" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".25" stop-color="#9BFFE9"/><stop offset=".55" stop-color="#2FE0C8"/><stop offset=".8" stop-color="#1FA8E8"/><stop offset="1" stop-color="#7B6CFF"/></radialGradient></defs>` };
   C.owl = { name: 'Owl', blurb: 'Wise, calm, big blinking eyes', svg: `
     <ellipse class="ch-shadow" cx="50" cy="94" rx="22" ry="3.5" fill="#000" opacity=".25"/>
     <g class="ch-body">
@@ -60,9 +60,9 @@
       ${eyes(40, 60, 58, 4.4, '#0b2530')}
       <ellipse cx="33" cy="68" rx="5" ry="3" fill="#ff7aa8" opacity=".45"/><ellipse cx="67" cy="68" rx="5" ry="3" fill="#ff7aa8" opacity=".45"/>
       <path class="ch-mouth" d="M44 68 Q50 75 56 68" stroke="#0b2530" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path class="ch-acc" d="M50 22 C50 16 54 12 58 12" stroke="var(--b)" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="ch-acc" d="M50 22 C50 16 54 12 58 12" stroke="#3A9FE8" stroke-width="3" fill="none" stroke-linecap="round"/>
     </g>
-    <defs><radialGradient id="blobG" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#F2FFFC"/><stop offset=".35" stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></radialGradient></defs>` };
+    <defs><radialGradient id="blobG" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#E9FFF6"/><stop offset=".3" stop-color="#7CF5C8"/><stop offset=".7" stop-color="#2EC4E8"/><stop offset="1" stop-color="#3A6FE8"/></radialGradient></defs>` };
   C.cat = { name: 'Cat', blurb: 'Naps, stretches, swats at news', svg: `
     <ellipse class="ch-shadow" cx="50" cy="94" rx="24" ry="3.5" fill="#000" opacity=".25"/>
     <path class="ch-acc ch-tail" d="M72 86 C90 86 92 66 84 58 C82 56 80 58 82 60 C88 68 84 80 70 80z" fill="#3b3f4a"/>
@@ -98,9 +98,11 @@
   function clean(svg) {
     return String(svg || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/(href|xlink:href)\s*=\s*("|')\s*(?!#)[^"']*\2/gi, '').replace(/javascript:/gi, '');
   }
+  let N = 0;
   function svg(id, custom) {
     const inner = custom ? clean(custom).replace(/^[\s\S]*?<svg[^>]*>/i, '').replace(/<\/svg>[\s\S]*$/i, '') : (C[id] || C.blob).svg;
-    return `<svg class="chr chr-${custom ? 'custom' : id}" viewBox="0 0 100 100" aria-hidden="true">${inner}${FX}</svg>`;
+    const u = 'c' + (++N); const body = inner.replace(/id="([\w-]+)"/g, `id="$1-${u}"`).replace(/url\(#([\w-]+)\)/g, `url(#$1-${u})`).replace(/href="#([\w-]+)"/g, `href="#$1-${u}"`);
+    return `<svg class="chr chr-${custom ? 'custom' : id}" viewBox="0 0 100 100" aria-hidden="true">${body}${FX}</svg>`;
   }
   window.MiloChars = { list: LIST, svg, clean, has: (id) => !!C[id] };
 })();

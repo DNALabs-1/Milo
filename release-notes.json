@@ -365,5 +365,9 @@
   ],
   "1.20.1": [
     "Characters show their mood at a glance: sound waves and wide eyes when listening, a thought bubble when thinking, speech lines when talking, a “!” when there’s news, and Zzz when Milo is asleep or offline. Works for characters you make too."
+  ],
+  "1.20.2": [
+    "Wisp and Blob have their own colours now (a teal-to-violet flame, a mint-to-blue jelly) instead of turning grey in some looks.",
+    "Characters are bigger, about the size of the orb with its rings, in the app corner and on the desktop."
   ]
 }

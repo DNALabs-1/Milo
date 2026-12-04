@@ -75,3 +75,5 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .orb.has-char .chr{filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
 #app[data-alert] .orb.has-char .chr{filter:drop-shadow(0 0 12px var(--al)) drop-shadow(0 6px 10px rgba(0,0,0,.4))}
 .s-offline .orb.has-char{filter:none!important}
+/* characters fill the same space as the orb with its rings */
+.orb.has-char .chr{transform:scale(1.32);transform-origin:50% 55%}

@@ -26,7 +26,7 @@
 .s-offline .chr .ch-eyes,.s-sleep .chr .ch-eyes{animation:none;transform:scaleY(.12)}
 .s-offline .chr .ch-body,.s-sleep .chr .ch-body{animation:chBob 7s ease-in-out infinite}
 /* news: a calm wave and a soft glow, never shaking */
-[data-alert] .chr,.alert .chr{filter:drop-shadow(0 0 10px var(--al,var(--a)))}
+[data-alert] .chr,.alert .chr{filter:drop-shadow(0 0 10px var(--al,#5CFFE0))}
 [data-alert] .chr .ch-acc,.alert .chr .ch-acc{animation:chWave 1.4s ease-in-out infinite}
 [data-alert] .chr .ch-body,.alert .chr .ch-body{animation:chHop 2.4s ease-in-out infinite}
 .dragging .chr .ch-body{animation:none;transform:rotate(-6deg)}
@@ -49,11 +49,11 @@
 @media (prefers-reduced-motion:reduce){.chr *{animation:none!important}}
 /* mood signs: hidden until their mood, so each mood is clear even in a still picture */
 .chr .ch-fx>g{opacity:0;transition:opacity .25s}
-.chr .ch-fx path{fill:none;stroke:var(--a);stroke-width:2.6;stroke-linecap:round}
+.chr .ch-fx path{fill:none;stroke:#5CFFE0;stroke-width:2.6;stroke-linecap:round}
 .chr .fx-think circle,.chr .fx-think ellipse{fill:#F2FFFC;stroke:none}
 .chr .fx-think .d1,.chr .fx-think .d2,.chr .fx-think .d3{fill:#0b2530}
 .chr .fx-alert circle{fill:#FFC46B;stroke:none}.chr .fx-alert path{stroke:#3a2400;stroke-width:2.4}
-.chr .fx-zzz text{font:700 9px sans-serif;fill:var(--a)}
+.chr .fx-zzz text{font:700 9px sans-serif;fill:#5CFFE0}
 .s-listening .chr .fx-listen,.ears .chr .fx-listen{opacity:1;animation:fxPulse 1s ease-in-out infinite}
 .s-thinking .chr .fx-think,.busy .chr .fx-think{opacity:1}
 .s-thinking .chr .fx-think .d1,.busy .chr .fx-think .d1{animation:fxDot 1.2s infinite}.s-thinking .chr .fx-think .d2,.busy .chr .fx-think .d2{animation:fxDot 1.2s .2s infinite}.s-thinking .chr .fx-think .d3,.busy .chr .fx-think .d3{animation:fxDot 1.2s .4s infinite}
