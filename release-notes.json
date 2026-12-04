@@ -512,5 +512,8 @@
   "1.28.9": [
     "If a free brain’s download was cut short, the button now says “Finish setting up” instead of starting over.",
     "Clearer AI list: API-key AIs say “answers right here in Milo”."
+  ],
+  "1.28.10": [
+    "Every password box now has an eye button: press it to see what you typed, press again to hide it. On sign-up, sign-in, the lock screen, changing your password, and key boxes, on the computer and the phone."
   ]
 }

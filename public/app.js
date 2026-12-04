@@ -4192,3 +4192,21 @@ function vdPicked(f) {
   if (z.id === 'peDrop') { const inp = document.getElementById('peFile'); const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); }
   if (z.id === 'vdDrop') vdPicked(f);
 }));
+
+// Eye button on every password (and key) box, on every screen: press it to see what you typed, press again to hide.
+(function eyes() {
+  const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const SHUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18 18 0 0 1 5.1-5.9M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/></svg>';
+  const add = (inp) => {
+    if (inp.dataset.eye) return; inp.dataset.eye = '1';
+    const w = document.createElement('span'); w.className = 'pweye';
+    const f = inp.style.flex; if (f) { w.style.flex = f; inp.style.flex = ''; }
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pweye-b'; b.innerHTML = EYE; b.setAttribute('aria-label', 'Show password'); b.title = 'Show';
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.innerHTML = show ? SHUT : EYE; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); b.title = show ? 'Hide' : 'Show'; inp.focus(); });
+    w.appendChild(b);
+  };
+  const scan = (root) => { (root.querySelectorAll ? root : document).querySelectorAll('input[type="password"]').forEach(add); };
+  const start = () => { scan(document); new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches && n.matches('input[type="password"]')) add(n); else scan(n); } }).observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
