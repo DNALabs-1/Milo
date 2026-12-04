@@ -460,5 +460,8 @@
     "Fixed: the “Hey Milo needs the microphone” note kept popping up again and again. It now shows once, says exactly where to allow the microphone, and stops until you turn “Hey Milo” on again.",
     "“Hey Milo” in the desktop app now uses Milo’s own listener, which works where the built-in one didn’t.",
     "Updates is back near the top of Settings › Updates & system (it had been pushed to the bottom)."
+  ],
+  "1.26.3": [
+    "Fixed: on Windows the desktop orb closed straight away (it was started in the wrong mode). It now opens on your screen and says hi."
   ]
 }
