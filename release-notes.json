@@ -373,5 +373,11 @@
   "1.20.3": [
     "Owl, Fox and Cat are redrawn to look like the real animals: a great horned owl on a branch, a red fox with black socks and a white-tipped tail, and a tabby cat with green eyes.",
     "Characters you make: “Change it” lets your AI redraw one from what it already is. Wings now flap on their own, and a face is optional."
+  ],
+  "1.21.0": [
+    "Your character can walk along the bottom of your screen (stopping for a rest now and then), or sit on top of the window you’re using. Pick it in Settings › Orb › Where it hangs out.",
+    "The phone app’s middle button shows your character too.",
+    "Fox and Cat are redrawn as real animals sitting side-on: a red fox with a long snout and a white-tipped tail, and a tabby cat with its tail curled round.",
+    "Cowork has a new symbol, and projects and Pods have a Share button: pick people from your Crew, or get a share code."
   ]
 }

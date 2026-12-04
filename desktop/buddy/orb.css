@@ -77,3 +77,4 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .s-offline .orb.has-char{filter:none!important}
 /* characters fill the same space as the orb with its rings */
 .orb.has-char .chr{transform:scale(1.32);transform-origin:50% 55%}
+.face-left .orb.has-char .chr{transform:scale(-1.32,1.32)}

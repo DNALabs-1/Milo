@@ -113,6 +113,7 @@ function pop(text, go) {
 }
 window.orb.on('watching', (d) => { if (S.watching) $('state').textContent = `Watching · ${d.seconds}s · ${d.shots} shots`; });
 window.orb.on('ptt', () => talk());
+window.orb.on('roam', (r) => { $('app').classList.toggle('walking', !!r.walking); $('app').classList.toggle('face-left', !!r.left); });
 window.orb.on('open', () => open(true));
 
 // ---- moving and clicking the orb ----
@@ -139,7 +140,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
 const ORB_HTML = $('orb').innerHTML; let CHAR_KEY = 'orb';
 async function loadChar() {
   try {
-    const st = await window.orb.api('GET', '/api/state'); const c = ((((st || {}).user || {}).prefs || {}).orbChar) || { id: 'orb' };
+    const st = await window.orb.api('GET', '/api/state'); const pr = (((st || {}).user || {}).prefs || {}); const c = pr.orbChar || { id: 'orb' };
+    if (window.orb.roam) window.orb.roam(pr.orbRoam || 'float');
     let key = c.id + (c.custom ? ':c' : ''); if (key === CHAR_KEY && !c.custom) return;
     let inner = '';
     if (c.id && c.id !== 'orb' && window.MiloChars) {

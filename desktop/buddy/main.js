@@ -15,7 +15,7 @@ app.setName('Milo');
 
 const posFile = () => path.join(app.getPath('userData'), 'orb-position.json');
 const loadPos = () => { try { return JSON.parse(fs.readFileSync(posFile(), 'utf8')); } catch { return null; } };
-const savePos = () => { try { const b = win.getBounds(); const p = big ? { x: b.x + b.width - ORB, y: b.y + b.height - ORB } : { x: b.x, y: b.y }; fs.writeFileSync(posFile(), JSON.stringify(p)); } catch {} };
+const savePos = () => { if (typeof R !== 'undefined' && R.mode !== 'float') return; try { const b = win.getBounds(); const p = big ? { x: b.x + b.width - ORB, y: b.y + b.height - ORB } : { x: b.x, y: b.y }; fs.writeFileSync(posFile(), JSON.stringify(p)); } catch {} };
 function clamp(b) {
   const wa = screen.getDisplayMatching(b).workArea;
   return { ...b, x: Math.min(Math.max(b.x, wa.x), wa.x + wa.width - b.width), y: Math.min(Math.max(b.y, wa.y), wa.y + wa.height - b.height) };
@@ -91,7 +91,7 @@ ipcMain.handle('sound', async () => { // your own orb sound, if you uploaded one
   try { const r = await fetch(URL0 + '/api/orb-sound', { headers: { 'x-milo-buddy': KEY } }); if (!r.ok) return ''; return 'data:' + (r.headers.get('content-type') || 'audio/mpeg') + ';base64,' + Buffer.from(await r.arrayBuffer()).toString('base64'); } catch { return ''; }
 });
 ipcMain.handle('big', (_e, on) => setBig(!!on));
-ipcMain.handle('move', (_e, { dx, dy }) => { const b = win.getBounds(); win.setBounds(clamp({ ...b, x: b.x + dx, y: b.y + dy })); });
+ipcMain.handle('move', (_e, { dx, dy }) => { R.held = Date.now() + 15000; const b = win.getBounds(); win.setBounds(clamp({ ...b, x: b.x + dx, y: b.y + dy })); });
 ipcMain.handle('moved', () => savePos());
 ipcMain.handle('shot', async () => { const img = await shot(1280); return img && !img.isEmpty() ? 'data:image/jpeg;base64,' + img.toJPEG(62).toString('base64') : ''; });
 // Watching: a screenshot every half second, keeping only the ones where something changed.
@@ -133,6 +133,73 @@ ipcMain.handle('menu', () => {
     { label: 'Close the orb', click: () => app.quit() }
   ]).popup({ window: win });
 });
+
+// ---- Roaming (Milo › Settings › Orb › Where it hangs out) ----
+//   float: stays where you put it.  walk: strolls along the bottom of the screen, stopping now and then.
+//   perch: sits on top of the window you're using (falls back to walking when that window fills the screen).
+// Reading where your window is uses only its position on screen (Windows: a small built-in PowerShell
+// helper; Mac: System Events, which needs Accessibility permission). Nothing about the window's content.
+const { spawn, execFile } = require('child_process');
+const R = { mode: 'float', x: null, dir: 1, pause: 0, nextPause: Date.now() + 12000, held: 0, fg: null, helper: null, warned: false, walking: false };
+function tell(walking, dir) { if (!win) return; if (walking !== R.walking || dir !== R.sentDir) { R.walking = walking; R.sentDir = dir; win.webContents.send('roam', { walking, left: dir < 0, mode: R.mode }); } }
+function fgStart() {
+  if (R.helper || R.mode !== 'perch') return;
+  if (process.platform === 'win32') {
+    const ps = `Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class MW { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RC r);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+public struct RC { public int L, T, R, B; } }
+"@
+while ($true) { $h = [MW]::GetForegroundWindow(); $r = New-Object MW+RC; [void][MW]::GetWindowRect($h, [ref]$r); $p = 0; [void][MW]::GetWindowThreadProcessId($h, [ref]$p); "$($r.L),$($r.T),$($r.R),$($r.B),$p,$([int][MW]::IsZoomed($h)),$([int][MW]::IsIconic($h))"; Start-Sleep -Milliseconds 700 }`;
+    try {
+      R.helper = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true });
+      let buf = ''; R.helper.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); const v = line.split(',').map(Number); if (v.length >= 7 && v.every((n) => !isNaN(n))) { let rect = { x: v[0], y: v[1], width: v[2] - v[0], height: v[3] - v[1] }; try { rect = screen.screenToDipRect(null, rect); } catch {} R.fg = { ...rect, pid: v[4], max: !!v[5], min: !!v[6], at: Date.now() }; } } });
+      R.helper.on('exit', () => { R.helper = null; });
+    } catch { R.helper = null; }
+  } else if (process.platform === 'darwin') {
+    R.helper = setInterval(() => {
+      execFile('osascript', ['-e', 'tell application "System Events" to tell (first process whose frontmost is true) to get {position, size} of front window'], { timeout: 1500 }, (err, out) => {
+        if (err) { R.fg = null; if (!R.warned && /not allowed|assistive|1719|-25211/i.test(String(err.message))) { R.warned = true; if (win) win.webContents.send('event', { type: 'notice', data: { text: 'To sit on your windows, allow Milo in System Settings › Privacy & Security › Accessibility. Until then it walks along the bottom.' } }); } return; }
+        const v = String(out).split(',').map((x) => Number(x.trim())); if (v.length === 4 && v.every((n) => !isNaN(n))) R.fg = { x: v[0], y: v[1], width: v[2], height: v[3], at: Date.now() };
+      });
+    }, 900);
+  }
+}
+function fgStop() { if (!R.helper) return; try { if (typeof R.helper.kill === 'function') R.helper.kill(); else clearInterval(R.helper); } catch {} R.helper = null; R.fg = null; }
+function roamTick() {
+  if (!win || R.mode === 'float' || big || Date.now() < R.held || !win.isVisible()) { tell(false, R.dir); return; }
+  const b = win.getBounds(); const d = screen.getDisplayMatching(b); const wa = d.workArea;
+  // where to be: on top of your window, or on the bottom edge of the screen
+  let target = null;
+  const f = R.fg;
+  if (R.mode === 'perch' && f && Date.now() - f.at < 4000 && !f.max && !f.min && f.pid !== process.pid && f.width > 260 && f.y - ORB + 16 > wa.y) {
+    target = { x: Math.min(Math.max(f.x + f.width - ORB - 60, f.x + 10), wa.x + wa.width - ORB), y: f.y - ORB + 16 };
+  }
+  if (target) {
+    const dx = target.x - b.x, dy = target.y - b.y; const dist = Math.hypot(dx, dy);
+    if (dist < 2) { tell(false, R.dir); return; }
+    const step = Math.min(dist, dist > 200 ? 18 : 3.2); const nx = Math.round(b.x + dx / dist * step), ny = Math.round(b.y + dy / dist * step);
+    R.dir = dx < 0 ? -1 : 1; win.setBounds({ x: nx, y: ny, width: ORB, height: ORB }); tell(Math.abs(dx) > 3, R.dir); return;
+  }
+  // walking along the bottom, with a rest now and then
+  const floorY = wa.y + wa.height - ORB + 6;
+  if (Math.abs(b.y - floorY) > 2) { const ny = b.y + Math.sign(floorY - b.y) * Math.min(Math.abs(floorY - b.y), 6); win.setBounds({ x: b.x, y: Math.round(ny), width: ORB, height: ORB }); tell(false, R.dir); return; }
+  const now = Date.now();
+  if (now < R.pause) { tell(false, R.dir); return; }
+  if (now > R.nextPause) { R.pause = now + 2500 + Math.random() * 6000; R.nextPause = R.pause + 8000 + Math.random() * 14000; if (Math.random() < 0.35) R.dir = -R.dir; tell(false, R.dir); return; }
+  let nx = b.x + R.dir * 1.6;
+  if (nx <= wa.x + 4) { nx = wa.x + 4; R.dir = 1; } else if (nx >= wa.x + wa.width - ORB - 4) { nx = wa.x + wa.width - ORB - 4; R.dir = -1; }
+  win.setBounds({ x: Math.round(nx), y: floorY, width: ORB, height: ORB }); tell(true, R.dir);
+}
+setInterval(roamTick, 33);
+ipcMain.handle('roam', (_e, mode) => { const m = ['float', 'walk', 'perch'].includes(mode) ? mode : 'float'; if (m === R.mode) return; R.mode = m; if (m === 'perch') fgStart(); else fgStop(); if (m === 'float') { tell(false, 1); savePos(); } });
+// Dragging it yourself: it stays where you put it for a bit before wandering off again.
+ipcMain.handle('roam-hold', () => { R.held = Date.now() + 15000; });
+app.on('will-quit', fgStop);
 
 app.whenReady().then(() => {
   // Microphone for push-to-talk, only for the orb's own page.

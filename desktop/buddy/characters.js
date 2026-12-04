@@ -46,39 +46,40 @@
       <path d="M40 88 l-2 3 M43 88 v3 M46 88 l2 3 M54 88 l-2 3 M57 88 v3 M60 88 l2 3" stroke="#3b3833" stroke-width="1.6" stroke-linecap="round"/>
     </g>` };
   C.fox = { name: 'Fox', blurb: 'A red fox, quick and clever', svg: `
-    <ellipse class="ch-shadow" cx="54" cy="94" rx="26" ry="3" fill="#000" opacity=".25"/>
-    <g class="ch-acc ch-tail"><path d="M60 92 C80 94 94 82 90 66 C88 58 82 55 79 58 C86 68 82 82 62 86z" fill="#d1612a"/><path d="M90 66 C88 58 82 55 79 58 C81 61 85 63 90 66z" fill="#f3ece2"/></g>
+    <ellipse class="ch-shadow" cx="52" cy="94" rx="30" ry="3" fill="#000" opacity=".3"/>
     <g class="ch-body">
-      <path d="M36 93 C34 76 38 62 50 57 C62 62 66 76 64 93z" fill="#d1612a"/>
-      <path d="M44 93 C43 78 46 66 50 61 C54 66 57 78 56 93z" fill="#f3ece2"/>
-      <rect x="41" y="81" width="5" height="12" rx="2" fill="#2b1d15"/><rect x="54" y="81" width="5" height="12" rx="2" fill="#2b1d15"/>
-      <g class="ch-acc"><path d="M33 30 L30 6 L46 22z" fill="#c4561f"/><path d="M35 26 L33 12 L42 22z" fill="#f1e2cc"/><path d="M30 6 L32 14 L35 11z" fill="#2b1d15"/>
-        <path d="M67 30 L70 6 L54 22z" fill="#c4561f"/><path d="M65 26 L67 12 L58 22z" fill="#f1e2cc"/><path d="M70 6 L68 14 L65 11z" fill="#2b1d15"/></g>
-      <path d="M29 34 C31 24 40 19 50 19 C60 19 69 24 71 34 C73 42 65 49 57 55 L50 62 L43 55 C35 49 27 42 29 34z" fill="#d1612a"/>
-      <path d="M29 36 C31 44 36 48 42 50 C38 46 36 42 35 38z M71 36 C69 44 64 48 58 50 C62 46 64 42 65 38z" fill="#f3ece2"/>
-      <path d="M38 44 C42 50 46 54 50 62 C54 54 58 50 62 44 C58 48 54 49 50 49 C46 49 42 48 38 44z" fill="#f3ece2"/>
-      <g class="ch-eyes"><path d="M37 36.5 Q41.5 32.5 46 36 Q41.5 39 37 36.5z" fill="#e1a12a"/><path d="M63 36.5 Q58.5 32.5 54 36 Q58.5 39 63 36.5z" fill="#e1a12a"/><ellipse cx="41.6" cy="36" rx=".9" ry="2" fill="#120c06"/><ellipse cx="58.4" cy="36" rx=".9" ry="2" fill="#120c06"/>
-        <path d="M37 36.5 Q41.5 32.5 46 36 M63 36.5 Q58.5 32.5 54 36" stroke="#2b1d15" stroke-width="1.1" fill="none"/></g>
-      <ellipse cx="50" cy="59.5" rx="2.6" ry="1.9" fill="#1a1210"/>
-      <path class="ch-mouth" d="M48 63 Q50 64.6 52 63" stroke="#2b1d15" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <g class="ch-tail2"><path d="M36 82 C22 85 8 83 6 72 C4 63 11 56 18 59 C13 65 17 74 28 74 C34 74 39 76 36 82z" fill="#cf5f26"/><path d="M6 72 C4 63 11 56 18 59 C13 61 9 66 9.5 71z" fill="#f3ece2"/></g>
+      <path d="M30 92 C24 84 26 70 36 64 C40 58 46 52 52 46 L64 50 C68 60 68 70 66 80 L66 92z" fill="#cf5f26"/>
+      <path d="M30 92 C26 82 30 72 40 68 C48 66 54 72 54 82 L52 92z" fill="#bb5220"/>
+      <path d="M56 52 C62 54 66 62 66 72 C66 78 64 82 62 84 C60 74 58 62 54 54z" fill="#f3ece2"/>
+      <path d="M57 84 h4 v8 h-4z M62 84 h4 v8 h-4z" fill="#2b1d15"/>
+      <path d="M28 92 h8 M50 92 h6" stroke="#2b1d15" stroke-width="3" stroke-linecap="round"/>
+      <g class="ch-acc"><path d="M50 30 L52 9 L62 26z" fill="#bb5220"/><path d="M52 27 L53 14 L59 25z" fill="#f1e2cc"/><path d="M52 9 L52.8 16 L55.5 13z" fill="#2b1d15"/></g>
+      <path d="M44 38 C44 28 52 22 60 24 C66 26 70 30 78 35 C84 38 89 40 90 42 C90 45 87 46 84 46 C76 47 68 50 62 52 C52 54 44 48 44 38z" fill="#cf5f26"/>
+      <path d="M60 50 C68 48 78 46 88 45.5 C84 49 76 52 66 54 C62 55 58 53 60 50z" fill="#f3ece2"/>
+      <path d="M46 42 C48 48 54 52 60 52 C56 50 52 46 50 42z" fill="#f3ece2"/>
+      <g class="ch-eyes"><path d="M60 33 Q64.5 29.5 69 32.5 Q64.5 35 60 33z" fill="#e1a12a"/><ellipse cx="65" cy="32.4" rx=".8" ry="1.8" fill="#120c06"/><path d="M60 33 Q64.5 29.5 69 32.5" stroke="#2b1d15" stroke-width="1" fill="none"/></g>
+      <ellipse cx="89.5" cy="42" rx="2" ry="1.6" fill="#1a1210"/>
+      <path class="ch-mouth" d="M88 45.5 Q83 47 78 46.6" stroke="#2b1d15" stroke-width="1" fill="none" stroke-linecap="round"/>
     </g>` };
   C.cat = { name: 'Cat', blurb: 'A tabby cat that naps and swats at news', svg: `
-    <ellipse class="ch-shadow" cx="52" cy="94" rx="26" ry="3" fill="#000" opacity=".25"/>
-    <g class="ch-acc ch-tail"><path d="M62 91 C78 93 88 86 86 74 C85 68 80 66 78 69 C82 74 82 84 64 86z" fill="#8f7d69"/><path d="M84 72 l-4 2 M86 78 l-4 1 M84 84 l-4 0" stroke="#5a4c3e" stroke-width="2" stroke-linecap="round"/></g>
+    <ellipse class="ch-shadow" cx="50" cy="94" rx="30" ry="3" fill="#000" opacity=".3"/>
     <g class="ch-body">
-      <path d="M35 93 C31 76 36 60 50 57 C64 60 69 76 65 93z" fill="#8f7d69"/>
-      <path d="M44 93 C43 80 46 68 50 64 C54 68 57 80 56 93z" fill="#d9cbb6"/>
-      <path d="M36 72 l6 2 M35 79 l7 1 M64 72 l-6 2 M65 79 l-7 1" stroke="#5a4c3e" stroke-width="2" stroke-linecap="round"/>
-      <ellipse cx="44" cy="91" rx="5" ry="2.6" fill="#d9cbb6"/><ellipse cx="56" cy="91" rx="5" ry="2.6" fill="#d9cbb6"/>
-      <g class="ch-acc"><path d="M36 33 L34 14 L47 24z" fill="#8f7d69"/><path d="M37.5 29 L36.5 19 L43.5 24.5z" fill="#c7a196"/><path d="M64 33 L66 14 L53 24z" fill="#8f7d69"/><path d="M62.5 29 L63.5 19 L56.5 24.5z" fill="#c7a196"/></g>
-      <path d="M33 40 C33 28 41 22 50 22 C59 22 67 28 67 40 C67 50 59 57 50 57 C41 57 33 50 33 40z" fill="#8f7d69"/>
-      <path d="M45 24 l1 6 M50 23 v7 M55 24 l-1 6 M34 42 l5 1 M66 42 l-5 1" stroke="#5a4c3e" stroke-width="1.6" stroke-linecap="round"/>
-      <ellipse cx="50" cy="48" rx="7" ry="5" fill="#d9cbb6"/>
-      <g class="ch-eyes"><path d="M38.5 39 Q43 35 47 39 Q43 42 38.5 39z" fill="#a9cf62"/><path d="M61.5 39 Q57 35 53 39 Q57 42 61.5 39z" fill="#a9cf62"/><ellipse cx="42.8" cy="38.8" rx=".8" ry="2.5" fill="#111"/><ellipse cx="57.2" cy="38.8" rx=".8" ry="2.5" fill="#111"/>
-        <path d="M38.5 39 Q43 35 47 39 M61.5 39 Q57 35 53 39" stroke="#3b3128" stroke-width="1" fill="none"/></g>
-      <path d="M48.4 45 h3.2 l-1.6 2.2z" fill="#c98a84"/>
-      <path class="ch-mouth" d="M47 49.5 Q48.5 51 50 49 Q51.5 51 53 49.5" stroke="#4a3f35" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-      <path d="M43 47 l-11 -1 M43 49 l-11 2 M57 47 l11 -1 M57 49 l11 2" stroke="#efe7da" stroke-width=".7" stroke-linecap="round" opacity=".85"/>
+      <g class="ch-tail2"><path d="M34 90 C22 92 14 88 14 80 C14 74 20 72 22 76 C20 82 26 86 36 86z" fill="#8f7d69"/><path d="M16 78 l4 1 M15 84 l5 -1 M22 87 l2 -3" stroke="#5a4c3e" stroke-width="2" stroke-linecap="round"/></g>
+      <path d="M30 92 C24 80 28 64 40 58 C46 54 50 50 54 46 L64 50 C66 60 66 72 64 92z" fill="#8f7d69"/>
+      <path d="M28 92 C26 82 30 72 40 70 C48 68 54 74 54 84 L54 92z" fill="#7d6c59"/>
+      <path d="M34 76 l6 -2 M32 82 l7 -1 M38 66 l5 -3" stroke="#5a4c3e" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M57 54 C62 58 64 66 63 76 C61 70 58 62 55 56z" fill="#d9cbb6"/>
+      <path d="M56 72 h4.5 v20 h-4.5z M61 72 h4.5 v20 h-4.5z" fill="#8f7d69"/><ellipse cx="58.5" cy="92" rx="3.4" ry="1.8" fill="#d9cbb6"/><ellipse cx="64" cy="92" rx="3.4" ry="1.8" fill="#d9cbb6"/>
+      <ellipse cx="45" cy="92" rx="4" ry="2" fill="#d9cbb6"/>
+      <g class="ch-acc"><path d="M47 28 L46 12 L56 22z" fill="#7d6c59"/><path d="M55 25 L59 10 L66 24z" fill="#8f7d69"/><path d="M57.5 23 L59.5 14 L63.5 23z" fill="#c7a196"/></g>
+      <path d="M44 36 C44 26 52 20 60 22 C68 24 72 30 72 37 C72 44 68 50 60 51 C51 52 44 46 44 36z" fill="#8f7d69"/>
+      <path d="M66 42.5 C68.5 41.5 71.5 41.5 72.5 43 C71.5 45.5 68.5 46.5 65.5 46z" fill="#d9cbb6"/>
+      <path d="M50 26 l2 5 M54 24 l1 5 M46 34 l4 1 M47 40 l4 0" stroke="#5a4c3e" stroke-width="1.6" stroke-linecap="round"/>
+      <g class="ch-eyes"><path d="M60 35 Q64 31.5 68 34.5 Q64 37 60 35z" fill="#a9cf62"/><ellipse cx="64.3" cy="34.6" rx=".7" ry="2.1" fill="#111"/><path d="M60 35 Q64 31.5 68 34.5" stroke="#3b3128" stroke-width=".9" fill="none"/></g>
+      <path d="M71.5 39.5 l2 -.4 -.4 2z" fill="#c98a84"/>
+      <path class="ch-mouth" d="M73 43 Q71.5 45 69.5 44.3" stroke="#4a3f35" stroke-width=".9" fill="none" stroke-linecap="round"/>
+      <path d="M70 42 l14 -2 M70 43.5 l14 1.5 M69 44.5 l12 4" stroke="#efe7da" stroke-width=".55" stroke-linecap="round"/>
     </g>` };
   C.blob = { name: 'Blob', blurb: 'A squishy, happy jelly', svg: `
     <ellipse class="ch-shadow" cx="50" cy="93" rx="26" ry="4" fill="#000" opacity=".25"/>
@@ -107,7 +108,7 @@
   const FX = `<g class="ch-fx">
     <g class="fx-listen"><path d="M10 40 Q4 50 10 60" /><path d="M4 34 Q-4 50 4 66" /><path d="M90 40 Q96 50 90 60" /><path d="M96 34 Q104 50 96 66" /></g>
     <g class="fx-think"><circle cx="80" cy="22" r="2.4"/><circle cx="86" cy="13" r="3.4"/><ellipse cx="94" cy="2" rx="9" ry="6.5"/><circle class="d1" cx="90" cy="2" r="1.3"/><circle class="d2" cx="94" cy="2" r="1.3"/><circle class="d3" cx="98" cy="2" r="1.3"/></g>
-    <g class="fx-talk"><path d="M84 44 l8 -5"/><path d="M86 52 h9"/><path d="M84 60 l8 5"/></g>
+    <g class="fx-talk"><path d="M93 44 l6 -4"/><path d="M94 52 h6"/><path d="M93 60 l6 4"/></g>
     <g class="fx-alert"><circle cx="86" cy="14" r="8"/><path d="M86 9 v6 M86 18.5 v.5"/></g>
     <g class="fx-zzz"><text x="74" y="20">z</text><text x="82" y="11">Z</text></g></g>`;
   const LIST = [{ id: 'orb', name: 'The Orb', blurb: 'Milo’s classic look' }, ...Object.entries(C).map(([id, c]) => ({ id, name: c.name, blurb: c.blurb }))];

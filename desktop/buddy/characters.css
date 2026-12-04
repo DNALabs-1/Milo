@@ -77,3 +77,12 @@
 @keyframes chFlapL{from{transform:rotate(14deg) scaleX(1)}to{transform:rotate(-18deg) scaleX(.7)}}
 @keyframes chFlapR{from{transform:rotate(-14deg) scaleX(1)}to{transform:rotate(18deg) scaleX(.7)}}
 @keyframes chFlap{from{transform:scaleX(1)}to{transform:scaleX(.75)}}
+.chr .ch-tail2{transform-origin:100% 80%;animation:chTail2 3.4s ease-in-out infinite}
+@keyframes chTail2{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+[data-alert] .chr .ch-tail2,.alert .chr .ch-tail2{animation:chTail2 .9s ease-in-out infinite}
+/* walking along the bottom of the screen: a little bounce, facing the way it's going */
+.walking .chr .ch-body{animation:chWalk .42s ease-in-out infinite}
+.walking .chr .ch-shadow{animation:none}
+.face-left .chr{transform:scaleX(-1)}
+.face-left .chr .ch-fx{transform:scaleX(-1);transform-box:view-box;transform-origin:50px 50px}
+@keyframes chWalk{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-3px) rotate(2deg)}}
