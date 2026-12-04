@@ -399,5 +399,8 @@
     "Sparky is now Nimbus: a little storm cloud that slowly changes shape. Yellow lightning flickers inside it now and then, and when there’s news, bolts strike down from underneath.",
     "Resize the orb: press the resize button in the orb, then drag the corner to make it bigger or smaller (press Done, or click the orb on the desktop). Works for the orb and every character, in the app and on the desktop.",
     "Home: the boards row sits under New project and the other buttons, and Projects and Recently finished are two tabs, with Projects first."
+  ],
+  "1.22.1": [
+    "Updating from the orb checks for the newest version first, so if several updates came out, Milo installs the newest one. Opening the orb also refreshes which version is ready."
   ]
 }

@@ -171,8 +171,16 @@ try { UP.hide = localStorage.getItem('milo-upd-hide') || ''; } catch {}
 // A new version: the orb buzzes once. After you've looked at the orb it stays quiet, and the update waits
 // inside the orb (and in Settings › Updates & system) until you're ready.
 function updAlert() { const u = UP.s; if (u && u.latest && !u.busy && !u.waiting && !REMOTE && S.user && S.user.role === 'admin' && LS.get('updNoticed') !== u.latest) orbAlert('update', `Milo ${u.latest} is ready. Open the orb to update when you’re ready.`, 'orb', 'update:' + u.latest); }
+// Always ask for the newest version first: if several came out since Milo last looked, it installs the newest.
+async function updFresh() {
+  if (Date.now() - (UP.checkedAt || 0) < 20000) return UP.s;
+  try { const c = await api('/api/update/check', { method: 'POST' }); UP.s = { ...(UP.s || {}), ...c }; UP.checkedAt = Date.now(); updPaint(); } catch {}
+  return UP.s;
+}
 async function updStart(now) {
-  const u = UP.s || {}; if (!u.latest) return;
+  toast('Checking for the newest version…'); UP.checkedAt = 0;
+  const u = (await updFresh()) || {}; helperDraw();
+  if (!u.latest) { toast(u.error ? `Couldn’t check: ${u.error}` : 'You already have the newest version.'); return; }
   if (!now && !await confirmBox(`Update Milo to ${u.latest}? If your AIs are in the middle of something, Milo waits until they finish, then updates and restarts by itself. Your projects, chats, keys and settings aren’t touched.`)) return;
   try { const r = await api('/api/update/apply', { method: 'POST', body: now ? { now: true } : {} }); if (r.waiting) { UP.s.waiting = r.waiting; toast(`Waiting for ${r.waiting} thing${r.waiting === 1 ? '' : 's'} to finish, then Milo updates by itself.`, 7000); } else { UP.s.busy = true; UP.s.step = 'Starting the update…'; } } catch (e) { toast(e.message); }
   updPaint(); helperDraw();
@@ -1656,6 +1664,7 @@ document.addEventListener('click', async (ev) => {
   if (a === 'tour') { HP.open = false; helperDraw(); tourStart('app'); return; }
   if (a === 'show') { HP.hidden = false; try { localStorage.removeItem('milo-orb-hidden'); } catch {} helperDraw(); return; }
   if (a === 'popout') { HP.open = false; helperDraw(); overlayOpen(); return; }
+  if (a === 'toggle' && !HP.open && UP.s && UP.s.latest) updFresh().then(() => helperDraw());
   if (a === 'resize') { HP.open = false; HP.resizing = true; helperDraw(); toast('Drag the corner to make it bigger or smaller. Press Done when it’s right.'); return; }
   if (a === 'resize-done') { HP.resizing = false; helperDraw(); return; }
   if (a === 'orbset') { HP.open = false; helperDraw(); go('settings/orb'); return; }
