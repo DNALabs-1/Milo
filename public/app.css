@@ -1372,3 +1372,8 @@ html.classic .htab.on{background:var(--surf2)}
 .dgrow.s-ok .dgic{background:color-mix(in srgb,#3ddc84 18%,transparent);color:#5be39a}.dgrow.s-warn .dgic{background:color-mix(in srgb,#f5c542 18%,transparent);color:#f5c542}.dgrow.s-bad .dgic{background:color-mix(in srgb,#ff5a52 18%,transparent);color:#ff8a82}
 .dgtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .dgclean{gap:12px;padding:12px 14px;border-radius:12px;border:1px dashed var(--line)}
+.bkrow{padding:8px 12px;border-radius:10px;border:1px solid var(--line);gap:10px}
+
+.dcrow{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.dcrow button[aria-pressed="true"]{border-color:var(--ink);font-weight:600}
+@media (max-width:600px){.dcrow{flex-direction:column;align-items:stretch}}

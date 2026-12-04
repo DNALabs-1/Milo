@@ -414,5 +414,15 @@
     "Faster: the Engines screen (and everything that shows your AIs) opens about 7 times faster. It no longer asks GitHub who you are every time, and Milo remembers where programs are installed instead of looking them up again and again.",
     "Faster saving: Milo’s data file is about half the size and quicker to write, and a long AI answer can no longer keep putting a save off.",
     "Cleanup: removed old sign-in code nobody used, an unreachable second Quit, styles for screens that no longer exist, and over 100 style rules that could never take effect. Fixed Pod pages showing “Tool” instead of “Pods” in the top bar."
+  ],
+  "1.24.0": [
+    "Daily backups: Milo keeps a copy of your data for the last 7 days. Restore one from Settings › Updates & system.",
+    "Safer updates: choose to get new versions right away or once they’ve been tried. If a new version won’t start, Milo goes back by itself.",
+    "Steps written by someone else (through Cowork) wait for your OK before they run. Brain files are treated as reference only.",
+    "Plan limits: Milo reads the exact time your AI plan resets when it says so.",
+    "Simple menu for new people: just Home, Chats, Projects and Automations, with all features one press away.",
+    "Use your own relay (a free Supabase project) for your phone and Cowork. Settings › Phone.",
+    "A checklist in Admin for things to try on your real computer and phone.",
+    "A full release check now runs before every version ships."
   ]
 }

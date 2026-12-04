@@ -17,6 +17,7 @@ import * as brand from './lib/brand.js';
 import * as team from './lib/team.js';
 import * as automations from './lib/automations.js';
 import * as diagnose from './lib/diagnose.js';
+import * as backup from './lib/backup.js';
 import * as engines from './lib/engines.js';
 import * as local from './lib/local.js';
 import * as projects from './lib/projects.js';
@@ -163,7 +164,7 @@ async function api(req, res, url, user, token, preBody) {
 
   if (p === '/api/events' && m === 'GET') return events.attach(req, res, user.id);
   if (p === '/api/onboarding' && m === 'POST') {
-    prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; prof.onboarded = true;
+    prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; if (!prof.onboarded && prof.prefs.simple === undefined) prof.prefs.simple = true; /* new people start with the simple menu */ prof.onboarded = true;
     prof.setup = { done: (b.done || []).map(String).slice(0, 20), skipped: (b.skipped || []).map(String).slice(0, 20), finished: false, at: new Date().toISOString() }; store.save();
     if (b.perms) web.setPerms(user.id, b.perms);
     if (b.home) { const hr = home.setup(user.id, b.home); if (hr.error) return bad(res, hr.error); } return ok(res, { user: auth.publicUser(user) });
@@ -312,6 +313,14 @@ async function api(req, res, url, user, token, preBody) {
   // ---- the AI team on a project, and automations ----
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/team$/)) && m === 'GET') { r = team.forProject(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/diagnose' && m === 'POST') { if (!needAdmin()) return; return ok(res, b.full ? await diagnose.full(user.id) : await diagnose.run(user.id)); }
+  if (p === '/api/backups' && m === 'GET') { if (!needAdmin()) return; return ok(res, { backups: backup.list() }); }
+  if (p === '/api/backups' && m === 'POST') { if (!needAdmin()) return; return ok(res, backup.make('daily')); }
+  if (p === '/api/backups/restore' && m === 'POST') {
+    if (!needAdmin()) return; if (req.remote) return bad(res, 'Restore on the computer itself.');
+    r = backup.restore(b.file); if (r.error) return bad(res, r.error);
+    store.log(user.id, 'admin', 'Restored a backup: ' + b.file); ok(res, { ok: true, restarting: true });
+    setTimeout(() => { if (process.env.MILO_LAUNCHER === 'loop') process.exit(75); }, 800); return;
+  }
   if (p === '/api/diagnose/cleanup' && m === 'GET') { if (!needAdmin()) return; return ok(res, diagnose.cleanupPreview()); }
   if (p === '/api/diagnose/cleanup' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Clean up on the computer itself.'); const r2 = diagnose.cleanup(); store.log(user.id, 'admin', `Cleaned up ${r2.removed} leftover files (${r2.freed})`); return ok(res, r2); }
   if (p === '/api/team/all' && m === 'GET') { // every connected AI and how much room it has (Home's AI health box)
@@ -474,6 +483,11 @@ async function api(req, res, url, user, token, preBody) {
     db.settings.autoUpdate = { on: !!b.on, when: b.when === 'night' ? 'night' : 'free' }; store.save();
     store.log(user.id, 'settings', `Automatic updates ${b.on ? 'on' : 'off'}`); return ok(res, autoCfg());
   }
+  if (p === '/api/update/channel' && m === 'POST') {
+    if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can change this.' });
+    db.settings.updateChannel = b.channel === 'beta' ? 'beta' : 'stable'; store.save();
+    store.log(user.id, 'settings', `Update channel: ${db.settings.updateChannel}`); return ok(res, await updater.check());
+  }
   if (p === '/api/update/check' && m === 'POST') return ok(res, await updater.check());
   if (p === '/api/update/apply' && m === 'POST') {
     if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can update Milo.' });
@@ -513,7 +527,10 @@ async function api(req, res, url, user, token, preBody) {
   }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/handbook$/)) && m === 'POST') { r = projects.addTask(user.id, mm[1], { ...projects.HANDBOOK_TASK, engine: b.engine }); if (r.error) return bad(res, r.error); const rr = projects.runTask(user.id, mm[1], r.task.id); if (rr.error) return bad(res, rr.error); return ok(res); }
-  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/run$/)) && m === 'POST') { r = projects.runTask(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); return ok(res); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/run$/)) && m === 'POST') {
+    if (b.trust) { r = projects.trustTask(user.id, mm[1], mm[2]); if (r.error) return bad(res, r.error); }
+    r = projects.runTask(user.id, mm[1], mm[2]); if (r.needsOk) return send(res, 409, r); if (r.error) return bad(res, r.error); return ok(res);
+  }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/workflow\/run$/)) && m === 'POST') { r = projects.runWorkflow(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/workflow\/template$/)) && m === 'POST') { r = projects.applyTemplate(user.id, mm[1], b.template, b.engine); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)$/))) {
@@ -654,6 +671,22 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
   if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/relay' && m === 'POST') { // use your own relay, or go back to Milo's
+    if (!needAdmin()) return; if (req.remote) return bad(res, 'Change this on the computer itself.');
+    if (b.off) { relay.setOwn(null); store.log(user.id, 'phone', 'Back to Milo’s relay'); ok(res, { ok: true, restarting: process.env.MILO_LAUNCHER === 'loop' }); }
+    else {
+      const url = String(b.url || '').trim().replace(/\/+$/, ''); const key = String(b.key || '').trim();
+      if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) return bad(res, 'The project URL looks like https://abcd.supabase.co');
+      if (key.length < 20 || key.length > 400 || /\s/.test(key)) return bad(res, 'Paste the project’s publishable (anon) key.');
+      if (/service_role|sb_secret_/i.test(key) || (() => { try { return JSON.parse(Buffer.from(key.split('.')[1] || '', 'base64url').toString()).role === 'service_role'; } catch { return false; } })()) return bad(res, 'That’s the secret key. Use the publishable (anon) key instead: it’s the one that’s safe to share.');
+      const t = await relay.test(url, key); if (t.error) return bad(res, t.error);
+      if (b.testOnly) return ok(res, { ok: true });
+      relay.setOwn({ url, key }); store.log(user.id, 'phone', 'Switched to your own relay'); ok(res, { ok: true, restarting: process.env.MILO_LAUNCHER === 'loop' });
+    }
+    // Cowork listens on the relay too; restarting picks up the change everywhere.
+    if (process.env.MILO_LAUNCHER === 'loop') setTimeout(() => { store.saveNow(); process.exit(75); }, 800);
+    return;
+  }
   if (p === '/api/phone/reset' && m === 'POST') { if (!needAdmin()) return; relay.reset(); store.log(user.id, 'phone', 'Signed out all phones (new pairing code)'); return ok(res, relay.status()); }
   if (p === '/api/settings' && m === 'GET') return ok(res, { guard: db.settings.guard, features: db.settings.features, sysName: db.settings.sysName, dataDir: store.dataDir(), isAdmin: user.role === 'admin' });
   if (p === '/api/export' && m === 'GET') {
@@ -803,6 +836,7 @@ setInterval(() => { try { routines.tick(); } catch (e) { console.error(e); } }, 
 sync.startBackground();
 let listenTries = 0;
 server.listen(PORT, HOST, () => {
+  try { updater.trialStart(() => store.saveNow()); } catch {}
   const link = `http://localhost:${PORT}`;
   console.log(`\n  ${store.get().settings.sysName} is running at ${link}`);
   console.log(`  Your data is saved in: ${store.dataDir()}`);
@@ -812,8 +846,10 @@ server.listen(PORT, HOST, () => {
   // so "Quit Milo" (Start menu) can find this copy
   try { fs.writeFileSync(path.join(store.dataDir(), 'milo.pid'), String(process.pid)); } catch {}
 });
+updater.setDefaultChannel(feedback.isOwner() ? 'beta' : 'stable');
 updater.start();
 try { cowork.start(); } catch (e) { console.log('  Cowork: ' + e.message); }
+backup.start();
 // ---- Automatic updates (off unless turned on in Settings › Updates & system) ----
 // Milo only installs by itself when ALL of these are true, checked twice a few minutes apart:
 //   no AI run, chat reply, Pod build or computer scan is in progress; no routine is due in the next 20 minutes;

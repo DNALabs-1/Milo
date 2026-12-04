@@ -64,6 +64,17 @@ async function api0(path, opts = {}) {
   if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.data = j; e.status = r.status; throw e; }
   return j;
 }
+// Run a project step. A step someone else wrote (shared through Cowork) asks you to OK it first, showing
+// what it will tell the AI to do.
+async function runStep(pid, tid) {
+  try { await api(`/api/projects/${pid}/tasks/${tid}/run`, { method: 'POST' }); return true; }
+  catch (e) {
+    if (!(e.data && e.data.needsOk)) throw e;
+    let goal = ''; try { const pr = await api('/api/projects/' + pid); const t = pr.project.tasks.find((x) => x.id === tid); goal = t ? t.goal || '' : ''; } catch {}
+    if (!await confirmBox(`${e.message} What it tells the AI: “${goal.slice(0, 600) || '(nothing written)'}${goal.length > 600 ? '…' : ''}”`, { title: 'Check this step before it runs', yes: 'It’s fine, run it' })) return false;
+    await api(`/api/projects/${pid}/tasks/${tid}/run`, { method: 'POST', body: { trust: true } }); return true;
+  }
+}
 // Little notes in the top-right corner. They go away by themselves, or press × to close one straight away.
 function toast(text, ms = 5000) {
   const box = document.getElementById('toasts'); if (!box) return;
@@ -157,7 +168,7 @@ function a2hsShow() {
   if (document.getElementById('a2hs')) return;
   const share = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>';
   const plus = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
-  const pp = activePair(); const link = pp ? `${location.origin}/app/#pair=${pp.channel}.${pp.secret}` : '';
+  const pp = activePair(); const link = pp ? pairLink(pp) : '';
   document.body.insertAdjacentHTML('beforeend', `<div id="a2hs" class="a2hs" role="dialog" aria-label="Add Milo to your Home Screen"><div class="a2in">${orb(96)}<h2>Put Milo on your Home Screen</h2><p>It opens full screen like a real app, with no Safari bars.</p>
     <ol><li><span class="a2n">1</span><span>Tap <i>${share}</i> <b>Share</b> at the bottom of Safari</span></li><li><span class="a2n">2</span><span>Tap <i>${plus}</i> <b>Add to Home Screen</b>, then <b>Add</b></span></li><li><span class="a2n">3</span><span>${pp ? 'Tap <b>Copy pairing link</b> below, open Milo from its new icon, and paste it into the box' : 'Open Milo from its new icon and tap <b>Scan the QR code</b>'}</span></li></ol>
     ${pp ? '<button type="button" class="a2copy" id="a2hsCopy">Copy pairing link</button><span class="a2msg" id="a2hsMsg"></span>' : ''}
@@ -214,7 +225,7 @@ for (const ev of ['keydown', 'pointerdown']) document.addEventListener(ev, () =>
 async function updLoad() {
   UP.loaded = true;
   try { UP.s = await api('/api/update'); } catch { return; }
-  if (UP.s.updated && LS.get('updShown') !== UP.s.updated.to) { LS.set('updShown', UP.s.updated.to); orbAlert('done', UP.s.updated.rollback ? `Back on Milo ${UP.s.updated.to}.` : `Updated to Milo ${UP.s.updated.to}.`, '', 'updated:' + UP.s.updated.to); }
+  if (UP.s.updated && LS.get('updShown') !== UP.s.updated.to) { LS.set('updShown', UP.s.updated.to); orbAlert(UP.s.updated.auto ? 'alert' : 'done', UP.s.updated.auto ? `Milo ${UP.s.updated.from} didn’t start properly, so Milo went back to ${UP.s.updated.to} by itself. Nothing was lost.` : UP.s.updated.rollback ? `Back on Milo ${UP.s.updated.to}.` : `Updated to Milo ${UP.s.updated.to}.`, '', 'updated:' + UP.s.updated.to); }
   updPaint(); updAlert();
 }
 function updBanner() {
@@ -296,16 +307,23 @@ function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringi
   S_es.addEventListener('pull', (e) => { const d = JSON.parse(e.data); const el = document.getElementById('pull-' + d.model.replace(/[^\w]/g, '_')); if (el) el.textContent = d.error ? 'Error: ' + d.error : d.done ? 'Installed.' : `${d.status}${d.pct != null ? ' · ' + d.pct + '%' : ''}`; if (d.done && !d.error && !ST.job) { toast(d.model + ' installed.'); softRefresh(); } });
 }
 // ---------- phone web app: pairing and connection ----------
+// A pairing link: pair=<channel>.<secret>, plus .r<relay> when that computer uses its own relay.
+function parsePair(text) {
+  const m = /pair=([0-9a-f]{32})\.([A-Za-z0-9_-]{40,}?)(?:\.r([A-Za-z0-9_-]+))?(?![A-Za-z0-9_-])/.exec(String(text || '')); if (!m) return null;
+  let relay = null; if (m[3]) { try { const [u, k] = JSON.parse(atob(m[3].replace(/-/g, '+').replace(/_/g, '/'))); if (/^https:\/\/[\w.-]+(:\d+)?$/.test(u) && typeof k === 'string') relay = { url: u, key: k }; } catch {} }
+  return { channel: m[1], secret: m[2], relay, tag: m[3] || '' };
+}
+const pairLink = (pp) => `${location.origin}/app/#pair=${pp.channel}.${pp.secret}${pp.tag ? '.r' + pp.tag : ''}`;
 async function remoteBoot() {
-  const m = /pair=([0-9a-f]{32})\.([A-Za-z0-9_-]{40,})/.exec(location.hash);
+  const m = parsePair(location.hash);
   const old = LS.get('pair'); if (old && !LS.get('pairs')) { LS.set('pairs', [{ ...old, name: 'My computer' }]); LS.set('active', old.channel); const t = LS.get('token'); if (t) LS.set('token.' + old.channel, t); LS.set('pair', null); }
-  if (m) { const ps = pairs().filter((p) => p.channel !== m[1]); ps.push({ channel: m[1], secret: m[2], name: 'Computer ' + (ps.length + 1) }); LS.set('pairs', ps); LS.set('active', m[1]); LS.set('token.' + m[1], null); history.replaceState(null, '', location.pathname + '#/'); }
+  if (m) { const ps = pairs().filter((p) => p.channel !== m.channel); ps.push({ channel: m.channel, secret: m.secret, relay: m.relay, tag: m.tag, name: 'Computer ' + (ps.length + 1) }); LS.set('pairs', ps); LS.set('active', m.channel); LS.set('token.' + m.channel, null); history.replaceState(null, '', location.pathname + '#/'); }
   const pair = activePair();
   if (!pair) { pairScreen(); return false; }
   let dev = LS.get('device'); if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set('device', dev); }
   const ua = navigator.userAgent; const devName = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Mac/.test(ua) ? 'Mac browser' : /Windows/.test(ua) ? 'Windows browser' : 'Browser';
   if (RL) RL.close();
-  RL = new Relay({ url: window.MILO_RELAY.url, key: window.MILO_RELAY.key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName });
+  RL = new Relay({ url: (pair.relay || window.MILO_RELAY).url, key: (pair.relay || window.MILO_RELAY).key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName });
   RL.onEvent((msg) => { if (!S.user || (msg.uid && msg.uid !== S.user.id)) return; onEvent(msg.type, msg.data); });
   RL.onStatus((on) => { const b = document.getElementById('linkdot'); if (b) b.className = on ? 'linkdot on' : 'linkdot'; if (on && S.wasOffline) { S.wasOffline = false; render(true); } if (!on) S.wasOffline = true; });
   $app.innerHTML = `<section class="landing bootscr">${orb(180)}<span class="mono" style="color:var(--a);letter-spacing:.2em">CONNECTING TO YOUR COMPUTER<span class="caret">_</span></span></section>`;
@@ -327,9 +345,9 @@ function pairScreen() {
 // Pair from inside the app. Needed on iPhone: an app added to the Home Screen keeps its own storage, separate
 // from Safari, so a pairing made in Safari doesn't come with it. This scans the computer's QR code right here.
 function pairFrom(text) {
-  const m = /pair=([0-9a-f]{32})\.([A-Za-z0-9_-]{40,})/.exec(String(text || ''));
+  const m = parsePair(text);
   if (!m) { toast('That isn’t a Milo pairing code. Use the QR code in Settings › Phone on your computer.'); return false; }
-  location.hash = 'pair=' + m[1] + '.' + m[2]; if (RL) { RL.close(); RL = null; } S.user = null; boot(); return true;
+  location.hash = 'pair=' + m.channel + '.' + m.secret + (m.tag ? '.r' + m.tag : ''); if (RL) { RL.close(); RL = null; } S.user = null; boot(); return true;
 }
 async function pairScan() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This phone won’t share its camera here. Paste the pairing link instead.'); return; }
@@ -496,6 +514,9 @@ function charHtml(size, pref) {
   return M.has(c.id) ? `<span class="chwrap" style="width:${Math.round(size * 1.45)}px;height:${Math.round(size * 1.45)}px;margin:${-Math.round(size * 0.22)}px">${M.svg(c.id)}</span>` : orb(size, 'mini');
 }
 const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['pods', 'Pods'], ['cowork', 'Cowork'], ['brains', 'Brains'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
+// Simple mode: new people see just the four things they need first. Everything else is one press away.
+const SIMPLE_NAV = ['home', 'chats', 'projects', 'automations'];
+const isSimple = () => !!(S.user && S.user.prefs && S.user.prefs.simple);
 const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];
 const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', pods: 'Pods', cowork: 'Cowork', brains: 'Brains', tool: 'Pods', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
 ICON.pods = 'M12 2l8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 4.5 8-4.5M12 11v9';
@@ -523,7 +544,8 @@ function ctxHtml(view) {
 function shell(view, inner) {
   const cur = view === 'tool' ? 'pods' : view === 'project' ? ((SB.projects.find((x) => x.id === route()[1]) || {}).kind === 'automation' ? 'automations' : 'projects') : view === 'run' ? 'workers' : view;
   const col = SB.collapsed && !REMOTE;
-  const more = NAV_MORE(); const moreOpen = SB.more == null ? more.some(([k]) => k === cur) : !!SB.more;
+  const simple = isSimple();
+  const more = simple ? [] : NAV_MORE(); const moreOpen = SB.more == null ? more.some(([k]) => k === cur) : !!SB.more;
   const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
   const nl = ([k, l], cls = '') => `<a href="#/${k}" class="${cur === k ? 'on' : ''}${cls}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${k === 'minis' ? `<span class="navorb" aria-hidden="true">${orb(18, 'mini', true)}</span>` : svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`;
   const desk = !!(window.miloDesktop && window.miloDesktop.newTab);
@@ -531,8 +553,8 @@ function shell(view, inner) {
 <nav class="side pn" aria-label="Main" id="sideNav">
   <div class="brand">${brandOrbHtml(col)}<div class="brandtx"><div class="name">${h(sysName())}</div><div class="mono small" style="color:var(--mut);font-size:10px;letter-spacing:.14em">${S.meta && S.meta.owner && S.user.role === 'admin' ? 'OWNER' : 'YOUR AI'}</div></div><button type="button" class="sbtog" data-act="side-toggle" aria-label="${col ? 'Expand the sidebar' : 'Hide the sidebar'}" title="${col ? 'Expand sidebar' : 'Hide sidebar'}">${svg('M4 4h16v16H4zM9 4v16' + (col ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'))}</button></div>
   <div class="sbnew"><button type="button" data-act="chat-new" class="btn sm sbchat" title="New chat">${svg('M12 5v14M5 12h14')}<span>New chat</span></button><a href="#/projects/new" class="btn2 sm sbproj" title="New project" aria-label="New project">${svg(ICON.projects)}<span class="pl">Project</span></a></div>
-  <div class="navlist">${NAV_MAIN.map((x) => nl(x)).join('')}
-    ${moreOpen ? '' : `<button type="button" class="nmorebtn" data-act="side-more" aria-expanded="false" title="More">${svg('M6 9l6 6 6-6')}<span>More</span></button>`}
+  <div class="navlist">${(simple ? NAV_MAIN.filter(([k]) => SIMPLE_NAV.includes(k) || k === cur) : NAV_MAIN).map((x) => nl(x)).join('')}
+    ${simple ? `<button type="button" class="nmorebtn" data-act="simple-off" title="Show all of Milo’s features">${svg('M12 5v14M5 12h14')}<span>Show all features</span></button>` : moreOpen ? '' : `<button type="button" class="nmorebtn" data-act="side-more" aria-expanded="false" title="More">${svg('M6 9l6 6 6-6')}<span>More</span></button>`}
     ${more.map((x) => nl(x, ' nmore' + (moreOpen ? ' show' : ''))).join('')}${moreOpen ? `<button type="button" class="nmorebtn open" data-act="side-more" aria-expanded="true" title="Less">${svg('M6 15l6-6 6 6')}<span>Less</span></button>` : ''}${nl(['settings', 'Settings'], ' nset')}</div>
   <div class="sbboards"><span class="navsec lb sbhead">BOARDS<button type="button" class="sbadd" data-act="tab-new" title="New board" aria-label="New board">${svg('M12 5v14M5 12h14')}</button></span>
     ${(S.boards || []).map((b) => `<a href="#/tab/${b.id}" class="mytab${view === 'tab' && route()[1] === b.id ? ' on' : ''}" title="${h(b.name)}"><span class="tabico" aria-hidden="true">${h(b.icon)}</span><span>${h(b.name)}</span></a>`).join('')}${(S.boards || []).length ? '' : '<a href="#" data-act="tab-new" class="mytab add" title="New board"><span class="tabico" aria-hidden="true">+</span><span>New board</span></a>'}</div>
@@ -2246,6 +2268,35 @@ async function vPods() {
     <div class="podthumb">${t.status === 'ready' && !REMOTE ? `<iframe tabindex="-1" loading="lazy" sandbox="allow-scripts" src="/api/studio/tools/${t.id}/page?v=${encodeURIComponent(t.updatedAt || '')}" title=""></iframe>` : `<span class="podph">${h(t.icon)}</span>`}</div>
     <div class="podmeta"><b>${h(t.icon)} ${h(t.name)}</b><span class="muted small">${t.status === 'building' ? '<span class="spin"></span> Building…' : t.status === 'failed' ? 'Didn’t build. Open to try again.' : (t.engine ? 'Built by ' + h(t.engine) : 'Ready')}</span></div></a>`).join('')}</div></section>` : `<div class="empty"><span class="muted">Your Pods show up here. Pick a kind above and describe it in a sentence.</span></div>`}`;
 }
+// ---------- Settings › Admin › Backups ----------
+// Things only a real computer or phone can prove. Tick each one as you try it; anything that doesn't work
+// gets a note, so it can be fixed.
+const DEV_CHECKS = [
+  ['walk', 'Desktop character walks and perches', 'Settings › Orb › Roaming: try Walk, then Perch. It should stroll along the bottom of the screen and sit on top of windows.'],
+  ['resize', 'Desktop character resizes', 'Open the orb panel, press the resize button, drag the corner. The desktop one should grow and shrink too.'],
+  ['icon', 'Windows icon looks right', 'Check the taskbar, Start menu and desktop shortcut.'],
+  ['faceid', 'Face ID on the phone app', 'Settings on the phone › Your Milos & lock: turn on Face ID, close the app, open it again.'],
+  ['cowork', 'Cowork between two computers', 'Add a friend with their Milo code, share a project, and have them open it.'],
+  ['chars', 'Drawing your own character', 'Settings › Orb › Make your own: describe one (try adding a photo).'],
+  ['hey', '“Hey Milo”', 'Turn it on in Setup or Settings › Voice, then say “Hey Milo” and ask something.'],
+  ['talk', 'Talk mode from the phone', 'On the phone, press the orb and talk. The computer should answer.'],
+  ['update', 'Updating', 'When the next version comes, update and check Milo comes back on its own.']
+];
+function devCheckPanel() {
+  const st = (S.user.prefs || {}).devCheck || {}; const done = DEV_CHECKS.filter(([k]) => st[k]).length;
+  return `<section class="pn col" style="gap:10px"><div class="spread"><span class="lb">TRY ON REAL DEVICES</span><span class="mono small" style="color:var(--mut)">${done} of ${DEV_CHECKS.length} checked</span></div>
+  <span class="muted small">These can only be proven on your own computer and phone. Try each one and mark it.</span>
+  ${DEV_CHECKS.map(([k, title, how]) => { const x = st[k]; return `<div class="dcrow"><span style="flex:1"><b>${h(title)}</b> ${x ? (x.ok ? '<span class="okc small">✓ works</span>' : '<span class="small" style="color:var(--red,#e5484d)">✗ doesn’t work</span>') : ''}<br><span class="muted small">${h(how)}</span>${x && !x.ok && x.note ? `<br><span class="small">Your note: ${h(x.note)}</span>` : ''}</span>
+    <span class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn2 sm" data-act="dc-mark" data-k="${k}" data-v="1" aria-pressed="${!!(x && x.ok)}">Works</button><button class="btn2 sm" data-act="dc-mark" data-k="${k}" data-v="0" aria-pressed="${!!(x && !x.ok)}">Doesn’t</button></span></div>`; }).join('')}</section>`;
+}
+async function backupPanel() {
+  if (REMOTE) return '';
+  const { backups } = await api('/api/backups').catch(() => ({ backups: [] }));
+  const fmt = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+  return `<section class="pn col" style="gap:12px"><div class="spread" style="gap:10px;flex-wrap:wrap"><span><span class="lb">BACKUPS</span><br><span class="muted small">Every day Milo saves a copy of your projects, chats, settings and keys on this computer, and keeps the last 7 days. Restoring saves how things are now first, so you can undo it.</span></span><button class="btn2" data-act="bk-now">Back up now</button></div>
+    ${backups.length ? `<div class="col" style="gap:6px">${backups.map((b) => `<div class="spread bkrow"><span><b>${h(new Date(b.at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</b> <span class="muted small">${fmt(b.size)}${b.kind === 'before-restore' ? ' · saved just before a restore' : ''}</span></span><button class="btn2 sm" data-act="bk-restore" data-v="${h(b.file)}">Restore</button></div>`).join('')}</div>` : '<span class="muted small">The first backup is made a minute after Milo starts.</span>'}</section>`;
+}
+
 // ---------- Settings › Admin › Diagnostic: a full check of Milo itself ----------
 const DG_ICON = { ok: '✓', warn: '!', bad: '✕' };
 const DG_FIX = { 'settings/engines': 'Engines', 'settings/connections': 'Connections', 'settings/files': 'Files & folders', 'settings/phone': 'Phone', 'settings/local': 'Local models', 'settings/problems': 'Problems', 'settings/admin': 'Updates', workers: 'Workers', automations: 'Automations', chats: 'Chats', brains: 'Brains', update: 'Update Milo', cleanup: 'Clean up' };
@@ -2708,7 +2759,8 @@ async function vSettings(tab, bodyOnly) {
     const cur = (S.user.prefs || {}).theme || S.meta.theme;
     const pr2 = S.user.prefs || {}; const look = pr2.look || 'milo', mode = pr2.mode || 'day';
     const lookCard = (k, title, sub, prev) => `<button class="card" data-act="look" data-v="${k}" aria-pressed="${look === k}" style="text-align:left;color:var(--ink);gap:10px;${look === k ? 'border:2px solid var(--ink)' : ''}">${prev}<b>${title}</b><span class="muted small">${sub}</span></button>`;
-    body = `<section class="pn col"><span class="lb">STYLE</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">
+    body = `<section class="pn col"><div class="spread" style="gap:12px;flex-wrap:nowrap;align-items:center"><span><b>Simple menu</b><br><span class="muted small">Show only Home, Chats, Projects and Automations in the menu. Everything else still works; it’s just out of the way.</span></span>${sw(isSimple(), 'data-act="simple-toggle" aria-label="Simple menu"')}</div></section>
+    <section class="pn col"><span class="lb">STYLE</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">
       ${lookCard('milo', 'Milo', 'The sci-fi operator look: glowing orb, grid and HUD.', '<span style="display:block;height:78px;border-radius:10px;background:#04080B;background-image:linear-gradient(rgba(92,255,224,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(92,255,224,.08) 1px,transparent 1px);background-size:14px 14px;position:relative"><span style="position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#F2FFFC,#5CFFE0 40%,#0b3a35);box-shadow:0 0 18px #5CFFE0"></span></span>')}
       ${lookCard('classic', 'Classic', 'Clean and simple, like ChatGPT and Claude. Day or night.', '<span style="display:flex;height:78px;border-radius:10px;overflow:hidden;border:1px solid #e5e5e5"><span style="width:30%;background:#f4f4f4"></span><span style="flex:1;background:#fff;display:flex;flex-direction:column;gap:6px;padding:10px"><i style="height:8px;width:70%;border-radius:4px;background:#e9e9e9"></i><i style="height:8px;width:50%;border-radius:4px;background:#e9e9e9;align-self:flex-end"></i><i style="margin-top:auto;height:14px;border-radius:8px;border:1px solid #e5e5e5"></i></span></span>')}</div>
       ${look === 'classic' ? `<span class="lb" style="margin-top:6px">MODE</span><div class="tabs">${[['day', '☀ Day'], ['night', '☾ Night'], ['auto', 'Match my computer']].map(([k, l]) => `<button class="chip${mode === k ? ' on' : ''}" data-act="look-mode" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</section>
@@ -2767,7 +2819,7 @@ async function vSettings(tab, bodyOnly) {
     body = await vPhone();
   } else if (tab === 'admin' && admin) {
     body = `<section class="pn col" style="gap:12px"><span class="lb">SETUP AND WALKTHROUGH</span><span class="muted small">See exactly what a new person sees, or finish setting Milo up yourself. Nothing you’ve already set up is lost: each step shows what’s done, and you can skip anything.</span>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><a href="#/setup/welcome" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">${svg('M5 12l4 4L19 6')} Run setup</a><button class="btn2" data-act="run-tour">${svg('M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z')} Run walkthrough</button><button class="btn2" data-act="run-tour-settings">Settings walkthrough</button></div></section>` + diagPanel() + await vAdmin();
+      <div class="row" style="gap:8px;flex-wrap:wrap"><a href="#/setup/welcome" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">${svg('M5 12l4 4L19 6')} Run setup</a><button class="btn2" data-act="run-tour">${svg('M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z')} Run walkthrough</button><button class="btn2" data-act="run-tour-settings">Settings walkthrough</button></div></section>` + diagPanel() + await backupPanel() + devCheckPanel() + await vAdmin();
   }
   const ASKS = { connectors: ['What kind of connector are you looking for?', 'e.g. “something that reads my QuickBooks” or “post to Instagram”'], repos: ['What kind of repo are you looking for?', 'e.g. “an open-source CRM I can run myself” or “a video editing tool”'] };
   if (ASKS[tab]) body = `<form class="askbar" data-form="askbar" data-ctx="${tab}" autocomplete="off">${orb(34, 'mini')}<span class="askq"><b>${ASKS[tab][0]}</b><input name="text" class="inp" placeholder="${h(ASKS[tab][1])}" aria-label="${h(ASKS[tab][0])}"></span><button class="btn">Ask Milo</button></form>` + body;
@@ -2786,6 +2838,7 @@ async function vAdmin() {
     <span class="row" style="gap:8px">${u.latest ? '<button class="btn sm" data-act="upd-go">Update now</button>' : ''}<button class="btn2 sm" data-act="upd-check">Check now</button><button class="btn2 sm" data-act="upd-back" title="Put back the version you had before the last update">Go back a version</button></span></div>
     ${u.latest && u.notes && u.notes.length ? updNotesHtml(u) : ''}
     <div class="spread" style="gap:12px;border-top:1px solid var(--line);padding-top:10px;flex-wrap:nowrap;align-items:center"><span style="flex:1"><b>Update automatically?</b><br><span class="muted small">Milo installs new versions by itself, but only when nothing is running, no routine is about to start, and you haven’t used Milo for 15 minutes. If it can’t tell, it waits.</span></span>${sw(!!(u.auto && u.auto.on), `data-act="upd-auto" data-v="${u.auto && u.auto.on ? 0 : 1}" aria-label="Update automatically"`)}</div>
+    <div class="row" style="gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:10px"><span style="flex:1"><b>Get new versions</b><br><span class="muted small">${u.channel === 'beta' ? 'As soon as they’re out. You try them first.' : 'About 6 hours after they’re out, once they’ve been tried.'}${u.soon ? ` Milo ${h(u.soon)} is out and reaches you soon.` : ''}</span></span><select class="inp" style="width:auto" data-change="upd-channel" aria-label="When to get new versions"><option value="stable" ${u.channel !== 'beta' ? 'selected' : ''}>After they’ve been tried</option><option value="beta" ${u.channel === 'beta' ? 'selected' : ''}>Right away (early)</option></select></div>
     ${u.auto && u.auto.on ? `<div class="row" style="gap:8px;align-items:center"><span class="small">When</span><select class="inp" style="width:auto" data-change="upd-auto-when" aria-label="When to update"><option value="free" ${u.auto.when !== 'night' ? 'selected' : ''}>Whenever Milo is free</option><option value="night" ${u.auto.when === 'night' ? 'selected' : ''}>Only overnight (1–6 am)</option></select>${u.latest && u.auto.waitingFor && u.auto.waitingFor.length ? `<span class="muted small">Milo ${h(u.latest)} is waiting: ${h(u.auto.waitingFor.join(', '))}.</span>` : ''}</div>` : ''}
     <span class="muted small">${u.auto && u.auto.on ? 'Every update is checked against its fingerprint and your current version is backed up first, so “Go back a version” can undo it.' : 'Milo checks for updates every 30 minutes and asks before installing.'} Updates only replace Milo’s own app files.</span></section>`;
   const ig = await api('/api/integrity').catch(() => ({ status: 'unchecked' }));
@@ -2936,6 +2989,22 @@ function filterRepos() {
 document.addEventListener('input', (ev) => { if (ev.target.dataset && ev.target.dataset.input === 'repo-search') filterRepos(); });
 
 // ---------- phone access (computer only) ----------
+// Your own relay: the phone link and Cowork go through a free Supabase project of your own instead of
+// Milo's shared one. Same encryption either way; this just means you don't share anyone's limits.
+function relayBox(st) {
+  const r = st.relay || {};
+  return `<section class="pn col" style="max-width:860px;gap:10px"><span class="lb">RELAY</span>
+  <div class="spread" style="gap:12px;flex-wrap:nowrap;align-items:center"><span><b>${r.own ? 'Using your own relay' : 'Using Milo’s relay'}</b><br><span class="muted small">${r.own ? h(r.url.replace(/^https:\/\//, '')) + ' · your phone and Cowork go through it.' : 'The relay passes sealed messages between your computer, your phone and your Cowork Crew. It can’t read them. Milo’s shared one is fine for most people; your own one means nobody else’s use can slow yours.'}</span></span>
+  ${r.own ? '<button class="btn2 sm" style="white-space:nowrap;flex:none" data-act="relay-off">Go back to Milo’s</button>' : '<button class="btn2 sm" style="white-space:nowrap;flex:none" data-act="relay-show">Use my own</button>'}</div>
+  <div id="relayForm" hidden><ol class="small muted" style="margin:0 0 8px;padding-left:18px;line-height:1.7"><li>Make a free account at <b>supabase.com</b> and create a new project (the free plan is enough).</li><li>In the project, open <b>Project Settings › API</b> (or <b>API Keys</b>).</li><li>Copy the <b>Project URL</b> and the <b>publishable</b> key (also called “anon”). Never the secret one.</li><li>Paste them here and press <b>Test and switch</b>. Milo restarts, then pair your phone again with the new QR code.</li></ol>
+  <form class="col" data-form="relay-own" style="gap:8px" autocomplete="off"><input class="inp" name="url" placeholder="https://abcd.supabase.co" aria-label="Project URL" required><input class="inp mono" name="key" placeholder="sb_publishable_… or eyJ…" aria-label="Publishable key" required>
+  <div class="row" style="gap:8px"><button class="btn sm">Test and switch</button><button type="button" class="btn2 sm" data-act="relay-test">Just test it</button></div><div class="err" id="relayErr"></div></form>
+  <span class="muted small">Friends in your Cowork Crew keep working: your new Milo code includes where to find you, and Milo still listens on its own relay for anyone with your old code.</span></div></section>`;
+}
+function relayAfter(r) {
+  if (r.restarting) { toast('Switched. Milo is restarting; then pair your phone again with the new QR code.', 9000); setTimeout(updWaitBack, 2500); }
+  else { toast('Switched. Quit and open Milo again to finish, then pair your phone again.', 12000); render(true); }
+}
 async function vPhone() {
   const st = await api('/api/phone');
   let qr = '';
@@ -2951,7 +3020,7 @@ async function vPhone() {
   <span class="muted small">Treat this link like a key: anyone with it reaches your sign-in screen (they still need your password).</span>
   <span class="lb" style="margin-top:8px">PAIRED DEVICES</span>${st.devices.length ? st.devices.map((x) => `<div class="spread small"><span>${h(x.name)}</span><span class="mono" style="color:var(--mut)">last seen ${ago(x.lastSeen)}</span></div>`).join('') : '<span class="muted small">None yet.</span>'}
   <div><button class="btn-danger" data-act="phone-reset">Sign out all phones</button></div></section></div>
-  <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}${alHtml}`;
+  <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}${alHtml}${relayBox(st)}`;
 }
 
 // ---------- help ----------
@@ -2989,6 +3058,7 @@ document.addEventListener('submit', async (ev) => {
   if (kind === 'pair-paste') { pairFrom(v.link); return; }
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   if (kind === 'char-redo') { try { toast('Redrawing… this takes about a minute.'); closeModal(); await api(`/api/characters/${f.dataset.id}/redo`, { method: 'POST', body: { change: v.change } }); delete CHAR.svg[f.dataset.id]; delete CHAR.loading[f.dataset.id]; helperDraw(); toast('Redrawn. The desktop orb updates within a minute.'); render(true); } catch (e) { fail(e); } finally { if (btn && document.body.contains(btn)) btn.disabled = false; } return; }
+  if (kind === 'relay-own') { const e = document.getElementById('relayErr'); e.textContent = 'Testing…'; try { const r = await api('/api/relay', { method: 'POST', body: { url: v.url, key: v.key } }); e.textContent = ''; relayAfter(r); } catch (x) { e.textContent = x.message; } finally { if (btn && document.body.contains(btn)) btn.disabled = false; } return; }
   if (kind === 'char-make') { try { toast('Drawing it… this takes about a minute.'); const r = await api('/api/characters', { method: 'POST', body: { name: v.name, describe: v.describe, image: S.charImg || '' } }); S.charImg = ''; const pr = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: { id: r.character.id, custom: true } } } }); S.user = pr.user; helperDraw(); toast(`${r.character.name} is ready, and Milo is wearing it now.`); render(true); } catch (e) { fail(e); } finally { if (btn && document.body.contains(btn)) btn.disabled = false; } return; }
   if (kind.startsWith('cw-') || kind.startsWith('brain-')) { try {
     if (kind === 'cw-friend') { await api('/api/cowork/friends', { method: 'POST', body: { code: v.code } }); toast('Request sent. They’re in your Crew once they accept.'); render(true); }
@@ -3077,7 +3147,7 @@ document.addEventListener('submit', async (ev) => {
       const deps = fd.getAll('dep');
       const runNow = ev.submitter && ev.submitter.value === 'run';
       const r = await api(`/api/projects/${f.dataset.id}/tasks`, { method: 'POST', body: { title: v.title, engine: v.engine, goal: v.goal, inputs: v.inputs, outputs: v.outputs, checks: v.checks, dependsOn: deps, pilot: !!v.pilot, control: !!v.control } });
-      if (runNow && !deps.length) { try { await api(`/api/projects/${f.dataset.id}/tasks/${r.task.id}/run`, { method: 'POST' }); toast(`${r.task.id} started.`); } catch (e) { toast(e.message); } }
+      if (runNow && !deps.length) { try { if (await runStep(f.dataset.id, r.task.id)) toast(`${r.task.id} started.`); } catch (e) { toast(e.message); } }
       else toast(deps.length ? `${r.task.id} added. It starts when ${deps.join(', ')} hand off.` : `${r.task.id} added to the board.`);
       render();
     } else if (kind === 'profile') {
@@ -3157,7 +3227,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'sg-mark') { await api('/api/suggestions/' + d.id, { method: 'POST', body: { status: d.v } }); render(true); }
     else if (a === 'sg-chat') { const t = b.closest('section').querySelector('span[style*="pre-wrap"]'); const eng = await engineChoices(); const engine = newEngine(eng); if (!engine) { toast('Connect an AI first.'); return; } const r = await api('/api/chats', { method: 'POST', body: { engine, text: 'A Milo user sent this suggestion. Help me think it through: is it worth doing, how hard is it, and how would we build it?\n\n' + (t ? t.textContent : '') } }); go('chats/' + r.id); }
     else if (a === 'pb-fix') fixWithMilo(d.id);
-    else if (a === 'pb-retry') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); await api('/api/problems/' + d.id, { method: 'POST', body: { status: 'fixed' } }); toast('Started again. If it fails, it comes back here.'); render(true); }
+    else if (a === 'pb-retry') { if (!await runStep(d.p, d.t)) return; await api('/api/problems/' + d.id, { method: 'POST', body: { status: 'fixed' } }); toast('Started again. If it fails, it comes back here.'); render(true); }
     else if (a === 'pb-set') { await api('/api/problems/' + d.id, { method: 'POST', body: { status: d.v } }); await sideRefresh(); render(true); }
     else if (a === 'pb-clear') { await api('/api/problems/clear', { method: 'POST' }); render(true); }
     else if (a === 'cam-open') camOpen();
@@ -3221,6 +3291,11 @@ document.addEventListener('click', async (ev) => {
         <span class="muted small">Your key is locked on this computer and only used when you pick ${h(d.n)}.</span>
         <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Connect</button></div></form>`);
     }
+    else if (a === 'dc-mark') { const ok = d.v === '1'; let note = ''; if (!ok) { note = await textBox('What went wrong?', 'A few words is fine, like “it doesn’t move” or “the icon is blank”.'); if (note === null) return; } const cur = { ...((S.user.prefs || {}).devCheck || {}) }; const k = d.k; if (cur[k] && cur[k].ok === ok && ok) delete cur[k]; else cur[k] = { ok, note: note.slice(0, 300), at: new Date().toISOString() }; const r = await api('/api/profile', { method: 'POST', body: { prefs: { devCheck: cur } } }); S.user = r.user; render(true); }
+    else if (a === 'relay-show') { const f = document.getElementById('relayForm'); if (f) { f.hidden = false; const i = f.querySelector('input'); if (i) i.focus(); } }
+    else if (a === 'relay-test') { const f = b.closest('form'); const e = document.getElementById('relayErr'); e.textContent = 'Testing…'; try { await api('/api/relay', { method: 'POST', body: { url: f.url.value, key: f.key.value, testOnly: true } }); e.textContent = ''; toast('It works. Press “Test and switch” to use it.'); } catch (x) { e.textContent = x.message; } }
+    else if (a === 'relay-off') { if (!await confirmBox('Go back to Milo’s relay? Milo restarts, and you pair your phone again.')) return; try { const r = await api('/api/relay', { method: 'POST', body: { off: true } }); relayAfter(r); } catch (e) { toast(e.message); } }
+    else if (a === 'simple-off' || a === 'simple-on' || a === 'simple-toggle') { const on = a === 'simple-toggle' ? !isSimple() : a === 'simple-on'; const r = await api('/api/profile', { method: 'POST', body: { prefs: { simple: on } } }); S.user = r.user; toast(on ? 'Simple menu on. Turn it off in Settings › Appearance.' : 'All features are in the menu now. Switch back in Settings › Appearance.'); render(true); }
     else if (a === 'brief-off' || a === 'brief-home') { const on = a === 'brief-home' ? b.checked : false; const r = await api('/api/profile', { method: 'POST', body: { prefs: { homeBrief: on } } }); S.user = r.user; if (a === 'brief-off') toast('Morning brief is off. Turn it back on in Settings › Notifications.'); render(true); }
     else if (a === 'dev-nick') { const n = await askText('Nickname for this device', d.v); if (n === null) return; await api('/api/devices/nickname', { method: 'POST', body: { key: d.k, name: n } }); toast(n.trim() ? 'Renamed.' : 'Nickname removed.'); render(true); }
     else if (a === 'mem-ask') { await api('/api/memory/ask', { method: 'POST', body: { id: d.id, yes: d.v === '1' } }); toast(d.v === '1' ? 'Memory updated.' : 'Kept it as it was.'); render(true); }
@@ -3286,7 +3361,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'brain-suggest') { const el = document.getElementById('brSug'); b.disabled = true; el.innerHTML = '<div class="muted small"><span class="spin"></span> Milo is searching the web for free sources. This takes a minute…</div>';
       try { const r = await api(`/api/brains/${d.id}/suggest`, { method: 'POST', body: {} }); S.brSug = r.list; el.innerHTML = `<div class="col" style="gap:6px;margin-top:8px">${r.list.map((x, i) => `<div class="spread" style="gap:10px"><span style="min-width:0"><b>${h(x.title || x.ref)}</b><br><span class="muted small">${h(x.why || '')} · <span class="mono">${h(x.ref)}</span></span></span><button class="btn2 sm" data-act="brain-sug-add" data-id="${d.id}" data-v="${i}">Add</button></div>`).join('')}</div>`; } catch (e) { el.innerHTML = `<div class="err small">${h(e.message)}</div>`; } finally { b.disabled = false; } }
     else if (a === 'brain-sug-add') { const x = (S.brSug || [])[+d.v]; if (!x) return; b.disabled = true; await api(`/api/brains/${d.id}/sources`, { method: 'POST', body: { type: x.type, ref: x.ref, pages: 30 } }); b.textContent = 'Adding…'; toast('Adding it. You can keep using Milo.'); }
-    else if (a === 'copy-pair') { const pp = pairs().find((x) => x.channel === (d.v || (activePair() || {}).channel)); if (!pp) return; const link = `${location.origin}/app/#pair=${pp.channel}.${pp.secret}`; try { await navigator.clipboard.writeText(link); toast('Pairing link copied. Open Milo from your Home Screen and paste it into “Or paste the pairing link”. Keep it private: it lets a phone reach this computer (it still needs your password).', 9000); } catch { prompt('Copy this link:', link); } }
+    else if (a === 'copy-pair') { const pp = pairs().find((x) => x.channel === (d.v || (activePair() || {}).channel)); if (!pp) return; const link = pairLink(pp); try { await navigator.clipboard.writeText(link); toast('Pairing link copied. Open Milo from your Home Screen and paste it into “Or paste the pairing link”. Keep it private: it lets a phone reach this computer (it still needs your password).', 9000); } catch { prompt('Copy this link:', link); } }
     else if (a === 'unpair') { if (!await confirmBox('Forget this computer on this device? You\u2019ll need to scan its QR code again.')) return; const cur = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== cur)); LS.set('token.' + cur, null); LS.set('active', (pairs()[0] || {}).channel || null); if (RL) RL.close(); RL = null; S.user = null; location.hash = '/'; boot(); }
     else if (a === 'forget-pc') { if (!await confirmBox('Forget this Milo on this phone? To use it again you’ll scan its QR code.')) return; const was = (activePair() || {}).channel; LS.set('pairs', pairs().filter((p) => p.channel !== d.v)); LS.set('token.' + d.v, null); if (was === d.v) { const nx = pairs()[0]; LS.set('active', nx ? nx.channel : null); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); } else render(true); }
     else if (a === 'lock-toggle') { if (b.checked) { const ok = await lockSetup(); b.checked = ok; } else { LS.set('lock', null); toast('Face ID lock is off.'); } }
@@ -3328,6 +3403,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tour-back') tourGo(S.tour - 1);
     else if (a === 'tour-skip') tourGo(99);
     else if (a === 'tour-start') tourStart('app');
+    else if (a === 'bk-now') { await api('/api/backups', { method: 'POST' }); toast('Backed up.'); render(true); }
+    else if (a === 'bk-restore') { if (!await confirmBox('Put Milo back the way it was at that time? Projects, chats and settings return to that point; anything newer is set aside in a backup first, so you can undo this. Milo restarts, and you may need to sign in again.')) return; await api('/api/backups/restore', { method: 'POST', body: { file: d.v } }); toast('Restored. Milo is restarting…'); setTimeout(() => location.reload(), 6000); }
     else if (a === 'diag-run') { S.diagBusy = true; render(true); try { S.diag = await api('/api/diagnose', { method: 'POST', body: { full: true } }); } catch (e) { S.diag = { error: e.message }; } S.diagBusy = false; render(true); }
     else if (a === 'diag-fix') { const v = d.v; if (v === 'update') updStart(); else if (v === 'cleanup') { const c = await api('/api/diagnose/cleanup'); if (!c.runLogs && !c.jobFiles && !c.sessions) { toast('Nothing to clean up.'); return; } if (!await confirmBox(`Delete ${c.runLogs} old run log${c.runLogs === 1 ? '' : 's'} and ${c.jobFiles} old scratch file${c.jobFiles === 1 ? '' : 's'} (${c.size})? These are leftovers Milo no longer uses. Your projects, chats, files and keys aren’t touched. This can’t be undone.`)) return; const r = await api('/api/diagnose/cleanup', { method: 'POST' }); toast(`Cleaned up ${r.removed} files and freed ${r.freed}.`); S.diag = await api('/api/diagnose', { method: 'POST', body: { full: true } }); render(true); } else go(v); }
     else if (a === 'run-tour') { location.hash = '/home'; setTimeout(() => tourStart('app'), 900); }
@@ -3410,7 +3487,7 @@ document.addEventListener('click', async (ev) => {
     }
     else if (a === 'proj-auto') { await api('/api/projects/' + d.id, { method: 'PATCH', body: { auto: d.v === '1' } }); render(true); }
     else if (a === 'proj-archive') { if (!await confirmBox('Remove this project from Milo? Its folder and files stay on your computer.')) return; await api('/api/projects/' + d.id, { method: 'DELETE' }); go('projects'); }
-    else if (a === 'task-run') { await api(`/api/projects/${d.p}/tasks/${d.t}/run`, { method: 'POST' }); toast(`${d.t} started.`); render(true); }
+    else if (a === 'task-run') { if (await runStep(d.p, d.t)) { toast(`${d.t} started.`); render(true); } }
     else if (a === 'task-done') { await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'PATCH', body: { status: 'done' } }); render(true); }
     else if (a === 'task-del') { if (!await confirmBox(`Delete ${d.t}?`)) return; await api(`/api/projects/${d.p}/tasks/${d.t}`, { method: 'DELETE' }); render(true); }
     else if (a === 'handbook') { const eng = document.getElementById('te'); await api(`/api/projects/${d.id}/handbook`, { method: 'POST', body: { engine: eng ? eng.value : 'claude' } }); toast('Handbook task started.'); render(true); }
@@ -3505,6 +3582,7 @@ document.addEventListener('change', async (ev) => {
   const el = ev.target; const k = el.dataset.change; if (!k) return;
   try {
     if (k === 'cw-send') { if (!el.value) return; await api(`/api/cowork/share/${el.dataset.id}/send`, { method: 'POST', body: { friend: el.value } }); toast('Sent.'); el.value = ''; return; }
+    if (k === 'upd-channel') { try { UP.s = await api('/api/update/channel', { method: 'POST', body: { channel: el.value } }); UP.s = await api('/api/update'); toast(el.value === 'beta' ? 'You’ll get new versions as soon as they’re out.' : 'You’ll get new versions once they’ve been tried.'); render(true); } catch (e) { toast(e.message); } return; }
     if (k === 'upd-auto-when') { await api('/api/update/auto', { method: 'POST', body: { on: true, when: el.value } }); UP.s = await api('/api/update'); toast(el.value === 'night' ? 'Milo will update itself overnight.' : 'Milo will update itself when it’s free.'); render(true); return; }
     if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
     if (k === 'tts-voice') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ttsVoice: el.value } } }); S.user = r.user; speakHere('Hi, this is how I sound.'); return; }
@@ -3533,13 +3611,23 @@ document.addEventListener('change', async (ev) => {
 
 window.confirmBox = (...a) => confirmBox(...a);
 // Milo's own yes/no pop-up (in place of the plain system box). Resolves true or false.
+// Ask for a line of text in Milo's own dialog (the desktop window doesn't allow browser prompts).
+function textBox(title, hint = '') {
+  return new Promise((done) => {
+    modal(`<form class="col" id="tbForm" style="gap:10px"><h2 class="h2" style="margin:0">${h(title)}</h2>${hint ? `<span class="muted small">${h(hint)}</span>` : ''}<input class="inp" id="tbIn" maxlength="300" autocomplete="off"><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Save</button></div></form>`);
+    const d = document.getElementById('mdl'); let val = null;
+    const f = document.getElementById('tbForm'); f.addEventListener('submit', (e) => { e.preventDefault(); e.stopPropagation(); val = document.getElementById('tbIn').value.trim(); closeModal(); });
+    setTimeout(() => { const i = document.getElementById('tbIn'); if (i) i.focus(); }, 30);
+    d.addEventListener('close', () => done(val));
+  });
+}
 function confirmBox(text, opts = {}) {
   return new Promise((done) => {
     const danger = /\b(delete|remove|erase|wipe|turn off|stop|forget|disconnect|replace)\b/i.test(text);
     const yes = opts.yes || (/^update/i.test(text) ? 'Update' : danger ? 'Yes, do it' : 'OK');
     const [first, ...rest] = String(text).split(/(?<=[.?!])\s+/);
     modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">${h(opts.title || first)}</h2></div>
-      ${opts.title ? `<p class="cf-body">${h(text)}</p>` : rest.length ? `<p class="cf-body">${h(rest.join(' '))}</p>` : ''}
+      ${opts.title ? `<p class="cf-body" style="white-space:pre-wrap;max-height:50vh;overflow:auto">${h(text)}</p>` : rest.length ? `<p class="cf-body">${h(rest.join(' '))}</p>` : ''}
       <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn2" data-act="modal-close">${h(opts.no || 'Cancel')}</button><button class="btn${danger ? ' danger' : ''}" id="cfYes">${h(yes)}</button></div>`);
     const d = document.getElementById('mdl'); d.classList.add('cf'); let val = false;
     const y = document.getElementById('cfYes'); y.addEventListener('click', () => { val = true; closeModal(); }); setTimeout(() => y.focus(), 30);

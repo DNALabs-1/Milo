@@ -33,7 +33,33 @@ const VERSION = (() => { try { return require(path.join(APP_DIR, 'package.json')
 const LOG = path.join(app.getPath('userData'), 'milo.log');
 const STATE = path.join(app.getPath('userData'), 'window.json');
 const HIDDEN = process.argv.includes('--hidden');
-let splash = null, win = null, tray = null, child = null, ours = false, quitting = false, toldTray = false, restarting = false;
+let splash = null, win = null, tray = null, child = null, ours = false, quitting = false, toldTray = false, restarting = false, reverted = false;
+
+// ---------- going back after a bad update ----------
+// If a just-installed version of Milo won't start, put the previous one back (Milo saved a copy of it before
+// updating) and remember not to install that version again.
+function dataDir() {
+  if (process.env.MILO_DATA) return process.env.MILO_DATA;
+  const home = require('os').homedir();
+  if (process.platform === 'win32') return path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'Milo');
+  if (process.platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'Milo');
+  return path.join(home, '.milo');
+}
+function goBack(why) {
+  const ud = path.join(dataDir(), 'updates'); const pf = path.join(ud, 'pending.json');
+  let p; try { p = JSON.parse(fs.readFileSync(pf, 'utf8')); } catch { return false; }
+  const src = path.join(ud, String(p.backup || '')); if (!p.backup || !fs.existsSync(src)) { try { fs.rmSync(pf, { force: true }); } catch {} return false; }
+  try {
+    const walk = (rel) => { for (const nm of fs.readdirSync(path.join(src, rel))) { const r = rel ? path.join(rel, nm) : nm; if (fs.statSync(path.join(src, r)).isDirectory()) walk(r); else { fs.mkdirSync(path.dirname(path.join(APP_DIR, r)), { recursive: true }); fs.copyFileSync(path.join(src, r), path.join(APP_DIR, r)); } } };
+    walk('');
+    let bad = []; try { bad = JSON.parse(fs.readFileSync(path.join(ud, 'bad-versions.json'), 'utf8')); } catch {}
+    fs.writeFileSync(path.join(ud, 'bad-versions.json'), JSON.stringify([...new Set([...bad, p.to])]));
+    fs.writeFileSync(path.join(ud, 'just-updated.json'), JSON.stringify({ from: p.to, to: p.from, at: new Date().toISOString(), rollback: true, auto: true, why }));
+    fs.rmSync(pf, { force: true });
+    try { fs.appendFileSync(LOG, `\n[Milo window] Version ${p.to} ${why}; went back to ${p.from}.\n`); } catch {}
+    return true;
+  } catch (e) { try { fs.appendFileSync(LOG, '\n[Milo window] Going back failed: ' + e.message + '\n'); } catch {} return false; }
+}
 
 // ---------- helpers ----------
 function ping() {
@@ -71,10 +97,14 @@ function startServer() {
     if (code === 75) { // Milo installed an update: start the new version and reload the window
       if (shellSig() !== SHELL_SIG) { quitting = true; app.relaunch(); app.exit(0); return; } // the window itself changed too: reopen it
       restarting = true;
-      if (startServer()) waitUp(90000).then((up) => { restarting = false; if (up && win) reloadAll(); });
+      if (startServer()) waitUp(90000).then((up) => {
+        if (!up && goBack('didn’t start')) { reverted = true; try { child && child.kill(); } catch {} return; } // the exit handler starts the old version
+        restarting = false; if (up && win) reloadAll();
+      });
       return;
     }
     if (code === 0) { quitting = true; app.quit(); return; } // "Quit Milo" from inside Milo
+    if (reverted || goBack('stopped right after it started')) { reverted = false; restarting = true; if (startServer()) waitUp(90000).then((up) => { restarting = false; if (up && win) reloadAll(); }); return; }
     if (win) { win.hide(); }
     showSplash(); fail('Milo stopped unexpectedly.');
   });

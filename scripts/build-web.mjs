@@ -96,7 +96,7 @@ fs.writeFileSync(path.join(OUT, `download/milo-${JSON.parse(fs.readFileSync(path
   let notes = [];
   try { notes = JSON.parse(fs.readFileSync(path.join(ROOT, 'release-notes.json'), 'utf8'))[version] || []; } catch {}
   const sha256 = (await import('node:crypto')).createHash('sha256').update(zipBuf).digest('hex');
-  const feed = { version, url: `/download/milo-${version}.zip`, sha256, size: zipBuf.length, notes, date: new Date().toISOString().slice(0, 10) };
+  const feed = { version, url: `/download/milo-${version}.zip`, sha256, size: zipBuf.length, notes, date: new Date().toISOString().slice(0, 10), published: new Date().toISOString() };
   // Signed when the signing key is set on the build server (never stored in the repo).
   if (process.env.MILO_SIGN_KEY) {
     const crypto = await import('node:crypto');

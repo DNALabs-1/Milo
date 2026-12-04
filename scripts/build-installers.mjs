@@ -16,6 +16,12 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // the desktop orb uses the same character and sound files as the app
 for (const f of ['characters.js', 'characters.css', 'orb-sounds.js']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(ROOT, 'desktop', 'buddy', f));
+// Nothing ships unless the release check passes (skip only with --skip-tests, for emergencies).
+if (!process.argv.includes('--skip-tests')) {
+  console.log('Running the release check…');
+  const t = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'test.mjs')], { stdio: 'inherit' });
+  if (t.status !== 0) { console.error('\nThe release check failed, so nothing was built.'); process.exit(1); }
+}
 const OUT = path.join(ROOT, 'installers');
 const TMP = path.join(ROOT, '.installer-build');
 const MAC_ONLY = process.argv.includes('--mac-only');
