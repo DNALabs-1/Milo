@@ -505,5 +505,8 @@
     "Setup spots local AIs already on your computer: if Ollama has any AI downloaded, Milo’s own AI shows as connected and names what it found.",
     "If Ollama is installed but not running (for example Milo restarted halfway through setup), Milo starts it quietly by itself, then skips installing it again and only finishes the download.",
     "Tidier “Get my free key” button in the Gemini window."
+  ],
+  "1.28.8": [
+    "Your free Gemini key now connects Gemini CLI too: its tile shows ✓ Connected, and Milo runs it with your key, so you don’t need its Google sign-in window."
   ]
 }
