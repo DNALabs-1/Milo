@@ -496,5 +496,9 @@
   "1.28.5": [
     "The gear (and “Milo ↗”) in the desktop orb now open the page as a tab in your Milo window, instead of a separate window.",
     "Setting up Milo’s own AI tells you what to press if Ollama’s window pops up asking you to make an account (“No thanks, I’ll use Ollama locally”): no account is needed."
+  ],
+  "1.28.6": [
+    "Ollama stays out of sight: after installing it, Milo closes Ollama’s own window, stops it opening at startup, and runs the free engine quietly in the background.",
+    "Connect Gemini the easy way: get a free key from Google in your browser and paste it into Milo. No black text window. (The Gemini CLI way is still there if you want it.)"
   ]
 }

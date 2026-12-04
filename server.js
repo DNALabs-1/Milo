@@ -894,6 +894,7 @@ sync.startBackground();
 let listenTries = 0;
 server.listen(PORT, HOST, () => {
   try { updater.trialStart(() => store.saveNow()); } catch {}
+  setTimeout(() => starter.autostartOllama(), 4000); // Milo runs Ollama quietly when it's the one in charge of it
   const link = `http://localhost:${PORT}`;
   console.log(`\n  ${store.get().settings.sysName} is running at ${link}`);
   console.log(`  Your data is saved in: ${store.dataDir()}`);

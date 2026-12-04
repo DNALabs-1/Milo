@@ -744,7 +744,7 @@ async function deskPermsHtml() {
 const CG_HOW = {
   claude: { plan: 'your Claude plan (Pro or Max)', steps: ['Your browser opens claude.ai.', 'Sign in with the Claude account you pay for and press <b>Authorize</b>.', 'Come back here. Milo notices by itself.'] },
   codex: { plan: 'your ChatGPT plan', steps: ['Your browser opens ChatGPT.', 'Sign in with the ChatGPT account you pay for and press <b>Continue</b>.', 'Come back here. Milo notices by itself.'] },
-  gemini: { plan: 'your Google account (free)', steps: ['A black text window opens: that’s Gemini’s own sign-in screen. Nothing to worry about.', 'Use the arrow keys to pick <b>Sign in with Google</b> and press Enter (if it first asks about colours or a theme, just press Enter).', 'Your browser opens: pick your Google account and press <b>Allow</b>.', 'Come back here and close the black window. Milo notices by itself.'] },
+  gemini: { plan: 'your Google account (free)', steps: ['A black text window opens: that’s Gemini’s own screen. Nothing to worry about.', 'If it asks “Do you trust the files in this folder?”, press <b>1</b> then Enter.', 'Pick <b>Sign in with Google</b> with the arrow keys and press Enter. Your browser opens: pick your account and press <b>Allow</b>.', 'Come back here and close the black window. Milo notices by itself.'] },
   gh: { plan: 'your GitHub account', steps: ['Your browser opens GitHub.', 'Type in the code shown below (if it asks), sign in and press <b>Authorize</b>.', 'Come back here. Milo notices by itself.'] },
   agy: { plan: 'your Google account (free)', steps: ['A window opens and asks you to sign in.', 'Sign in with your Google account in the browser.', 'Press <b>Allow</b>.', 'Come back here. Milo checks it for you.'] }
 };
@@ -782,7 +782,18 @@ async function cgCheck(quiet) {
   if (!quiet && CG.phase === 'signin') { if (r.signedIn === null) { clearInterval(CG.timer); CG.phase = 'done'; cgDraw(); } else { CG.note = 'Milo can’t see the sign-in yet. Finish it in the window that opened, then press “I’m signed in” again.'; cgDraw(); } }
 }
 async function cgLogin() { CG.q = null; try { const r = await api(`/api/install/${CG.k}/login`, { method: 'POST' }); if (r.quiet) { CG.q = { quiet: true }; cgDraw(); setTimeout(() => cgCheck(true), 1500); } } catch (e) { CG.note = e.message; cgDraw(); } }
-async function cgOpen(k) {
+// Gemini, the easy way: a free key from Google AI Studio, all in the browser and Milo. (Gemini CLI can only
+// sign in inside its own text window, which isn't friendly; it stays as the other option.)
+function geminiKeyModal() {
+  modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect Gemini (free)</h2></div>
+    <ol class="keysteps"><li><span>Press <b>Get my free key</b>. Google AI Studio opens in your browser.</span></li><li><span>Sign in with your Google account, press <b>Create API key</b>, then copy it.</span></li><li><span>Paste it here and press <b>Connect</b>.</span></li></ol>
+    <div><a class="btn" style="text-decoration:none;display:inline-flex" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get my free key ↗</a></div>
+    <form data-form="add-key" class="row" style="gap:8px" autocomplete="off"><input name="key" type="password" class="inp mono" placeholder="Paste your Gemini key (starts with AIza…)" style="flex:1" aria-label="Gemini key"><button class="btn2">Connect</button></form>
+    <span class="muted small">Free, with daily limits that are plenty for most people. Milo keeps the key locked on this computer.</span>
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><button class="link small" data-act="cg-open-cli" data-v="gemini">Use Gemini CLI instead (opens its own text window)</button><button class="btn2" data-act="modal-close">Close</button></div>`);
+}
+async function cgOpen(k, cli) {
+  if (k === 'gemini' && !cli) return geminiKeyModal();
   CG.k = k; CG.note = ''; clearInterval(CG.timer);
   try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); } catch {}
   const c = S.cache.eng && S.cache.eng.cli[k];
@@ -3622,6 +3633,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'key-refresh') { await api(`/api/vault/${d.id}/refresh`, { method: 'POST' }); toast('Model list updated.'); render(true); }
     else if (a === 'key-del') { if (!await confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'tool-install') { if (b.dataset.su) S.suConnect = d.v; const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }
+    else if (a === 'cg-open-cli') { closeModal(); cgOpen(d.v, true); }
     else if (a === 'tool-login') { if (['claude', 'codex', 'gemini', 'agy', 'gh'].includes(d.v)) { cgOpen(d.v); return; } const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
     else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
     else if (a === 'repo-remove') { if (!await confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
