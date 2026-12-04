@@ -548,5 +548,8 @@
     "The same phone paired in its browser and then as a home-screen app now shows once. Each paired device has a Remove button.",
     "The orb’s AI list shows Milo’s own AI again: if Ollama is installed but not running, Milo starts it quietly by itself.",
     "Windows notifications from Milo say Milo, not Electron."
+  ],
+  "1.30.3": [
+    "The desktop orb’s chat stays open after you send a message, until you close it. Questions like “how do I…” are answered in the chat, and when the orb does look at your screen, the chat stays open (it just turns see-through for the screenshot)."
   ]
 }

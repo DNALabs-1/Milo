@@ -52,13 +52,12 @@ async function ask(question, images, mode, seconds) {
 }
 // ---- "Where do I click?": looks at your screen and points at the next thing, step by step ----
 const POINT_RE = /^(where (do|should|can) i (click|go|press|type|find)|what (do|should) i (click|press|do) next|what('?s| is) next|next step|(i )?(can'?t|cannot|can not|don'?t) (find|see)|(can|could) you (show|point|find)|show me|(where'?s|where is|where are|find|point (to|at)|help me find) )/i;
-const HELPDO_RE = /^(?:help me|walk me through|guide me(?: through)?|show me how to|how do i) (set ?up|sign up|create|connect|turn on|enable|configure|install|get to|change|add|make|log ?in|open|navigate|finish|do)\b(.{3,})/i;
+const HELPDO_RE = /^(?:help me|walk me through|guide me(?: through)?|show me how to) (set ?up|sign up|create|connect|turn on|enable|configure|install|get to|change|add|make|log ?in|open|navigate|finish|do)\b(.{3,})/i;
 async function sgStart(goal) { S.sg = { goal, history: [] }; await sgStep(); }
 function sgStop(msg) { S.sg = null; window.orb.markHide && window.orb.markHide(); if (msg) add('milo', msg); else draw(); }
 async function sgStep() {
   if (!S.sg) return; const sg = S.sg;
-  await open(false); await new Promise((r) => setTimeout(r, 260)); // out of the way for the screenshot
-  $('state').textContent = 'Looking at your screen…';
+  $('state').textContent = 'Looking at your screen…'; // the chat stays open; it turns see-through for the screenshot
   let r; try { r = await window.orb.locate(sg.goal, sg.history); } catch (e) { r = { error: e.message }; }
   $('state').textContent = 'Here if you need me';
   if (S.sg !== sg) return;
@@ -70,7 +69,7 @@ async function sgStep() {
   say(`${sg.history.length}. ${r.say}\nI’m pointing at it. Do it, then press Next.`, [['next', 'Next ›'], ['stop', 'Stop']]);
 }
 async function command(text) {
-  const t = String(text || '').trim(); if (!t) return;
+  const t = String(text || '').trim(); if (!t) return; clearTimeout(S.popTimer);
   add('you', /sbp_[A-Za-z0-9_]{20,}/.test(t) ? 'sbp_•••• (Supabase token)' : t); // never show a pasted token
   if (S.watching) { if (STOPWATCH.test(t) || t.length > 12) return stopWatch(t); }
   if (S.pending) { add('milo', 'Still thinking about the last one…'); return; }
@@ -169,6 +168,8 @@ $('orb').addEventListener('pointermove', (e) => {
 });
 $('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (S.resizing && !d.moved) { sizeMode(false); return; } if (d.moved) { window.orb.moved(); return; } if (S.state === 'speaking') { hush(); set('idle'); return; } if ($('app').dataset.alert) { seen(); open(true); return; } open(!S.open); });
 $('orb').addEventListener('contextmenu', (e) => { e.preventDefault(); window.orb.menu(); });
+// Once you touch the chat, it stays open until you close it (a note that popped up on its own tucks away after a while only if you leave it alone).
+for (const ev of ['pointerdown', 'keydown', 'focusin']) $('bubble').addEventListener(ev, () => { clearTimeout(S.popTimer); S.popTimer = 0; });
 $('close').onclick = () => open(false);
 $('full').onclick = () => window.orb.openMilo('');
 // ---- resizing: drag the corner to make it bigger or smaller; click it (or press Esc) when it's right ----

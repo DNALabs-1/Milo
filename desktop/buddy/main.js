@@ -88,6 +88,13 @@ async function listen() {
 }
 
 // Screenshots of the screen the orb is on. The first time, the computer asks you to allow screen recording.
+// A screenshot without Milo in it: the orb (and its open chat) goes see-through for a moment, then comes back,
+// so the chat stays open while you talk.
+async function shotHidden(width) {
+  const op = win ? win.getOpacity() : 1;
+  try { if (win) win.setOpacity(0); await new Promise((r) => setTimeout(r, 140)); return await shot(width); }
+  finally { try { if (win) win.setOpacity(op || 1); } catch {} }
+}
 async function shot(width = 1280) {
   const d = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
   const ratio = d.size.height / d.size.width;
@@ -121,15 +128,14 @@ ipcMain.handle('moved', () => savePos());
 ipcMain.handle('locate', async (_e, { goal, history }) => {
   const d = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
   const W = Math.min(1920, Math.round(d.size.width * Math.min(d.scaleFactor || 1, 1.5)));
-  hideMark(); await new Promise((r) => setTimeout(r, 120));
-  const img = await shot(W); if (!img || img.isEmpty()) return { error: 'I couldn’t take a screenshot. Allow screen recording for Milo, then try again.' };
+  hideMark(); const img = await shotHidden(W); if (!img || img.isEmpty()) return { error: 'I couldn’t take a screenshot. Allow screen recording for Milo, then try again.' };
   const sz = img.getSize();
   let r; try { r = await api('POST', '/api/orb/locate', { image: 'data:image/jpeg;base64,' + img.toJPEG(72).toString('base64'), w: sz.width, h: sz.height, goal, history }); } catch (e) { return { error: e.message || 'Milo didn’t answer.' }; }
   if (!r || r.error) return r || { error: 'Milo didn’t answer.' };
   if (r.found) { const k = d.bounds.width / sz.width; pointAt({ x: d.bounds.x + r.x * k, y: d.bounds.y + r.y * k, w: r.w * k, h: r.h * k }, { guide: true }); await new Promise((z) => setTimeout(z, 480)); }
   return r;
 });
-ipcMain.handle('shot', async () => { const img = await shot(1280); return img && !img.isEmpty() ? 'data:image/jpeg;base64,' + img.toJPEG(62).toString('base64') : ''; });
+ipcMain.handle('shot', async () => { const img = await shotHidden(1280); return img && !img.isEmpty() ? 'data:image/jpeg;base64,' + img.toJPEG(62).toString('base64') : ''; });
 // Watching: a screenshot every half second, keeping only the ones where something changed.
 ipcMain.handle('watch-start', () => {
   if (watch) return; watch = { frames: [], last: null, start: Date.now(), busy: false };
