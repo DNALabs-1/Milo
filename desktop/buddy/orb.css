@@ -88,6 +88,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .sizeh{position:fixed;left:3px;top:3px;width:16px;height:16px;border-radius:5px;background:var(--a);box-shadow:0 0 0 2px rgba(4,8,11,.85),0 0 10px var(--a);cursor:nwse-resize;z-index:5}
 .sizeh[hidden]{display:none}
 .resizing .orb{outline:1.5px dashed rgba(92,255,224,.75);outline-offset:-2px;border-radius:14px;animation:none!important}
+.airow{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);flex:none}.airow select{flex:1;min-width:0;height:26px;border-radius:8px;border:1px solid rgba(92,255,224,.25);background:rgba(0,0,0,.3);color:var(--ink);font:inherit;font-size:12px;padding:0 6px}.airow select:focus{outline:none;border-color:var(--a)}.airow option{background:#06121a;color:var(--ink)}
 .grow-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.grow-btns .go{margin:0}.m .go.gnext{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
 
 /* no square around the orb or any character: everything fades out before the edge of its little window */

@@ -533,5 +533,12 @@
     "New Voice step in setup: pick Milo’s voice and speed, how much it says, “Hey Milo”, and test your mic, without digging through Settings.",
     "Bring in a bot: on the Minis page, move a bot from Grok, ChatGPT, Gemini or Claude into Milo as a Mini. It runs on any AI in Milo, including the free one on your computer, with no API key.",
     "Milo’s own AI answers better: it now knows which computer you’re on, today’s date, and Milo’s own how-tos (like turning on the mic). If a small AI comes back empty, Milo asks it again instead of showing an error."
+  ],
+  "1.30.1": [
+    "Setup’s Connect an AI step is clearer: AI apps on your computer (use the plan you pay for) are in one list, and the big API AIs (ChatGPT, Claude, Gemini, Grok) have their own Connect buttons that open the key page and a box to paste the key.",
+    "Pick the orb’s AI: right in the desktop orb’s chat, in Settings › Orb, and at the end of the Connect an AI step. 👁 marks AIs that can also see your screen.",
+    "The orb now knows which computer you’re on, today’s date and how Milo works, so it answers Milo questions right.",
+    "The “Update automatically” switch no longer flips back to off after checking for updates (the setting itself was saved all along).",
+    "Characters you made show their own drawing in setup, instead of the plain orb."
   ]
 }

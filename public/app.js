@@ -520,7 +520,7 @@ function charHtml(size, pref) {
   const c = pref || charPref(); const M = window.MiloChars;
   if (!M || !c.id || c.id === 'orb') return orb(size, 'mini');
   if (c.custom) {
-    if (!CHAR.svg[c.id] && !CHAR.loading[c.id]) { CHAR.loading[c.id] = true; api('/api/characters/' + c.id).then((r) => { CHAR.svg[c.id] = r.svg; try { helperDraw(); } catch {} if (route()[0] === 'settings') render(true); }).catch(() => {}); }
+    if (!CHAR.svg[c.id] && !CHAR.loading[c.id]) { CHAR.loading[c.id] = true; api('/api/characters/' + c.id).then((r) => { CHAR.svg[c.id] = r.svg; try { helperDraw(); } catch {} if (['settings', 'setup'].includes(route()[0])) render(true); }).catch(() => {}); }
     return CHAR.svg[c.id] ? `<span class="chwrap" style="width:${Math.round(size * 1.45)}px;height:${Math.round(size * 1.45)}px;margin:${-Math.round(size * 0.22)}px">${M.svg(c.id, CHAR.svg[c.id])}</span>` : orb(size, 'mini');
   }
   return M.has(c.id) ? `<span class="chwrap" style="width:${Math.round(size * 1.45)}px;height:${Math.round(size * 1.45)}px;margin:${-Math.round(size * 0.22)}px">${M.svg(c.id)}</span>` : orb(size, 'mini');
@@ -793,6 +793,7 @@ async function cgLogin() { CG.q = null; try { const r = await api(`/api/install/
 // Gemini, the easy way: a free key from Google AI Studio, all in the browser and Milo. (Gemini CLI can only
 // sign in inside its own text window, which isn't friendly; it stays as the other option.)
 // Press an AI's name to see where its key comes from, whether it's free, and paste it right there.
+const BIGKEYS = [['openai', 'ChatGPT (OpenAI)', 'Pay per use'], ['anthropic', 'Claude (Anthropic)', 'Pay per use'], ['google', 'Gemini (Google)', 'Free key from Google'], ['xai', 'Grok (xAI)', 'Pay per use · only way to get Grok']];
 const KEY_HOW = {
   openai: ['ChatGPT (OpenAI)', 'https://platform.openai.com/api-keys', 'paid', 'A ChatGPT Plus subscription doesn’t include this: the key is billed separately, per use. (Have ChatGPT Plus? Connect <b>Codex</b> above instead: it uses your plan.)', 'sk-'],
   anthropic: ['Claude (Anthropic)', 'https://platform.claude.com/', 'paid', 'A Claude Pro or Max subscription doesn’t include this: the key is billed separately, per use. (Have Claude Pro or Max? Connect <b>Claude Code</b> above instead: it uses your plan.)', 'sk-ant-'],
@@ -878,13 +879,18 @@ async function suAiHtml() {
   const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc" title="Found on this computer and ready to use">✓ CONNECTED</span></span></div>`).join('');
   return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
     ${REMOTE ? '' : `<div class="su-scan">${svg(ICON.search)}<span><b>Already have AIs installed?</b><br><span class="muted small">Milo can look around this computer once (read only, names only) and find Claude Code, Codex, GitHub Copilot, Gemini and more, wherever they are.</span></span><button class="btn2 sm" data-act="scan-open">Find my AIs</button></div>`}
-    <span class="lb su-sec">AI AGENTS · USE YOUR PLAN</span>
+    <span class="lb su-sec">AI APPS ON YOUR COMPUTER · USE THE PLAN YOU ALREADY PAY FOR</span>
+    <span class="muted small su-secsub">These install on your computer and work inside Milo with your own sign-in. No extra cost.</span>
     <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}${extra}</div>
-    <span class="lb su-sec">ANY AI WITH AN API KEY</span>
-    <div class="su-keys">${KEYS.map(([k, n]) => `<button type="button" class="chip${have.has(k) ? ' on' : ''}" data-act="key-how" data-v="${k}" title="How to get a ${h(n)} key">${have.has(k) ? '✓ ' : ''}${h(n)}</button>`).join('')}</div>
+    <span class="lb su-sec">BIG AIs BY API KEY · PAY AS YOU GO</span>
+    <span class="muted small su-secsub">Press Connect: the sign-in page opens, make a key, paste it here. Separate from any subscription you have.</span>
+    <div class="su-tiles">${BIGKEYS.map(([k, n, sub]) => `<div class="su-tile${have.has(k) ? ' on' : ''}"><b>${h(n)}</b><span class="muted small">${sub}</span><span class="su-tact">${have.has(k) ? '<span class="tag okc">✓ CONNECTED</span>' : `<button class="btn sm" data-act="key-go" data-v="${k}">Connect</button>`}</span></div>`).join('')}</div>
+    <span class="lb su-sec">MORE AIs BY API KEY</span>
+    <div class="su-keys">${KEYS.filter(([k]) => !BIGKEYS.some((x) => x[0] === k)).map(([k, n]) => `<button type="button" class="chip${have.has(k) ? ' on' : ''}" data-act="key-how" data-v="${k}" title="How to get a ${h(n)} key">${have.has(k) ? '✓ ' : ''}${h(n)}</button>`).join('')}</div>
     <form data-form="add-key" class="su-keyform"><label for="suk" class="sr">API key</label><input id="suk" name="key" type="password" class="inp mono" placeholder="Paste any API key: Milo works out which AI it's for" autocomplete="off"><button class="btn2">Add</button></form>
     <span class="lb su-sec">FREE · RUNS ON THIS COMPUTER</span>
     ${REMOTE ? '' : await suLocalHtml()}
+    ${REMOTE ? '' : await orbAiHtml()}
     <p class="muted small su-alt">Installed something just now? <button class="link small" data-act="eng-refresh">Check again</button>${REMOTE ? '' : ` · Have an AI Milo didn’t spot? <button class="link small" data-act="scan-open">Look around this computer</button>`}</p>`;
 }
 // What's happening with the desktop orb, in words: downloading, starting, on the screen, or why it didn't start.
@@ -903,6 +909,14 @@ function buddyState(bd) {
     : (bd.lastError || late || (BD.job && BD.job.error)) ? '<button class="btn" data-act="buddy-on" data-v="1">Try again</button>'
     : waiting || bd.starting ? '' : '<button class="btn" data-act="buddy-on" data-v="1">Put the orb on my computer</button>';
   return `${top}<div class="row" style="gap:10px;align-items:center">${btns}<span class="muted small">You can turn it off any time in Settings › Orb.</span></div>`;
+}
+// Which AI answers in the orb (the desktop orb and the corner orb). Any AI works for questions; looking at the
+// screen needs one that can see pictures (marked 👁).
+async function orbAiHtml() {
+  let lk = null; try { lk = await api('/api/look'); } catch { return ''; }
+  const all = lk.all || []; const cur = all.find((e) => e.id === lk.using);
+  return `<section class="pn col" style="gap:10px"><span class="lb okc">THE ORB’S AI</span><span class="muted small">Which AI answers when you talk to the orb. 👁 means it can also look at your screen; if you pick one without it, a seeing AI looks at screenshots for it.</span>
+    ${all.length ? `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><select class="inp" style="flex:1 1 260px" data-change="vision-engine" aria-label="The orb’s AI"><option value="">Pick for me${cur && !lk.pick ? ' (now: ' + h(cur.name) + ')' : ''}</option>${all.map((e) => `<option value="${h(e.id)}" ${lk.pick === e.id ? 'selected' : ''}>${e.sees ? '👁 ' : ''}${h(e.name)}</option>`).join('')}</select>${cur ? `<span class="small okc">Using ${h(cur.name)}</span>` : ''}</div>` : '<span class="small" style="color:var(--amber)">Connect an AI first (the Connect an AI step, or Settings › Engines).</span>'}</section>`;
 }
 async function suOrbHtml() {
   let bd = {}; try { bd = await api('/api/buddy'); } catch {}
@@ -2737,10 +2751,11 @@ async function vSettings(tab, bodyOnly) {
   const tabs = [['account', 'Account'], ['orb', 'Orb'], ['engines', 'Engines'], ['connectors', 'Connectors'], ['repos', 'GitHub repos'], ['local', 'Local models'], ['cloud', 'Cloud GPU'], ['web', 'Permissions'], ['files', 'Files & folders'], ['sync', 'Sync & devices'], ['look', 'Appearance'], ['voice', 'Milo’s voice'], ['guard', 'Guardrails'], ['memory', 'Memory'], ['alerts', 'Notifications'], ['problems', 'Problems'], ['data', 'Your data']].concat(admin && !REMOTE ? [['connections', 'Connections'], ['phone', 'Phone'], ['control', 'Computer control']] : []).concat(REMOTE ? [['computers', 'Your Milos & lock']] : []).concat(admin ? [['admin', 'Updates & system']] : []);
   let body = '';
   if (tab === 'orb') {
+    const orbAi = await orbAiHtml();
     const sp = sndPrefs(); const row = (id, name) => `<div class="snd${sp.id === id ? ' on' : ''}"><button class="snd-play" data-act="snd-try" data-v="${id}" aria-label="Play ${h(name)}">${svg('M8 5v14l11-7z')}</button><span class="grow">${h(name)}</span>${sp.id === id ? '<span class="tag okc">IN USE</span>' : `<button class="btn2 sm" data-act="snd-use" data-v="${id}">Use</button>`}</div>`;
     const cp = charPref(); const mine = (await api('/api/characters').catch(() => ({ characters: [] }))).characters;
     const tile = (id, name, blurb, custom) => `<button type="button" class="chtile${cp.id === id ? ' on' : ''}" data-act="char-use" data-v="${id}" data-c="${custom ? 1 : ''}" aria-pressed="${cp.id === id}"><span class="chprev">${charHtml(74, { id, custom })}</span><b>${h(name)}</b><span class="muted small">${h(blurb)}</span>${custom ? `<span class="chdel" data-act="char-del" data-v="${id}" role="button" aria-label="Delete ${h(name)}" title="Delete">×</span><span class="chredo" data-act="char-redo" data-v="${id}" data-n="${h(name)}" role="button">Change it</span>` : ''}</button>`;
-    body = `<section class="pn col" style="gap:14px"><span class="lb">CHARACTER</span><span class="muted small">Pick how Milo looks on your screen. The corner orb in the app and the desktop orb both change. They all listen, think, talk and tap you the same way.</span>
+    body = (route()[0] === 'setup' ? '' : orbAi) + `<section class="pn col" style="gap:14px"><span class="lb">CHARACTER</span><span class="muted small">Pick how Milo looks on your screen. The corner orb in the app and the desktop orb both change. They all listen, think, talk and tap you the same way.</span>
       <div class="chgrid">${(window.MiloChars ? window.MiloChars.list : []).map((c) => tile(c.id, c.name, c.blurb)).join('')}${mine.map((c) => tile(c.id, c.name, 'Made by you', true)).join('')}</div>
       <div class="field"><span class="lb">WHERE IT HANGS OUT ON YOUR DESKTOP</span><div class="row" style="gap:6px;flex-wrap:wrap">${[['float', 'Stays where I put it'], ['walk', 'Walks along the bottom'], ['perch', 'Sits on my window']].map(([k, l]) => `<button type="button" class="chip${(((S.user || {}).prefs || {}).orbRoam || 'float') === k ? ' on' : ''}" data-act="char-roam" data-v="${k}">${l}</button>`).join('')}</div><span class="muted small">Walking: it strolls along the bottom of your screen and stops for a rest now and then. Sitting: it hops onto the top of the window you’re using, and walks the bottom when that window fills the screen. Drag it anywhere and it stays there for a moment.${navigator.platform && /mac/i.test(navigator.platform) ? ' On a Mac, sitting on windows needs Milo allowed under Privacy & Security › Accessibility.' : ''}</span></div></section>
     <section class="pn col" style="gap:12px"><span class="lb">MAKE YOUR OWN</span><span class="muted small">Describe a character and your AI draws it. Add a reference photo if you like. It takes about a minute.</span>
@@ -2978,7 +2993,7 @@ async function vSettings(tab, bodyOnly) {
 async function vAdmin() {
   const a = await api('/api/admin');
   const s = a.settings, sy = a.system;
-  const u = UP.s || await api('/api/update').catch(() => ({}));
+  const u = await api('/api/update').then((x) => (UP.s = { ...(UP.s || {}), ...x })).catch(() => UP.s || {}); // always the saved settings, fresh
   const upd = `<section class="pn col"><span class="lb">UPDATES</span><div class="spread" style="flex-wrap:wrap;gap:10px"><span>You have <b>Milo ${h(sy.version)}</b>. ${u.latest ? `<span class="okc">Milo ${h(u.latest)} is ready.</span>` : u.checkedAt ? '<span class="muted">This is the newest version.</span>' : ''}</span>
     <span class="row" style="gap:8px">${u.latest ? '<button class="btn sm" data-act="upd-go">Update now</button>' : ''}<button class="btn2 sm" data-act="upd-check">Check now</button><button class="btn2 sm" data-act="upd-back" title="Put back the version you had before the last update">Go back a version</button></span></div>
     ${u.latest && u.notes && u.notes.length ? updNotesHtml(u) : ''}
@@ -3681,6 +3696,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'mic-test') micTest();
     else if (a === 'key-how') keyHowModal(d.v);
+    else if (a === 'key-go') { const u = d.v === 'google' ? 'https://aistudio.google.com/apikey' : (KEY_HOW[d.v] || [])[1]; keyHowModal(d.v); if (u) { try { window.open(u, '_blank', 'noopener'); } catch {} } }
     else if (a === 'mini-bring') miniBringModal();
     else if (a === 'mini-bring-copy') { try { await navigator.clipboard.writeText(MINI_BRING); toast('Copied. Paste it into your bot and send it.'); } catch { toast('Couldn’t copy. Select the text and copy it yourself.'); } }
     else if (a === 'run-stop') { hushAll(); if (d.id) { try { await api(`/api/runs/${d.id}/stop`, { method: 'POST' }); } catch {} } toast('Stopped.'); render(true); }
@@ -3698,7 +3714,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'upd-notes') modal(`<h2 class="h2">What’s new in Milo ${h(UP.s.latest)}</h2>${updNotesHtml(UP.s)}<p class="muted small">Your projects, chats, keys and settings stay as they are. Milo backs up the current version first, so you can go back.</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn2" data-act="modal-close">Close</button><button class="btn" data-act="upd-go">Update now</button></div>`);
     else if (a === 'upd-go') { closeModal(); await updStart(); }
     else if (a === 'upd-auto') { const on = b.dataset.v === '1'; try { await api('/api/update/auto', { method: 'POST', body: { on, when: (UP.s && UP.s.auto && UP.s.auto.when) || 'free' } }); UP.s = await api('/api/update'); toast(on ? 'Milo will update itself when nothing is running.' : 'Milo will ask before updating.'); render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'upd-check') { b.disabled = true; try { UP.s = await api('/api/update/check', { method: 'POST' }); UP.hide = ''; toast(UP.s.latest ? `Milo ${UP.s.latest} is ready.` : UP.s.error ? UP.s.error : 'You have the newest version.'); render(true); } catch (e) { toast(e.message); } }
+    else if (a === 'upd-check') { b.disabled = true; try { UP.s = { ...(UP.s || {}), ...(await api('/api/update/check', { method: 'POST' })) }; UP.hide = ''; toast(UP.s.latest ? `Milo ${UP.s.latest} is ready.` : UP.s.error ? UP.s.error : 'You have the newest version.'); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'upd-back') { if (!await confirmBox('Go back to the version you had before the last update? Milo restarts.')) return; try { await api('/api/update/rollback', { method: 'POST' }); UP.s = { ...(UP.s || {}), busy: true, step: 'Going back…' }; updPaint(); setTimeout(updWaitBack, 2500); } catch (e) { toast(e.message); } }
     else if (a === 'local-pull' || a === 'local-team') { b.disabled = true; try { await api(a === 'local-pull' ? '/api/local/pull' : '/api/local/team', { method: 'POST', body: a === 'local-pull' ? { model: d.v } : { id: d.v } }); ST.job = { step: 'check', msg: 'Checking this computer…' }; render(true); } catch (e) { toast(e.message); b.disabled = false; } }
     else if (a === 'starter-pick') { ST.pick = d.v; starterPaint(); }
@@ -3765,7 +3781,7 @@ document.addEventListener('change', async (ev) => {
     if (k === 'cw-send') { if (!el.value) return; await api(`/api/cowork/share/${el.dataset.id}/send`, { method: 'POST', body: { friend: el.value } }); toast('Sent.'); el.value = ''; return; }
     if (k === 'upd-channel') { try { UP.s = await api('/api/update/channel', { method: 'POST', body: { channel: el.value } }); UP.s = await api('/api/update'); toast(el.value === 'beta' ? 'You’ll get new versions as soon as they’re out.' : 'You’ll get new versions once they’ve been tried.'); render(true); } catch (e) { toast(e.message); } return; }
     if (k === 'upd-auto-when') { await api('/api/update/auto', { method: 'POST', body: { on: true, when: el.value } }); UP.s = await api('/api/update'); toast(el.value === 'night' ? 'Milo will update itself overnight.' : 'Milo will update itself when it’s free.'); render(true); return; }
-    if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
+    if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved. The orb uses it from now on.'); render(true); return; }
     if (k === 'tts-voice') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ttsVoice: el.value } } }); S.user = r.user; speakHere('Hi, this is how I sound.'); return; }
     if (k === 'voice-name') { voiceSave({ name: el.value }); speakHere('Hi, this is how I sound.'); return; }
     if (k === 'voice-rate') { voiceSave({ rate: Number(el.value) }); api('/api/profile', { method: 'POST', body: { prefs: { ttsSpeed: Number(el.value) } } }).then((r) => { if (r && r.user) S.user = r.user; speakHere('This is my new speed.'); }).catch(() => {}); const o = document.getElementById('vRateV'); if (o) o.textContent = Number(el.value).toFixed(2) + '×'; return; }

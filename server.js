@@ -450,7 +450,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/stt' && m === 'POST') { const buf = Buffer.from(String(b.pcm || ''), 'base64'); if (buf.length < 3200 || buf.length % 4) return bad(res, 'No sound came through.'); r = await tts.hear(new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), i18n.of(user.id)).catch((e) => ({ error: e.message })); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
   if (p === '/api/orb/act' && m === 'POST') { r = look.act(user.id, String(b.id || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
-  if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' });
+  if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), all: look.orbEngines(user.id), using: look.orbPick(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' });
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
   if (p === '/api/perms' && m === 'POST') { web.setPerms(user.id, b); return ok(res, { perms: web.perms(user.id) }); }
   if (p === '/api/milo-folder' && m === 'POST') { r = home.setup(user.id, b.path); if (r.error) return bad(res, r.error); return ok(res, r); }
@@ -516,7 +516,7 @@ async function api(req, res, url, user, token, preBody) {
     db.settings.updateChannel = b.channel === 'beta' ? 'beta' : 'stable'; store.save();
     store.log(user.id, 'settings', `Update channel: ${db.settings.updateChannel}`); return ok(res, await updater.check());
   }
-  if (p === '/api/update/check' && m === 'POST') return ok(res, await updater.check());
+  if (p === '/api/update/check' && m === 'POST') return ok(res, { ...(await updater.check()), updated: UPDATED, auto: { ...autoCfg(), waitingFor: autoBlockers() } }); // keep the auto-update setting in every answer, so the switch never shows off by mistake
   if (p === '/api/update/apply' && m === 'POST') {
     if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can update Milo.' });
     if (b.cancel) { updater.cancelWait(); return ok(res, updater.status()); }

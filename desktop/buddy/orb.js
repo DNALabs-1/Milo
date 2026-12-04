@@ -20,7 +20,7 @@ function draw() {
   if (S.chat) { const l = document.createElement('button'); l.className = 'go hist'; l.textContent = 'See this conversation in Milo'; l.onclick = () => window.orb.openMilo(S.chat); box.appendChild(l); }
   box.scrollTop = box.scrollHeight;
 }
-async function open(on) { S.open = on; if (on) { await window.orb.big(true); $('bubble').hidden = false; $('badge').hidden = true; draw(); setTimeout(() => $('q').focus(), 50); } else { $('bubble').hidden = true; await window.orb.big(false); } }
+async function open(on) { S.open = on; if (on) { loadAi(); await window.orb.big(true); $('bubble').hidden = false; $('badge').hidden = true; draw(); setTimeout(() => $('q').focus(), 50); } else { $('bubble').hidden = true; await window.orb.big(false); } }
 
 // ---- speaking ----
 let audio = null;
@@ -221,5 +221,17 @@ async function loadChar() {
     $('orb').classList.toggle('has-char', !!inner);
   } catch {}
 }
-loadChar(); setInterval(loadChar, 30000);
+// Which AI answers here: pick it right in the orb (same as Milo › Settings › Orb). 👁 = can see your screen.
+async function loadAi() {
+  try {
+    const lk = await window.orb.api('GET', '/api/look'); const sel = $('aiSel'); if (!sel || document.activeElement === sel) return;
+    const all = lk.all || []; const cur = all.find((e) => e.id === lk.using);
+    sel.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Pick for me' + (cur && !lk.pick ? ' (' + cur.name + ')' : ''); sel.appendChild(o0);
+    for (const e of all) { const o = document.createElement('option'); o.value = e.id; o.textContent = (e.sees ? '👁 ' : '') + e.name; if (lk.pick === e.id) o.selected = true; sel.appendChild(o); }
+    if (!all.length) { o0.textContent = 'No AI connected yet'; sel.disabled = true; } else sel.disabled = false;
+  } catch {}
+}
+$('aiSel').addEventListener('change', async (e) => { try { await window.orb.api('POST', '/api/profile', { prefs: { orbEngine: e.target.value } }); add('milo', 'Okay, I’ll answer with ' + (e.target.selectedOptions[0] || {}).textContent.replace(/^👁 /, '') + ' from now on.'); } catch (er) { add('milo', er.message); } loadAi(); });
+loadChar(); loadAi(); setInterval(() => { loadChar(); loadAi(); }, 30000);
 set('idle'); draw();
