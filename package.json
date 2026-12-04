@@ -1,6 +1,6 @@
 {
   "name": "milo",
-  "version": "1.28.10",
+  "version": "1.28.11",
   "description": "Your AI dashboard. Runs on your own computer.",
   "type": "module",
   "main": "server.js",

@@ -515,5 +515,10 @@
   ],
   "1.28.10": [
     "Every password box now has an eye button: press it to see what you typed, press again to hide it. On sign-up, sign-in, the lock screen, changing your password, and key boxes, on the computer and the phone."
+  ],
+  "1.28.11": [
+    "Voice speed works: changing the speed now changes Milo’s voice straight away (it used to replay the old recording), and plays a sample so you hear it.",
+    "New “Test my mic and voice” in Settings › Milo’s voice: say a sentence and Milo tells you which microphone it’s using, whether sound comes through, what it heard, and whether its own voice works, with the exact fix if not.",
+    "If Milo’s own voice ever fails, Milo now tells you, instead of quietly switching to the computer’s voice (which made every voice sound the same)."
   ]
 }

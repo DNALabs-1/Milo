@@ -1927,13 +1927,14 @@ function speakHere(text, done) {
   if (eng === 'milo' || eng === 'openai') {
     try { if (SAY.audio) SAY.audio.pause(); speechSynthesis.cancel(); } catch {}
     api('/api/tts', { method: 'POST', body: { text } }).then((r) => {
+      SAY.last = r && r.audio ? 'ok' : 'browser';
       if (!r || r.browser || !r.audio) return browserSay(text, end);
       const a = new Audio(`data:${r.type};base64,${r.audio}`); SAY.audio = a; a.playbackRate = r.type === 'audio/wav' ? 1 : Math.min(1.5, Math.max(0.7, voicePref().rate || 1));
       const pulse = setInterval(() => { const o = document.querySelector('.talk-orb .oc'); if (o) { o.style.transform = o.style.transform ? '' : 'scale(1.08)'; } }, 160);
       const stop = () => { clearInterval(pulse); end(); };
       a.onended = stop; a.onerror = () => { clearInterval(pulse); browserSay(text, end); };
       a.play().catch(() => { clearInterval(pulse); browserSay(text, end); });
-    }).catch(() => browserSay(text, end));
+    }).catch((e) => { SAY.last = 'error: ' + e.message; if (!SAY.told) { SAY.told = 1; toast(sysName() + '’s voice had a problem, so this computer’s own voice is speaking instead (that’s why voices sound the same). ' + e.message + ' Settings › Milo’s voice › Test shows more.', 12000); } browserSay(text, end); });
     setTimeout(end, Math.max(8000, text.length * 120));
     return;
   }
@@ -2804,7 +2805,8 @@ async function vSettings(tab, bodyOnly) {
     body = await connectorsHtml();
   } else if (tab === 'voice') {
     const heyOn = !!((S.user.prefs || {}).heyMilo);
-    const hey = `<section class="pn col" style="gap:8px;max-width:860px"><label class="spread" style="cursor:pointer"><span><span class="lb okc">“HEY MILO”</span><br><span class="muted small">Say “Hey Milo” (then what you need) and the orb wakes up and answers out loud. Works on this ${REMOTE ? 'phone' : 'computer'} while Milo is open. Only “Hey Milo” does anything; nothing is recorded or kept.${REMOTE ? '' : ' If this computer’s browser can’t listen, Milo uses its own ears (install Milo’s voice below).'}</span></span><input type="checkbox" class="su-switch" data-act="hey-toggle" ${heyOn ? 'checked' : ''} aria-label="Hey Milo"></label>${heyOn ? `<span class="small ${WK.on ? 'okc' : ''}">${WK.on ? '● Listening for “Hey Milo”' : 'Not listening right now (the microphone may be blocked).'}</span>` : ''}</section>`;
+    const hey = `<section class="pn col" style="gap:8px;max-width:860px"><label class="spread" style="cursor:pointer"><span><span class="lb okc">“HEY MILO”</span><br><span class="muted small">Say “Hey Milo” (then what you need) and the orb wakes up and answers out loud. Works on this ${REMOTE ? 'phone' : 'computer'} while Milo is open. Only “Hey Milo” does anything; nothing is recorded or kept.${REMOTE ? '' : ' If this computer’s browser can’t listen, Milo uses its own ears (install Milo’s voice below).'}</span></span><input type="checkbox" class="su-switch" data-act="hey-toggle" ${heyOn ? 'checked' : ''} aria-label="Hey Milo"></label>${heyOn ? `<span class="small ${WK.on ? 'okc' : ''}">${WK.on ? '● Listening for “Hey Milo”' : 'Not listening right now (the microphone may be blocked).'}</span>` : ''}</section>
+    <section class="pn col" style="gap:10px;max-width:860px"><div class="spread" style="gap:12px;flex-wrap:wrap"><span><span class="lb okc">TEST MY MIC AND VOICE</span><br><span class="muted small">Not hearing you, or every voice sounds the same? Press this, say a sentence, and Milo tells you exactly what’s wrong.</span></span><button class="btn2" data-act="mic-test">Test</button></div><div id="micTest" class="col" style="gap:8px"></div></section>`;
     const [lv, lk, vo, bd] = await Promise.all([api('/api/levels'), api('/api/look').catch(() => ({ engines: [] })), api('/api/voice').catch(() => ({ engine: 'browser', voices: [], openaiVoices: [] })), api('/api/buddy').catch(() => ({}))]);
     const bj = BD.job || (bd.job && (!bd.job.done || bd.job.error) ? bd.job : null);
     const vs = voiceList(); const cur = voicePref();
@@ -3608,6 +3610,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pulse-stripe-off') { await api('/api/projects/' + d.id + '/pulse/stripe', { method: 'POST', body: { key: '' } }); render(true); }
     else if (a === 'copy-text') { try { await navigator.clipboard.writeText(d.v); toast('Copied.'); } catch { toast('Select it and copy.'); } }
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
+    else if (a === 'mic-test') micTest();
     else if (a === 'voice-try') speakHere('Hi, I’m ' + sysName() + '. This is how I’ll sound when I talk to you.');
     else if (a === 'mg') { if (d.step === 'project' && !await confirmBox('Make the project? Milo copies the files into your Milo folder; the original stays as it is.')) return; b.disabled = true; try { const rr = await api('/api/migrate/' + d.id + '/' + d.step, { method: 'POST', body: d.skip ? { skip: true } : {} }); if (d.step === 'find' && rr) { MG.more = d.id; toast(`Found ${String(rr.file || '').split(/[\\/]/).pop()} and filed ${rr.placed} files.`); } } catch (e) { if (e.data && e.data.big) { if (confirm(e.message)) { try { await api('/api/migrate/' + d.id + '/project', { method: 'POST', body: { big: true } }); } catch (e2) { toast(e2.message); } } } else toast(e.message); } render(true); }
     else if (a === 'mg-more-done') { MG.more = ''; render(true); }
@@ -3691,7 +3694,7 @@ document.addEventListener('change', async (ev) => {
     if (k === 'vision-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbEngine: el.value } } }); S.user = r.user; toast('Saved.'); return; }
     if (k === 'tts-voice') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ttsVoice: el.value } } }); S.user = r.user; speakHere('Hi, this is how I sound.'); return; }
     if (k === 'voice-name') { voiceSave({ name: el.value }); speakHere('Hi, this is how I sound.'); return; }
-    if (k === 'voice-rate') { voiceSave({ rate: Number(el.value) }); api('/api/profile', { method: 'POST', body: { prefs: { ttsSpeed: Number(el.value) } } }).catch(() => {}); const o = document.getElementById('vRateV'); if (o) o.textContent = Number(el.value).toFixed(2) + '×'; return; }
+    if (k === 'voice-rate') { voiceSave({ rate: Number(el.value) }); api('/api/profile', { method: 'POST', body: { prefs: { ttsSpeed: Number(el.value) } } }).then((r) => { if (r && r.user) S.user = r.user; speakHere('This is my new speed.'); }).catch(() => {}); const o = document.getElementById('vRateV'); if (o) o.textContent = Number(el.value).toFixed(2) + '×'; return; }
     if (k === 'lang') { OBL = ''; const r = await api('/api/profile', { method: 'POST', body: { prefs: { lang: el.value } } }); S.user = r.user; I18N.set(el.value); if (S.ob && !S.user.onboarded) renderOnboarding(); else render(true); toast(el.value === 'en' ? 'Language: English' : 'Milo is switching language. The first time takes a moment.'); return; }
     if (k === 'new-engine') { setNewEngine(el.value); toast(`New chats use ${ENG[el.value] || el.value}.`); return; }
     if (k === 'cmd-engine') { setNewEngine(el.value); return; }
@@ -4210,3 +4213,50 @@ function vdPicked(f) {
   const start = () => { scan(document); new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches && n.matches('input[type="password"]')) add(n); else scan(n); } }).observe(document.body, { childList: true, subtree: true }); };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+
+// Settings › Milo's voice › Test: checks the microphone, Milo's ears and Milo's voice, and says plainly what's wrong.
+async function micTest() {
+  const out = document.getElementById('micTest'); if (!out) return;
+  const line = (html, cls) => { const d = document.createElement('div'); d.className = 'small ' + (cls || ''); d.innerHTML = html; out.appendChild(d); return d; };
+  const bad = (t) => line('✗ ' + t, 'micbad'); const good = (t) => line('✓ ' + t, 'okc');
+  out.innerHTML = '';
+  const win = S.meta.platform === 'win32', mac = S.meta.platform === 'darwin';
+  const where = win ? 'Windows Settings › Privacy &amp; security › Microphone: turn on <b>Microphone access</b> and <b>Let desktop apps access your microphone</b>, then close and reopen Milo.' : mac ? 'System Settings › Privacy &amp; Security › Microphone: turn on <b>Milo</b>, then close and reopen Milo.' : 'Allow the microphone for this page (the lock icon by the address), then reload.';
+  // 1. the microphone
+  if (window.miloDesktop && window.miloDesktop.askMic) { try { if (!(await window.miloDesktop.askMic())) { bad('The computer is blocking the microphone for Milo. ' + where); return; } } catch {} }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) {
+    if (/NotFound|DevicesNotFound/i.test(e.name)) bad('No microphone found. Plug one in (or turn on your headset), and check it’s picked in ' + (win ? 'Windows Settings › System › Sound › Input.' : 'your sound settings.'));
+    else if (/NotReadable|TrackStart/i.test(e.name)) bad('The microphone is busy or switched off. Close other apps using it (Zoom, Discord, Teams), then try again.');
+    else bad('The computer is blocking the microphone for Milo. ' + where);
+    return;
+  }
+  const label = (stream.getAudioTracks()[0] || {}).label || 'your microphone';
+  good('Milo can use the microphone: <b>' + h(label) + '</b>. ' + (win ? 'Wrong one? Pick yours in Windows Settings › System › Sound › Input.' : ''));
+  const meter = line('<span class="lb">SAY A SENTENCE NOW…</span><div class="mtbar"><i></i></div>');
+  const ctx = new AudioContext({ sampleRate: 16000 }); const src = ctx.createMediaStreamSource(stream); const node = ctx.createScriptProcessor(4096, 1, 1);
+  const parts = []; let peak = 0;
+  node.onaudioprocess = (ev) => { const d = ev.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); let s2 = 0; for (let i = 0; i < d.length; i++) s2 += d[i] * d[i]; const rms = Math.sqrt(s2 / d.length); peak = Math.max(peak, rms); const b = meter.querySelector('.mtbar i'); if (b) b.style.width = Math.min(100, rms * 900) + '%'; };
+  src.connect(node); node.connect(ctx.destination);
+  await new Promise((r) => setTimeout(r, 4500));
+  try { node.disconnect(); src.disconnect(); ctx.close(); } catch {} stream.getTracks().forEach((t) => t.stop());
+  meter.remove();
+  if (peak < 0.006) { bad('Milo heard only silence. The microphone may be muted, or a different one is picked' + (win ? ' (Windows Settings › System › Sound › Input: talk and watch its bar move).' : '.')); }
+  else {
+    good('Sound is coming through.');
+    // 2. Milo's ears turn it into words
+    const n = parts.reduce((a, x) => a + x.length, 0); const pcm = new Float32Array(n); let o = 0; for (const p of parts) { pcm.set(p, o); o += p.length; }
+    const bytes = new Uint8Array(pcm.buffer); let bin = ''; for (let k = 0; k < bytes.length; k += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 32768));
+    const wait = line('<span class="muted">Turning it into words…</span>');
+    try { const r = await api('/api/stt', { method: 'POST', body: { pcm: btoa(bin) } }); wait.remove(); if (r.text) good('Milo heard: “' + h(r.text) + '”'); else bad('Milo’s ears didn’t catch any words. Try again a little closer to the microphone.'); }
+    catch (e) { wait.remove(); if (/install/i.test(e.message)) bad('Milo needs its <b>ears</b> to understand you in the desktop app. They come with <b>' + h(sysName()) + '’s own voice</b>: pick it below and press Get (free, about 100 MB, stays on this computer).'); else bad('Milo’s ears had a problem: ' + h(e.message)); }
+  }
+  // 3. Milo's voice
+  const eng = (S.user && S.user.prefs && S.user.prefs.tts) || '';
+  if (eng === 'milo' || eng === 'openai') {
+    try { const r = await api('/api/tts', { method: 'POST', body: { text: 'Testing.' } }); if (r && r.audio) good((eng === 'milo' ? sysName() + '’s own voice' : 'OpenAI’s voice') + ' works, so each voice you pick sounds different.'); else bad('Milo’s voice isn’t set up, so this computer’s own voice speaks instead.'); }
+    catch (e) { bad('Milo’s voice had a problem, so this computer’s own voice is speaking instead (that’s why every voice sounds the same): ' + h(e.message)); }
+  } else line('<span class="muted">You’re using this computer’s built-in voice. For natural voices that really sound different, pick <b>' + h(sysName()) + '’s own voice</b> below.</span>');
+}
