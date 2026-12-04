@@ -113,6 +113,19 @@ ipcMain.handle('orb-size', (_e, n) => {
 ipcMain.handle('orb-size-get', () => ORB);
 ipcMain.handle('move', (_e, { dx, dy }) => { R.held = Date.now() + 15000; const b = win.getBounds(); win.setBounds(clamp({ ...b, x: b.x + dx, y: b.y + dy })); });
 ipcMain.handle('moved', () => savePos());
+// "Where do I click?": a sharp screenshot of the screen the orb is on, sent to Milo with what you're trying to
+// do; the answer comes back as a box on the screenshot, which is turned into a spot on your screen to point at.
+ipcMain.handle('locate', async (_e, { goal, history }) => {
+  const d = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
+  const W = Math.min(1920, Math.round(d.size.width * Math.min(d.scaleFactor || 1, 1.5)));
+  hideMark(); await new Promise((r) => setTimeout(r, 120));
+  const img = await shot(W); if (!img || img.isEmpty()) return { error: 'I couldn’t take a screenshot. Allow screen recording for Milo, then try again.' };
+  const sz = img.getSize();
+  let r; try { r = await api('POST', '/api/orb/locate', { image: 'data:image/jpeg;base64,' + img.toJPEG(72).toString('base64'), w: sz.width, h: sz.height, goal, history }); } catch (e) { return { error: e.message || 'Milo didn’t answer.' }; }
+  if (!r || r.error) return r || { error: 'Milo didn’t answer.' };
+  if (r.found) { const k = d.bounds.width / sz.width; pointAt({ x: d.bounds.x + r.x * k, y: d.bounds.y + r.y * k, w: r.w * k, h: r.h * k }, { guide: true }); await new Promise((z) => setTimeout(z, 480)); }
+  return r;
+});
 ipcMain.handle('shot', async () => { const img = await shot(1280); return img && !img.isEmpty() ? 'data:image/jpeg;base64,' + img.toJPEG(62).toString('base64') : ''; });
 // Watching: a screenshot every half second, keeping only the ones where something changed.
 ipcMain.handle('watch-start', () => {
@@ -218,11 +231,34 @@ function roamTick() {
 setInterval(roamTick, 33);
 // Fly over to a spot on the screen (something Milo wants to show you) and point at it, quickly, even when
 // walking is switched off. It stays there a while, then carries on as before.
-function pointAt(p) {
-  if (!win || big) return; const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;
+// A see-through marker drawn right on the thing to press: a glowing outline and a pointing hand. Clicks go
+// straight through it to the app underneath.
+let mark = null, markT = 0;
+const MARK_HTML = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+.r{position:absolute;left:24px;top:24px;right:24px;bottom:52px;border:3px solid #5CFFE0;border-radius:12px;box-shadow:0 0 0 4px rgba(92,255,224,.25),0 0 26px rgba(92,255,224,.8);animation:p 1.4s ease-in-out infinite}
+.h{position:absolute;left:50%;bottom:0;font-size:34px;transform:translateX(-50%);filter:drop-shadow(0 2px 5px rgba(0,0,0,.6));animation:b .8s ease-in-out infinite}
+@keyframes p{50%{box-shadow:0 0 0 9px rgba(92,255,224,.1),0 0 34px rgba(92,255,224,.9)}}@keyframes b{50%{translate:0 -7px}}</style></head><body><div class="r"></div><div class="h">👆</div></body></html>`);
+function showMark(box) {
+  try {
+    if (!mark || mark.isDestroyed()) { mark = new BrowserWindow({ frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, hasShadow: false, focusable: false, alwaysOnTop: true, skipTaskbar: true, show: false, webPreferences: { sandbox: true } }); mark.setIgnoreMouseEvents(true); mark.setAlwaysOnTop(true, 'screen-saver'); mark.loadURL(MARK_HTML); }
+    mark.setBounds({ x: Math.round(box.x - 24), y: Math.round(box.y - 24), width: Math.round(box.w + 48), height: Math.round(box.h + 76) });
+    mark.showInactive(); clearTimeout(markT); markT = setTimeout(hideMark, 60000);
+  } catch {}
+}
+function hideMark() { clearTimeout(markT); try { if (mark && !mark.isDestroyed()) mark.hide(); } catch {} }
+ipcMain.handle('mark-hide', () => hideMark());
+function pointAt(p, opts = {}) {
+  if (!win) return; if (big && opts.guide) setBig(false); if (big) return; const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;
   // sit just below and to the right of the thing, pointing up at it (or above it if there's no room below)
   let tx = Math.round(p.x + Math.min(p.w || 0, 160) * 0.5 - 18), ty = Math.round(p.y + (p.h || 0) + 6), up = true;
   if (ty + ORB > wa.y + wa.height) { ty = Math.round(p.y - ORB - 6); up = false; }
+  if (opts.guide) {
+    // Step by step, its speech bubble opens up and to the left of it, so it sits to the LEFT of the thing (or far
+    // enough to the right) that the bubble never covers what you need to press.
+    const room = BIG.w + 30; const mid = Math.round(p.y + (p.h || 0) / 2 - ORB / 2);
+    if (p.x - wa.x > room + ORB) { tx = Math.round(p.x - ORB - 28); ty = mid; } else { tx = Math.round(p.x + (p.w || 0) + room); ty = mid; }
+    up = true; showMark(p);
+  }
   tx = Math.max(wa.x, Math.min(tx, wa.x + wa.width - ORB)); ty = Math.max(wa.y, Math.min(ty, wa.y + wa.height - ORB));
   R.held = Date.now() + 20000; const b = win.getBounds(); const sx = b.x, sy = b.y, t0 = Date.now(), dur = 420;
   clearInterval(R.fly); R.fly = setInterval(() => {

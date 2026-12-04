@@ -14,6 +14,7 @@ function draw() {
   const box = $('msgs'); box.innerHTML = '';
   if (!S.msgs.length) { const d = document.createElement('div'); d.className = 'm milo'; d.textContent = 'Hi! Ask me anything, or ask what’s on your screen. I can watch a video with you and explain how to do it.'; box.appendChild(d); }
   for (const m of S.msgs) { const d = document.createElement('div'); d.className = 'm ' + m.role; d.textContent = m.text;
+    if (m.sg && m === S.msgs[S.msgs.length - 1] && S.sg) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of m.sg) { const b = document.createElement('button'); b.className = 'go' + (k === 'next' || k === 'again' ? ' gnext' : ''); b.textContent = l; b.onclick = () => (k === 'stop' ? sgStop() : sgStep()); row.appendChild(b); } d.appendChild(row); }
     if (m.guide && m === S.msgs[S.msgs.length - 1] && S.guide) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of [['back', 'Back'], ['next', S.guide.last ? 'Done' : 'Next ›'], ['stop', 'Stop']]) { if (k === 'back' && !S.guide.i) continue; const b = document.createElement('button'); b.className = 'go' + (k === 'next' ? ' gnext' : ''); b.textContent = l; b.onclick = () => window.orb.api('POST', '/api/orb/guide/ctl', { do: k }); row.appendChild(b); } d.appendChild(row); } if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } if (m.action && m.action.confirm && !m.action.done) { const b = document.createElement('button'); b.className = 'go yes'; b.textContent = 'Yes: ' + m.action.label; b.onclick = async () => { b.disabled = true; try { const r = await window.orb.api('POST', '/api/orb/act', { id: m.action.id }); m.action.done = true; add('milo', r.say || 'Done.', r.open); speak(r.say || 'Done.'); } catch (e) { add('milo', e.message); } }; d.appendChild(document.createElement('br')); d.appendChild(b); }
     box.appendChild(d); }
   if (S.chat) { const l = document.createElement('button'); l.className = 'go hist'; l.textContent = 'See this conversation in Milo'; l.onclick = () => window.orb.openMilo(S.chat); box.appendChild(l); }
@@ -39,13 +40,36 @@ async function ask(question, images, mode, seconds) {
   try { await window.orb.api('POST', '/api/look', { question, images: images || [], mode: mode || 'look', seconds: seconds || 0 }); }
   catch (e) { S.pending = false; add('milo', e.message); set('idle'); }
 }
+// ---- "Where do I click?": looks at your screen and points at the next thing, step by step ----
+const POINT_RE = /^(where (do|should|can) i (click|go|press|type|find)|what (do|should) i (click|press|do) next|what('?s| is) next|next step|(where'?s|where is|find|show me where|point (to|at)|help me find) )/i;
+const HELPDO_RE = /^(?:help me|walk me through|guide me(?: through)?|show me how to|how do i) (set ?up|sign up|create|connect|turn on|enable|configure|install|get to|change|add|make|log ?in|open|navigate|finish|do)\b(.{3,})/i;
+async function sgStart(goal) { S.sg = { goal, history: [] }; await sgStep(); }
+function sgStop(msg) { S.sg = null; window.orb.markHide && window.orb.markHide(); if (msg) add('milo', msg); else draw(); }
+async function sgStep() {
+  if (!S.sg) return; const sg = S.sg;
+  await open(false); await new Promise((r) => setTimeout(r, 260)); // out of the way for the screenshot
+  $('state').textContent = 'Looking at your screen…';
+  let r; try { r = await window.orb.locate(sg.goal, sg.history); } catch (e) { r = { error: e.message }; }
+  $('state').textContent = 'Here if you need me';
+  if (S.sg !== sg) return;
+  const say = (text, btns) => { S.msgs.push({ role: 'milo', text, sg: btns }); S.msgs = S.msgs.slice(-12); open(true); };
+  if (!r || r.error) return say((r && r.error) || 'Something went wrong looking at your screen.', [['again', 'Try again'], ['stop', 'Stop']]);
+  if (r.action === 'done') { sgStop(); return say('That’s it, you’re done! 🎉', null); }
+  if (!r.found) return say(`${r.say || 'I can’t see it on the screen right now.'}\nPress “Look again” when you’ve done that.`, [['again', 'Look again'], ['stop', 'Stop']]);
+  sg.history.push(r.say); speak(r.say);
+  say(`${sg.history.length}. ${r.say}\nI’m pointing at it. Do it, then press Next.`, [['next', 'Next ›'], ['stop', 'Stop']]);
+}
 async function command(text) {
   const t = String(text || '').trim(); if (!t) return;
   add('you', /sbp_[A-Za-z0-9_]{20,}/.test(t) ? 'sbp_•••• (Supabase token)' : t); // never show a pasted token
   if (S.watching) { if (STOPWATCH.test(t) || t.length > 12) return stopWatch(t); }
   if (S.pending) { add('milo', 'Still thinking about the last one…'); return; }
   if (WATCH.test(t)) return startWatch();
-  if (/^(where('?s| is| are| do i find)|find (the|my)|show me where|point (at|to)|help me find)/i.test(t.trim())) { window.orb.api('POST', '/api/orb/guide/ctl', { do: 'find', q: t }); add('milo', 'Looking on Milo’s page…'); return; }
+  if (S.awaitGoal) { S.awaitGoal = false; return sgStart(t); }
+  if (POINT_RE.test(t.trim())) { if (/^(what (do|should) i (click|press|do) next|what('?s| is) next|next step|where (do|should|can) i (click|go|press|type))\W*$/i.test(t.trim())) { if (S.sg) return sgStep(); S.awaitGoal = true; add('milo', 'What are you trying to do? (For example: “set up a project in Google Cloud Console”.)'); return; } return sgStart(t); }
+  { const hm = t.match(HELPDO_RE); // "help me set up Google Cloud Console": on-screen, step by step (Milo's own pages have their own walkthroughs)
+    const miloPage = /\b(milo|relay|supabase|pods?|automations?|cowork|crew|engines?|my phone|pair)\b/i.test(t) && !/google|console|aws|azure|stripe|shopify|website|\bsite\b|portal|dashboard/i.test(t);
+    if (hm && !miloPage) return sgStart(hm[2] + (hm[3] || '')); }
   if (/walk me|show me how|guide me/i.test(t)) { const l = t.toLowerCase(); const g = /relay|supabase/.test(l) ? 'relay' : /phone|pair/.test(l) ? 'phone' : /\bai\b|engine|claude|chatgpt|gemini/.test(l) ? 'ai' : /automation/.test(l) ? 'automation' : /\bpod/.test(l) ? 'pod' : /cowork|share|friend|crew/.test(l) ? 'cowork' : /connect|gmail|notion|slack|stripe|calendar/.test(l) ? 'connector' : /project/.test(l) ? 'project' : ''; if (g) { window.orb.openMilo(); setTimeout(() => window.orb.api('POST', '/api/orb/guide/ctl', { do: 'start', name: g }), 1200); add('milo', 'Opening Milo. Follow the glowing outline and the pointing hand; press Next here or in Milo when you’re ready.'); return; } }
   let img = '';
   if (SCREEN.test(t)) { try { img = await window.orb.shot(); } catch {} if (!img) add('milo', 'I couldn’t see your screen. On a Mac, allow Milo in System Settings › Privacy & Security › Screen Recording, then ask again.'); }
@@ -158,7 +182,8 @@ $('orbset').onclick = () => { open(false); window.orb.openMilo('#/settings/orb')
 $('ask').addEventListener('submit', (e) => { e.preventDefault(); const v = $('q').value; $('q').value = ''; command(v); });
 document.querySelector('.quick').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.q === 'look') command('What’s on my screen?');
+  if (b.dataset.q === 'point') { if (S.sg) sgStep(); else { S.awaitGoal = true; add('milo', 'What are you trying to do? I’ll look at your screen and point at each thing to click.'); $('q').focus(); } }
+  else if (b.dataset.q === 'look') command('What’s on my screen?');
   else if (b.dataset.q === 'watch') { if (S.watching) stopWatch(); else startWatch(); }
   else if (b.dataset.q === 'talk') talk();
 });

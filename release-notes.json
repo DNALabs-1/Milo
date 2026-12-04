@@ -469,5 +469,10 @@
     "New feet button in the desktop orb’s window: feet = it walks around; crossed-out feet = it stays where you put it.",
     "Ask “where’s the backup button?” (or “find …”, “show me where …”) and the orb points right at it. On the desktop the orb flies over to it, even with walking turned off, then goes back to what it was doing.",
     "Walkthroughs now fly the desktop orb to each thing they point at."
+  ],
+  "1.28.0": [
+    "“Show me where”: on any website or app, the desktop orb looks at your screen, outlines the exact thing to click or type in, flies over next to it and tells you what to do. Press Next and it finds the step after, all the way through (for example “help me set up Google Cloud Console”).",
+    "Ask the desktop orb “where do I click next?”, “where’s the API keys page?” or press the new 👉 Show me where button.",
+    "The screenshot is used only for that question and deleted straight away. The orb never types passwords or keys for you."
   ]
 }

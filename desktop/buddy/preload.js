@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('orb', {
   move: (dx, dy) => ipcRenderer.invoke('move', { dx, dy }),
   moved: () => ipcRenderer.invoke('moved'),
   shot: () => ipcRenderer.invoke('shot'),
+  locate: (goal, history) => ipcRenderer.invoke('locate', { goal, history }),
+  markHide: () => ipcRenderer.invoke('mark-hide'),
   watchStart: () => ipcRenderer.invoke('watch-start'),
   watchStop: () => ipcRenderer.invoke('watch-stop'),
   openMilo: (hash) => ipcRenderer.invoke('open-milo', hash),

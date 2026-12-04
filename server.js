@@ -19,6 +19,7 @@ import * as automations from './lib/automations.js';
 import * as diagnose from './lib/diagnose.js';
 import * as backup from './lib/backup.js';
 import * as supa from './lib/supa.js';
+import * as locate from './lib/locate.js';
 import * as engines from './lib/engines.js';
 import * as local from './lib/local.js';
 import * as projects from './lib/projects.js';
@@ -150,7 +151,7 @@ async function api(req, res, url, user, token, preBody) {
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
   const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
-  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : /^\/api\/characters/.test(p) ? 8e6 : /\/brand\/logo$/.test(p) ? 6e6 : 2e6);
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb/locate' ? 10e6 : p === '/api/orb-sound' ? 3e6 : /^\/api\/characters/.test(p) ? 8e6 : /\/brand\/logo$/.test(p) ? 6e6 : 2e6);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -691,6 +692,7 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
   if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/orb/locate' && m === 'POST') { r = await locate.locate(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); } // where to click, from a screenshot
   if (p === '/api/orb/point' && m === 'POST') { // the desktop orb flies over to a spot on the screen and points at it
     const x = Math.round(+b.x), y = Math.round(+b.y); if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(res, 'Where?');
     events.emit(user.id, 'orb-point', { x, y, w: Math.max(0, Math.round(+b.w || 0)), h: Math.max(0, Math.round(+b.h || 0)), label: String(b.label || '').slice(0, 80) }); return ok(res);
