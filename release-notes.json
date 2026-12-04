@@ -450,5 +450,10 @@
     "Fixed: Settings › Updates always showed the stable channel, even on early updates.",
     "Chats with no AI connected now say how to connect one, instead of an error.",
     "Pods get a short name instead of the first 40 letters of the description."
+  ],
+  "1.26.1": [
+    "Putting the orb on your computer now tells you what’s happening: downloading, starting, then “The orb is on your screen” once it has really appeared. The orb then says hi.",
+    "If the orb can’t start, Milo now says why and shows a Try again button, instead of doing nothing.",
+    "If an orb was already running, Milo brings it to the front instead of failing quietly. Turning the orb off closes it in every case."
   ]
 }

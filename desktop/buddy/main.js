@@ -10,7 +10,10 @@ let ORB = 96;              // the orb window when it's just the orb (you can res
 const BIG = { w: 380, h: 460 }; // with the speech bubble open
 let win = null, big = false, watch = null, full = null;
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// Only one orb at a time. If it's already running, the new copy says so and closes, and the one that's
+// there comes to the front.
+if (!app.requestSingleInstanceLock()) { console.log('MILO-ORB-ALREADY-RUNNING'); app.exit(3); }
+app.on('second-instance', () => { try { if (win) { win.showInactive(); win.moveTop(); } } catch {} });
 app.setName('Milo');
 
 const posFile = () => path.join(app.getPath('userData'), 'orb-position.json');
@@ -71,6 +74,7 @@ async function listen() {
         while ((i = buf.indexOf('\n\n')) >= 0) {
           const block = buf.slice(0, i); buf = buf.slice(i + 2);
           const ev = (block.match(/^event: (.*)$/m) || [])[1]; const data = (block.match(/^data: (.*)$/m) || [])[1];
+          if (ev === 'buddy-quit') { app.quit(); return; } // turned off in Milo
           if (ev && data && win) { try { win.webContents.send('event', { type: ev, data: JSON.parse(data) }); } catch {} }
         }
       }

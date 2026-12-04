@@ -182,7 +182,7 @@ async function api(req, res, url, user, token, preBody) {
   if (!needUser()) return;
   const prof = db.profiles[user.id] = db.profiles[user.id] || { prefs: {} };
 
-  if (p === '/api/events' && m === 'GET') return events.attach(req, res, user.id);
+  if (p === '/api/events' && m === 'GET') { if (req.buddy) buddy.hello(user.id); return events.attach(req, res, user.id); }
   if (p === '/api/onboarding' && m === 'POST') {
     prof.name = String(b.name || '').slice(0, 60); prof.uses = b.uses || []; prof.have = b.have || []; prof.prefs = { ...prof.prefs, ...(b.prefs || {}) }; if (!prof.onboarded && prof.prefs.simple === undefined) prof.prefs.simple = true; /* new people start with the simple menu */ prof.onboarded = true;
     prof.setup = { done: (b.done || []).map(String).slice(0, 20), skipped: (b.skipped || []).map(String).slice(0, 20), finished: false, at: new Date().toISOString() }; store.save();

@@ -287,7 +287,14 @@ function onEvent(type, data) {
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { sideRefresh(); if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
-  S_es.addEventListener('buddy', (e) => { setTimeout(() => buddyCheck(true), 1500); const d = JSON.parse(e.data); BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null; const el = document.getElementById('buddyMsg'); if (el && d.job) el.textContent = d.job.msg; if (!d.job || d.job.done) { if (d.job && d.job.done && !d.job.error) { if (BD.autoOn) { BD.autoOn = false; api('/api/buddy', { method: 'POST', body: { on: true } }).then(() => { if (route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); }).catch(() => {}); } toast('Milo is on your desktop.'); } if (route()[1] === 'voice' || route()[0] === 'setup') render(true); } });
+  S_es.addEventListener('buddy', (e) => {
+    setTimeout(() => buddyCheck(true), 1500); const d = JSON.parse(e.data);
+    BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null;
+    const el = document.getElementById('buddyMsg'); if (el && d.job && !d.job.done) el.textContent = d.job.msg;
+    if (d.job && d.job.done && !d.job.error && BD.autoOn) { BD.autoOn = false; BD.wait = Date.now(); } // downloaded: the server starts it; wait for it to show up
+    if (d.connected && BD.wait) { BD.wait = 0; toast('The Milo orb is on your screen.'); }
+    if (route()[1] === 'voice' || route()[1] === 'orb' || route()[0] === 'setup') render(true);
+  });
   S_es.addEventListener('voice', (e) => { VO.job = JSON.parse(e.data); const el = document.getElementById('voiceMsg'); if (el) el.textContent = VO.job.msg; if (VO.job.done) { if (!VO.job.error) { VO.job = null; toast('Milo’s voice is ready.'); } if (route()[1] === 'voice') render(true); } });
   S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
@@ -791,14 +798,30 @@ async function suAiHtml() {
     <div class="su-tiles"><div class="su-tile"><b>Milo's own AI</b><span class="muted small">Free and private. No account needed.</span><span class="su-tact"><a class="btn2 sm" href="#/settings/local" style="text-decoration:none;display:inline-flex;align-items:center">Set up</a></span></div></div>
     <p class="muted small su-alt">Installed something just now? <button class="link small" data-act="eng-refresh">Check again</button>${REMOTE ? '' : ` · Have an AI Milo didn’t spot? <button class="link small" data-act="scan-open">Look around this computer</button>`}</p>`;
 }
+// What's happening with the desktop orb, in words: downloading, starting, on the screen, or why it didn't start.
+function buddyState(bd) {
+  const waiting = BD.wait && Date.now() - BD.wait < 30000;
+  const late = BD.wait && !bd.connected && Date.now() - BD.wait >= 30000;
+  const msg = (t, tone) => `<div class="buddymsg ${tone || ''}" id="buddyMsg">${t}</div>`;
+  let top = '';
+  if (BD.job && !BD.job.done) top = msg(`<span class="spin"></span> ${h(BD.job.msg)}`, 'okc');
+  else if (BD.job && BD.job.error) top = msg(`${h(BD.job.msg)}`, 'warn');
+  else if (bd.connected) top = msg('✓ <b>The orb is on your screen</b>, bottom-right (drag it anywhere). It just said hi. Click it to ask anything.', 'okc');
+  else if (bd.lastError) top = msg(`<b>The orb didn’t start.</b> ${h(bd.lastError)}<br><span class="muted small">Press Try again. If it keeps happening, send this to support with ✉ Feedback.</span>`, 'warn');
+  else if (late) top = msg('<b>The orb hasn’t appeared yet.</b> Look at the bottom-right of your screen. If it isn’t there, press Try again.', 'warn');
+  else if (waiting || bd.starting) top = msg('<span class="spin"></span> Starting the orb on your screen…', 'okc');
+  const btns = BD.job && !BD.job.done ? '' : bd.connected ? '<button class="btn2 sm" data-act="buddy-on" data-v="0">Turn it off</button>'
+    : (bd.lastError || late || (BD.job && BD.job.error)) ? '<button class="btn" data-act="buddy-on" data-v="1">Try again</button>'
+    : waiting || bd.starting ? '' : '<button class="btn" data-act="buddy-on" data-v="1">Put the orb on my computer</button>';
+  return `${top}<div class="row" style="gap:10px;align-items:center">${btns}<span class="muted small">You can turn it off any time in Settings › Orb.</span></div>`;
+}
 async function suOrbHtml() {
   let bd = {}; try { bd = await api('/api/buddy'); } catch {}
   return `<section class="pn su-explain"><div class="su-orbdemo">${orb(90)}</div><ul>
     <li><b>Floats over every app</b>, not just Milo. Drag it anywhere.</li>
     <li><b>Ask it anything</b> about Milo, your work, or what’s on your screen (only when you ask it to look).</li>
     <li><b>It taps you</b> when something’s done, needs you, or an update is ready.</li></ul>
-    ${BD.job && !BD.job.done ? `<span class="small okc" id="buddyMsg">${h(BD.job.msg)}</span>` : BD.job && BD.job.error ? `<span class="small" style="color:var(--amber)" id="buddyMsg">${h(BD.job.msg)}</span>` : ''}
-    <div class="row" style="gap:10px;align-items:center">${BD.job && !BD.job.done ? '' : bd.running ? '<span class="tag okc">✓ THE ORB IS ON</span><button class="btn2 sm" data-act="buddy-on" data-v="0">Turn it off</button>' : '<button class="btn" data-act="buddy-on" data-v="1">Put the orb on my computer</button>'}<span class="muted small">You can turn it off any time in Settings › Orb.</span></div>
+    ${buddyState(bd)}
     <label class="spread su-hey" style="cursor:pointer"><span><b>Wake it by saying “Hey Milo”</b><br><span class="muted small">Then say what you need. Only “Hey Milo” does anything; nothing is recorded or kept.</span></span><input type="checkbox" class="su-switch" data-act="hey-toggle" ${(S.user.prefs || {}).heyMilo ? 'checked' : ''} aria-label="Hey Milo"></label></section>`;
 }
 function suHowHtml() {
@@ -2776,7 +2799,7 @@ async function vSettings(tab, bodyOnly) {
       <div class="row" style="gap:18px;align-items:center;flex-wrap:wrap"><div class="buddyprev">${orb(84, 'mini')}<span class="bp-bubble">It looks like you’re watching a tutorial. Want me to explain the steps?</span></div>
       <span class="muted small" style="flex:1 1 320px">A little ${h(sysName())} orb that floats over every app, like the old Office helper. Click it to ask anything. Drag it anywhere. Ask “what’s on my screen?” or have it watch a video and explain the steps. It pops up when a project step finishes. Press <b>${S.meta.platform === 'darwin' ? '⌘' : 'Ctrl'}+Shift+Space</b> from any app to talk to it, and again to send. Right-click it for options.</span></div>
       ${REMOTE ? '<span class="muted small">Set this up on your computer.</span>' : !bd.installed ? `<div class="col" style="gap:8px">${bj ? `<span class="small ${bj.error ? '' : 'okc'}" style="${bj.error ? 'color:var(--amber)' : ''}" id="buddyMsg">${h(bj.msg)}</span>` : ''}${!bj || bj.done ? `<div><button class="btn" data-act="buddy-install">Get the desktop orb</button></div><span class="muted small">A one-time download of about 100 MB into ${h(sysName())}’s folder. The first time it looks at your screen, your computer asks you to allow it.${S.meta.platform === 'darwin' ? ' On a Mac: System Settings › Privacy & Security › Screen Recording.' : ''}</span>` : ''}</div>`
-        : `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><span class="small ${bd.running ? 'okc' : 'muted'}">${bd.running ? '● On your desktop now' : bd.on ? 'Starting…' : 'Off'}</span><button class="${bd.on ? 'btn2' : 'btn'} sm" data-act="buddy-on" data-v="${bd.on ? 0 : 1}">${bd.on ? 'Turn it off' : 'Turn it on'}</button><span class="muted small">It starts with ${h(sysName())} when it’s on. Talking to it needs ${h(sysName())}’s voice (above), which includes its ears.</span></div>`}</section>
+        : `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><span class="small ${bd.connected ? 'okc' : 'muted'}">${bd.connected ? '● On your desktop now' : bd.lastError ? '<span style="color:var(--amber)">Didn’t start: ' + h(bd.lastError) + '</span>' : bd.on ? 'Starting…' : 'Off'}</span><button class="${bd.on && !bd.lastError ? 'btn2' : 'btn'} sm" data-act="buddy-on" data-v="${bd.on && !bd.lastError ? 0 : 1}">${bd.lastError ? 'Try again' : bd.on ? 'Turn it off' : 'Turn it on'}</button><span class="muted small">It starts with ${h(sysName())} when it’s on. Talking to it needs ${h(sysName())}’s voice (above), which includes its ears.</span></div>`}</section>
     <section class="pn col" style="gap:10px"><span class="lb okc">${h(sysName().toUpperCase())} ON TOP (BROWSER)</span><span class="muted small">The AI behind the floating ${h(sysName())} orb. ${h(sysName())}’s own local brain is the default; pick a bigger AI for harder questions about your screen.</span>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="flex:1 1 280px"><label class="lb" for="orbE">ORB BRAIN</label><select id="orbE" class="inp" data-change="vision-engine">${lk.engines.length ? `<option value="">${h(sysName())} (local), or the best available</option>${lk.engines.map((e) => `<option value="${h(e.id)}" ${lk.pick === e.id ? 'selected' : ''}>${h(e.name)}</option>`).join('')}` : '<option value="">No AI that can see pictures yet: get the starter brain in Local models</option>'}</select></div>
       ${'documentPictureInPicture' in window && !REMOTE ? '<button class="btn sm" data-hp="popout">Open the orb</button>' : ''}</div></section>`;
@@ -3545,7 +3568,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tts-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { tts: d.v } } }); S.user = r.user; render(true); }
     else if (a === 'voice-install') { try { await api('/api/voice/install', { method: 'POST' }); VO.job = { msg: 'Getting Milo’s voice…' }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'buddy-install') { try { await api('/api/buddy/install', { method: 'POST' }); BD.job = { msg: 'Getting the desktop orb (about 100 MB, once)…' }; render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'buddy-on') { try { if (d.v === '1') { const st = await api('/api/buddy'); if (!st.installed) { await api('/api/buddy/install', { method: 'POST' }); BD.autoOn = true; BD.job = { msg: 'Getting the desktop orb (about 100 MB, once). It turns on by itself when it’s ready…' }; render(true); return; } } await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); if (d.v === '1' && route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); } catch (e) { toast(e.message); } }
+    else if (a === 'buddy-on') { try { if (d.v === '1') { const st = await api('/api/buddy'); if (!st.installed) { await api('/api/buddy/install', { method: 'POST' }); BD.autoOn = true; BD.job = { msg: 'Getting the desktop orb (about 100 MB, once). It turns on by itself when it’s ready…' }; render(true); return; } } if (d.v === '1') { BD.wait = Date.now(); BD.job = null; } else BD.wait = 0; await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); render(true); if (d.v === '1') for (const ms of [4000, 10000, 20000, 31000]) setTimeout(() => { if (['setup', 'settings'].includes(route()[0])) render(true); }, ms); if (d.v === '1' && route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); } catch (e) { toast(e.message); } }
     else if (a === 'pulse-read') { b.disabled = true; const r = await api('/api/projects/' + d.id + '/pulse/read', { method: 'POST' }).catch((e) => ({ error: e.message })); if (r.error) toast(r.error); render(true); }
     else if (a === 'pulse-newkey') { if (!await confirmBox('Make a new key? The old one stops working, so you’ll need to update MILO_PULSE_KEY on the host.')) return; const r = await api('/api/projects/' + d.id + '/pulse', { method: 'POST', body: { newKey: true } }); PL.key = r.key; PL.pid = d.id; render(true); }
     else if (a === 'pulse-off') { if (!await confirmBox('Switch off Milo Pulse for this project? Milo stops reading its numbers.')) return; await api('/api/projects/' + d.id + '/pulse', { method: 'DELETE' }); PL.key = ''; render(true); }
