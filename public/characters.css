@@ -1,0 +1,49 @@
+/* Milo's characters: one set of moods for all of them. The state comes from a parent:
+   .s-listening, .s-thinking, .s-speaking, .s-offline / .s-sleep, and [data-alert] or .alert for news. */
+.chr{width:100%;height:100%;overflow:visible;display:block}
+.chr *{transform-box:fill-box;transform-origin:center}
+.chr .ch-body{animation:chBob 4.2s ease-in-out infinite}
+.chr .ch-shadow{animation:chShadow 4.2s ease-in-out infinite}
+.chr .ch-eyes{animation:chBlink 5.5s infinite}
+.chr .ch-acc{animation:chSway 6s ease-in-out infinite}
+.chr .ch-glow{animation:chGlow 4s ease-in-out infinite}
+.chr .ch-light{animation:chLight 2.8s ease-in-out infinite}
+.chr .ch-tail{transform-origin:0% 100%;animation:chTail 3.6s ease-in-out infinite}
+.chr .ch-squish{transform-origin:50% 100%;animation:chSquish 3.4s ease-in-out infinite}
+.chr .ch-leaves{transform-origin:50% 100%;animation:chLeaves 5s ease-in-out infinite}
+.chr-wisp .ch-acc{transform-origin:50% 100%;animation:chFlicker 2.2s ease-in-out infinite}
+/* listening: perks up and leans in */
+.s-listening .chr .ch-body{animation:chPerk 1s ease-in-out infinite}
+.s-listening .chr .ch-acc,.ears .chr .ch-acc{animation:chWiggle .6s ease-in-out infinite}
+/* thinking: looks around, works a little faster */
+.s-thinking .chr .ch-eyes,.busy .chr .ch-eyes{animation:chLook 2.4s ease-in-out infinite}
+.s-thinking .chr .ch-light,.busy .chr .ch-light{animation:chLight .7s ease-in-out infinite}
+.s-thinking .chr .ch-glow,.busy .chr .ch-glow{animation:chGlow 1.2s ease-in-out infinite}
+/* talking: the mouth moves */
+.s-speaking .chr .ch-mouth{animation:chTalk .28s ease-in-out infinite alternate}
+/* asleep or offline: eyes closed, dimmed */
+.s-offline .chr,.s-sleep .chr{filter:grayscale(.8) brightness(.7)}
+.s-offline .chr .ch-eyes,.s-sleep .chr .ch-eyes{animation:none;transform:scaleY(.12)}
+.s-offline .chr .ch-body,.s-sleep .chr .ch-body{animation:chBob 7s ease-in-out infinite}
+/* news: a calm wave and a soft glow, never shaking */
+[data-alert] .chr,.alert .chr{filter:drop-shadow(0 0 10px var(--al,var(--a)))}
+[data-alert] .chr .ch-acc,.alert .chr .ch-acc{animation:chWave 1.4s ease-in-out infinite}
+[data-alert] .chr .ch-body,.alert .chr .ch-body{animation:chHop 2.4s ease-in-out infinite}
+.dragging .chr .ch-body{animation:none;transform:rotate(-6deg)}
+@keyframes chBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@keyframes chShadow{0%,100%{transform:scaleX(1);opacity:.25}50%{transform:scaleX(.88);opacity:.17}}
+@keyframes chBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes chSway{0%,100%{transform:rotate(0)}50%{transform:rotate(3deg)}}
+@keyframes chGlow{0%,100%{opacity:.35;transform:scale(.92)}50%{opacity:.6;transform:scale(1.06)}}
+@keyframes chLight{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes chTail{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
+@keyframes chSquish{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.96)}}
+@keyframes chLeaves{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes chFlicker{0%,100%{transform:scale(1,1) skewX(0)}30%{transform:scale(.98,1.03) skewX(2deg)}60%{transform:scale(1.02,.98) skewX(-2deg)}}
+@keyframes chPerk{0%,100%{transform:translateY(-2px) scale(1.04) rotate(-3deg)}50%{transform:translateY(-4px) scale(1.06) rotate(3deg)}}
+@keyframes chWiggle{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes chLook{0%,100%{transform:translateX(0)}25%{transform:translateX(-2.5px)}75%{transform:translateX(2.5px)}}
+@keyframes chTalk{from{transform:scaleY(.5)}to{transform:scaleY(1.7)}}
+@keyframes chWave{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes chHop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.chr *{animation:none!important}}

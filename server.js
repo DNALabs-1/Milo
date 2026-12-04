@@ -11,6 +11,7 @@ import * as vault from './lib/vault.js';
 import * as sys from './lib/system.js';
 import * as scan from './lib/scan.js';
 import * as brains from './lib/brains.js';
+import * as chars from './lib/chars.js';
 import * as cowork from './lib/cowork.js';
 import * as brand from './lib/brand.js';
 import * as team from './lib/team.js';
@@ -136,7 +137,7 @@ async function api(req, res, url, user, token, preBody) {
   const needAdmin = () => { if (!needUser()) return false; if (user.role !== 'admin') { send(res, 403, { error: 'Admins only.' }); return false; } return true; };
   let mm;
   const rawPack = m === 'POST' && preBody === undefined && /^\/api\/migrate\/[^/]+\/pack$/.test(p); // a zip upload, read below
-  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : /\/brand\/logo$/.test(p) ? 6e6 : 2e6);
+  const b = rawPack ? {} : preBody !== undefined ? preBody : m === 'GET' ? {} : await body(req, p === '/api/look' || p === '/api/stt' ? 24e6 : p === '/api/orb-sound' ? 3e6 : p === '/api/characters' ? 8e6 : /\/brand\/logo$/.test(p) ? 6e6 : 2e6);
   let r;
 
   if (p === '/api/state' && m === 'GET') {
@@ -422,6 +423,13 @@ async function api(req, res, url, user, token, preBody) {
   if ((mm = p.match(/^\/api\/cloud\/([^/]+)$/)) && m === 'DELETE') { cloud.remove(user.id, mm[1]); return ok(res); }
   if (p === '/api/update' && m === 'GET') return ok(res, { ...updater.status(), updated: UPDATED, auto: { ...autoCfg(), waitingFor: autoBlockers() } });
   if (p === '/api/active' && m === 'POST') return ok(res);
+  // ---- Characters (the orb's other looks) ----
+  if (p === '/api/characters' && m === 'GET') return ok(res, { characters: chars.list(user.id) });
+  if (p === '/api/characters' && m === 'POST') { r = await chars.make(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if ((mm = p.match(/^\/api\/characters\/([^/]+)$/))) {
+    if (m === 'GET') { const c = chars.get(user.id, mm[1]); return c ? ok(res, { id: c.id, name: c.name, svg: c.svg }) : bad(res, 'Not found.'); }
+    if (m === 'DELETE') return ok(res, chars.remove(user.id, mm[1]));
+  }
   // ---- Brains ----
   if (p === '/api/brains' && m === 'GET') return ok(res, { brains: brains.list(user.id) });
   if (p === '/api/brains' && m === 'POST') { r = brains.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }

@@ -1349,3 +1349,15 @@ html.classic .acro-pill i{background:var(--ink);box-shadow:none}
 .cwpod iframe{width:100%;height:100%;border:0}
 .brsrc{word-break:break-all}
 @media (max-width:700px){.cwfriend{min-width:0;flex:1 1 100%}.cwpod{height:60vh}}
+/* characters: the picker in Settings › Orb, and the corner character */
+.chgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.chtile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px 12px;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--a) 3%,transparent);color:var(--ink);font:inherit;cursor:pointer;text-align:center}
+.chtile:hover{border-color:color-mix(in srgb,var(--a) 45%,transparent)}
+.chtile.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 9%,transparent);box-shadow:0 0 0 1px var(--a) inset}
+.chprev{width:74px;height:74px;display:grid;place-items:center;margin-bottom:4px}
+.chdel{position:absolute;top:6px;right:8px;font-size:18px;line-height:1;color:var(--mut);padding:2px 6px;border-radius:8px}
+.chdel:hover{color:var(--red,#FF8A7A);background:color-mix(in srgb,var(--red,#FF8A7A) 12%,transparent)}
+.chwrap{display:inline-block;flex:none}
+.mh-orb.has-char{background:transparent!important;border-color:transparent!important;box-shadow:none!important;width:72px;height:72px}
+.mh-orb.has-char .chr{filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}
+.mh-orb.has-char.alert .chr{filter:drop-shadow(0 0 10px var(--a)) drop-shadow(0 6px 12px rgba(0,0,0,.35))}

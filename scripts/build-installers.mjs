@@ -14,6 +14,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// the desktop orb uses the same character and sound files as the app
+for (const f of ['characters.js', 'characters.css', 'orb-sounds.js']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(ROOT, 'desktop', 'buddy', f));
 const OUT = path.join(ROOT, 'installers');
 const TMP = path.join(ROOT, '.installer-build');
 const MAC_ONLY = process.argv.includes('--mac-only');

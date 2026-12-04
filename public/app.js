@@ -468,6 +468,18 @@ function bellPaint() { const b = document.getElementById('bellSlot'); if (b) b.i
 document.addEventListener('click', (e) => { if (S.bellOpen && !e.target.closest('#bellSlot')) { S.bellOpen = false; bellPaint(); } }, true);
 // A name spelled out as a tile, like the website does for Milo: the first letters light up.
 const acroPill = (words) => `<span class="acro-pill" aria-label="${h(words.join(' '))}"><i aria-hidden="true"></i>${words.map((w) => `<span>${h(w).replace(/(^\p{L}|-\p{Lu})/gu, (m) => m.length > 1 ? `-<b>${m[1]}</b>` : `<b>${m}</b>`)}</span>`).join('')}</span>`;
+// The orb's look: the orb itself, one of Milo's characters, or one you made (Settings › Orb).
+const CHAR = { svg: {}, loading: {} };
+const charPref = () => ((S.user || {}).prefs || {}).orbChar || { id: 'orb' };
+function charHtml(size, pref) {
+  const c = pref || charPref(); const M = window.MiloChars;
+  if (!M || !c.id || c.id === 'orb') return orb(size, 'mini');
+  if (c.custom) {
+    if (!CHAR.svg[c.id] && !CHAR.loading[c.id]) { CHAR.loading[c.id] = true; api('/api/characters/' + c.id).then((r) => { CHAR.svg[c.id] = r.svg; try { helperDraw(); } catch {} if (route()[0] === 'settings') render(true); }).catch(() => {}); }
+    return CHAR.svg[c.id] ? `<span class="chwrap" style="width:${size}px;height:${size}px">${M.svg(c.id, CHAR.svg[c.id])}</span>` : orb(size, 'mini');
+  }
+  return M.has(c.id) ? `<span class="chwrap" style="width:${size}px;height:${size}px">${M.svg(c.id)}</span>` : orb(size, 'mini');
+}
 const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['pods', 'Pods'], ['cowork', 'Cowork'], ['brains', 'Brains'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
 const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];
 const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', pods: 'Pods', cowork: 'Cowork', brains: 'Brains', tool: 'Pods', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', tool: 'Tool', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
@@ -1605,7 +1617,7 @@ function helperDraw() {
   if (!cornerOrb() && !HP.open && !AL.open) { el.innerHTML = ''; return; } // the orb by the Milo name stands in for it
   const top = alTop();
   el.classList.toggle('noorb', !cornerOrb());
-  el.innerHTML = `${orbAlertsHtml()}${cornerOrb() ? '' : '<span hidden>'}<button class="mh-orb${WK.on ? ' ears' : ''}${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${orb(54, 'mini')}</button>${cornerOrb() ? '' : '</span>'}
+  el.innerHTML = `${orbAlertsHtml()}${cornerOrb() ? '' : '<span hidden>'}<button class="mh-orb${charPref().id && charPref().id !== 'orb' ? ' has-char' : ''}${WK.on ? ' ears' : ''}${HP.open ? ' open' : ''}${busy ? ' busy' : ''}${top ? ' alert k-' + top.kind : ''}" data-hp="toggle" aria-label="${HP.open ? 'Close Milo' : top ? AL_LABEL[top.kind] + ': ' + h(top.text) + '. Click to see.' : 'Ask Milo about this page. Drag to move it.'}" title="Drag to move" aria-expanded="${HP.open}">${charHtml(54)}</button>${cornerOrb() ? '' : '</span>'}
   ${HP.open ? `<section class="mh-panel" role="dialog" aria-label="Milo">
     <div class="mh-head">${orb(26, 'mini')}<span class="mh-ttl"><b>Milo</b><span>${h(pageLabel())}</span></span>
       ${updIconHtml('mh-ib')}${HP.msgs.length ? `<button class="mh-ib" data-hp="clear" title="Clear this chat" aria-label="Clear this chat">${svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>` : ''}${'documentPictureInPicture' in window && !REMOTE ? `<button class="mh-ib" data-hp="popout" title="Pop out: keep Milo on top of every app" aria-label="Pop out">${svg('M14 4h6v6M20 4l-8 8M18 14v6H4V6h6')}</button>` : ''}<button class="mh-ib" data-hp="hide" title="Hide the orb (bring it back from the edge of the screen)" aria-label="Hide the orb">${svg('M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.3-1')}</button><button class="mh-ib" data-hp="toggle" aria-label="Close" title="Close">${svg('M6 6l12 12M18 6L6 18')}</button></div>
@@ -2497,7 +2509,14 @@ async function vSettings(tab, bodyOnly) {
   let body = '';
   if (tab === 'orb') {
     const sp = sndPrefs(); const row = (id, name) => `<div class="snd${sp.id === id ? ' on' : ''}"><button class="snd-play" data-act="snd-try" data-v="${id}" aria-label="Play ${h(name)}">${svg('M8 5v14l11-7z')}</button><span class="grow">${h(name)}</span>${sp.id === id ? '<span class="tag okc">IN USE</span>' : `<button class="btn2 sm" data-act="snd-use" data-v="${id}">Use</button>`}</div>`;
-    body = `<section class="pn col" style="gap:14px"><span class="lb">NOTIFICATION SOUND</span>
+    const cp = charPref(); const mine = (await api('/api/characters').catch(() => ({ characters: [] }))).characters;
+    const tile = (id, name, blurb, custom) => `<button type="button" class="chtile${cp.id === id ? ' on' : ''}" data-act="char-use" data-v="${id}" data-c="${custom ? 1 : ''}" aria-pressed="${cp.id === id}"><span class="chprev">${charHtml(74, { id, custom })}</span><b>${h(name)}</b><span class="muted small">${h(blurb)}</span>${custom ? `<span class="chdel" data-act="char-del" data-v="${id}" role="button" aria-label="Delete ${h(name)}" title="Delete">×</span>` : ''}</button>`;
+    body = `<section class="pn col" style="gap:14px"><span class="lb">CHARACTER</span><span class="muted small">Pick how Milo looks on your screen. The corner orb in the app and the desktop orb both change. They all listen, think, talk and tap you the same way.</span>
+      <div class="chgrid">${(window.MiloChars ? window.MiloChars.list : []).map((c) => tile(c.id, c.name, c.blurb)).join('')}${mine.map((c) => tile(c.id, c.name, 'Made by you', true)).join('')}</div></section>
+    <section class="pn col" style="gap:12px"><span class="lb">MAKE YOUR OWN</span><span class="muted small">Describe a character and your AI draws it. Add a reference photo if you like. It takes about a minute.</span>
+      <form data-form="char-make" class="col" style="gap:10px"><div class="row" style="gap:8px;flex-wrap:wrap"><input name="name" class="inp" placeholder="Name it: e.g. Sparky" required maxlength="40" style="flex:1 1 180px"><label class="btn2 sm snd-up" style="align-self:center">${svg('M4 16l4-4 4 4 4-6 4 6M4 20h16')}<span id="charImgName">Add a reference photo</span><input type="file" accept="image/png,image/jpeg,image/webp" data-act="char-img" hidden></label></div>
+      <textarea name="describe" class="inp" rows="3" required placeholder="What it looks like: e.g. a tiny glowing fairy with blue wings that floats and sparkles"></textarea><div><button class="btn">${svg('M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z')} Draw it</button></div></form></section>
+    <section class="pn col" style="gap:14px"><span class="lb">NOTIFICATION SOUND</span>
       <label class="spread" style="cursor:pointer"><span>Play a sound when the orb has news<br><span class="muted small">Finished jobs, things that need you, problems and updates. The desktop orb uses the same sound.</span></span><input type="checkbox" class="su-switch" data-act="snd-on" ${sp.on ? 'checked' : ''} aria-label="Play a sound"></label>
       <div class="field"><label class="lb" for="sndVol">VOLUME</label><input id="sndVol" type="range" min="0" max="100" value="${Math.round(sp.vol * 100)}" data-act="snd-vol" class="snd-vol"></div></section>
     <section class="pn col" style="gap:6px"><span class="lb">SOUNDS</span><div class="sndgrid">${(window.MiloSounds ? window.MiloSounds.list : []).map((x) => row(x.id, x.name)).join('')}${row('none', 'No sound')}</div></section>
@@ -2933,6 +2952,7 @@ document.addEventListener('submit', async (ev) => {
   const fail = (e) => { if (errEl) errEl.textContent = e.message; else toast(e.message); };
   if (kind === 'pair-paste') { pairFrom(v.link); return; }
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
+  if (kind === 'char-make') { try { toast('Drawing it… this takes about a minute.'); const r = await api('/api/characters', { method: 'POST', body: { name: v.name, describe: v.describe, image: S.charImg || '' } }); S.charImg = ''; const pr = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: { id: r.character.id, custom: true } } } }); S.user = pr.user; helperDraw(); toast(`${r.character.name} is ready, and Milo is wearing it now.`); render(true); } catch (e) { fail(e); } finally { if (btn && document.body.contains(btn)) btn.disabled = false; } return; }
   if (kind.startsWith('cw-') || kind.startsWith('brain-')) { try {
     if (kind === 'cw-friend') { await api('/api/cowork/friends', { method: 'POST', body: { code: v.code } }); toast('Request sent. They’re in your Crew once they accept.'); render(true); }
     else if (kind === 'cw-joincode') { const r = await api('/api/cowork/join', { method: 'POST', body: { code: v.code } }); closeModal(); go('cowork/j/' + r.joined); }
@@ -3207,6 +3227,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tt-copy') { const t = document.getElementById('ttRaw'); if (t) { await navigator.clipboard.writeText(t.textContent); toast('Copied.'); } }
     else if (a === 'tt-download') { const t = document.getElementById('ttRaw'); if (t) { const u = URL.createObjectURL(new Blob([t.textContent], { type: 'text/markdown' })); const x = document.createElement('a'); x.href = u; x.download = (d.name || 'Think Tank') + '.md'; x.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }
     else if (a === 'pair-scan') { pairScan(); }
+    else if (a === 'char-use') { if (ev.target.closest('.chdel')) return; const pref = { id: d.v, custom: !!d.c }; const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: pref } } }); S.user = r.user; helperDraw(); render(true); toast('Milo’s look is changed. The desktop orb changes within a minute.'); }
+    else if (a === 'char-del') { if (!await confirmBox('Delete this character?')) return; await api('/api/characters/' + d.v, { method: 'DELETE' }); if (charPref().id === d.v) { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: { id: 'orb' } } } }); S.user = r.user; helperDraw(); } render(true); }
     else if (a === 'cw-share') { await cwShareModal(d.id); }
     else if (a === 'cw-join') { modal(`<h2 class="h2" style="margin:0">Join with a code</h2><form data-form="cw-joincode" class="col" style="gap:12px"><input name="code" class="inp mono" placeholder="Paste the share code (starts with cw1.)" required autocomplete="off" aria-label="Share code"><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Open it</button></div></form>`); }
     else if (a === 'cw-req') { await api('/api/cowork/requests/' + d.id, { method: 'POST', body: { yes: d.v === '1' } }); render(true); }
@@ -3887,6 +3909,13 @@ boot();
 document.addEventListener('change', async (e) => {
   const t = e.target; if (!t || !t.dataset) return;
   if (t.dataset.act === 'snd-vol') { const p = { ...sndPrefs(), vol: Number(t.value) / 100 }; try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbSound: p } } }); S.user = r.user; } catch {} sndPlay(p); }
+  if (t.dataset.act === 'char-img' && t.files && t.files[0]) {
+    const f = t.files[0]; const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+    const im = new Image(); await new Promise((ok) => { im.onload = ok; im.onerror = ok; im.src = url; });
+    const k = Math.min(1, 768 / Math.max(im.width || 1, im.height || 1)); const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); S.charImg = cv.toDataURL('image/jpeg', 0.85);
+    const n = document.getElementById('charImgName'); if (n) n.textContent = '✓ ' + f.name.slice(0, 28);
+  }
   if (t.dataset.act === 'snd-file' && t.files && t.files[0]) {
     const f = t.files[0]; if (f.size > 1.5 * 1024 * 1024) { toast('That sound is too big. Keep it under 1.5 MB (a few seconds).'); return; }
     const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });

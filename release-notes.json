@@ -357,5 +357,10 @@
     "New: Brains. Knowledge libraries that live on your computer: GitHub repos, websites, folders and notes. Milo searches them in every chat, even offline, and “Suggest sources” finds free ones for you.",
     "Pods shows its name spelled out (Personal On-Demand Software), and Home shows Milo’s once setup is finished.",
     "The tour and the orb know about Cowork, Brains, orb commands, automatic updates and phone pairing, and the orb can answer questions about them offline."
+  ],
+  "1.20.0": [
+    "New: characters. Milo can be the orb, or Byte the robot, Wisp, Owl, Fox, Blob, Cat or Sprout. Pick one in Settings › Orb, and the corner orb and the desktop orb both change.",
+    "Every character breathes, blinks, perks up when listening, looks around while thinking, moves its mouth while talking, and waves gently when it has news.",
+    "Make your own: describe a character (and add a reference photo if you like) and your AI draws it. The drawing is cleaned so it can’t run anything or reach the internet."
   ]
 }

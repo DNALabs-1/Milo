@@ -70,3 +70,8 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 #app[data-alert] .oc{animation:alPulseSoft 2.6s ease-in-out infinite!important}
 #app[data-alert] .oglow{animation:alGlowSoft 2.6s ease-in-out infinite!important}
 #app[data-alert] .o2{animation:alSpin 4s linear infinite}#app[data-alert] .o3{animation:alSpin 5s linear infinite reverse}
+/* a character instead of the orb: it does its own moving, so the orb's spin, shake and colour change are off */
+.orb.has-char{animation:none!important;filter:none!important}
+.orb.has-char .chr{filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
+#app[data-alert] .orb.has-char .chr{filter:drop-shadow(0 0 12px var(--al)) drop-shadow(0 6px 10px rgba(0,0,0,.4))}
+.s-offline .orb.has-char{filter:none!important}

@@ -135,4 +135,22 @@ document.querySelector('.quick').addEventListener('click', (e) => {
   else if (b.dataset.q === 'talk') talk();
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+// ---- the character (Milo › Settings › Orb): the orb, one of Milo's characters, or one you made ----
+const ORB_HTML = $('orb').innerHTML; let CHAR_KEY = 'orb';
+async function loadChar() {
+  try {
+    const st = await window.orb.api('GET', '/api/state'); const c = ((((st || {}).user || {}).prefs || {}).orbChar) || { id: 'orb' };
+    const key = c.id + (c.custom ? ':c' : ''); if (key === CHAR_KEY) return;
+    let inner = '';
+    if (c.id && c.id !== 'orb' && window.MiloChars) {
+      if (c.custom) { const r = await window.orb.api('GET', '/api/characters/' + c.id); if (r && r.svg) inner = window.MiloChars.svg(c.id, r.svg); }
+      else if (window.MiloChars.has(c.id)) inner = window.MiloChars.svg(c.id);
+    }
+    const badge = $('badge').outerHTML; CHAR_KEY = inner ? key : 'orb';
+    $('orb').innerHTML = (inner || ORB_HTML.replace(/<span id="badge"[\s\S]*?<\/span>/, '')) + (inner ? badge : '');
+    if (!inner && !$('badge')) $('orb').insertAdjacentHTML('beforeend', badge);
+    $('orb').classList.toggle('has-char', !!inner);
+  } catch {}
+}
+loadChar(); setInterval(loadChar, 30000);
 set('idle'); draw();
