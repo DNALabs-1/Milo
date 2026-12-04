@@ -243,7 +243,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem', 'studio', 'brand', 'scan', 'cowork', 'brain', 'relay-setup']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem', 'studio', 'brand', 'scan', 'cowork', 'brain', 'relay-setup', 'guide-ctl']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -264,6 +264,8 @@ function pollInstall() {
 }
 async function seedCtl() { try { const { runs } = await api('/api/runs'); runs.filter((r) => r.control).forEach(trackCtl); } catch {} }
 function onEvent(type, data) {
+  if (type === 'guide-ctl' && data.do === 'start') { if (window.MiloGuide) window.MiloGuide.start(data.name); return; }
+  if (type === 'guide-ctl') { if (window.MiloGuide) (data.do === 'stop' ? window.MiloGuide.end : data.do === 'back' ? window.MiloGuide.back : window.MiloGuide.next)(); return; }
   if (type === 'relay-setup') { if (data.error) toast(data.error, 9000); else if (data.done) { toast('Your own relay is ready. Milo is restarting; then pair your phone again.', 9000); setTimeout(updWaitBack, 2500); } else if (data.step) toast(data.step, 4000); return; } const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
 {
   const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
@@ -285,7 +287,7 @@ function onEvent(type, data) {
   S_es.addEventListener('thinktank', (e) => { const d = JSON.parse(e.data); if (d.done && d.title) toast(`Think Tank finished: ${d.title}`); if (route()[0] === 'thinktank') softRefresh(); });
   S_es.addEventListener('chat', () => { sideRefresh(); if (route()[0] === 'chats') softRefresh(); });
   S_es.addEventListener('helper', () => { helperLoad(); });
-  S_es.addEventListener('buddy', (e) => { setTimeout(() => buddyCheck(true), 1500); const d = JSON.parse(e.data); BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null; const el = document.getElementById('buddyMsg'); if (el && d.job) el.textContent = d.job.msg; if (!d.job || d.job.done) { if (d.job && d.job.done && !d.job.error) toast('Milo is on your desktop.'); if (route()[1] === 'voice') render(true); } });
+  S_es.addEventListener('buddy', (e) => { setTimeout(() => buddyCheck(true), 1500); const d = JSON.parse(e.data); BD.job = d.job && !(d.job.done && !d.job.error) ? d.job : null; const el = document.getElementById('buddyMsg'); if (el && d.job) el.textContent = d.job.msg; if (!d.job || d.job.done) { if (d.job && d.job.done && !d.job.error) { if (BD.autoOn) { BD.autoOn = false; api('/api/buddy', { method: 'POST', body: { on: true } }).then(() => { if (route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); }).catch(() => {}); } toast('Milo is on your desktop.'); } if (route()[1] === 'voice' || route()[0] === 'setup') render(true); } });
   S_es.addEventListener('voice', (e) => { VO.job = JSON.parse(e.data); const el = document.getElementById('voiceMsg'); if (el) el.textContent = VO.job.msg; if (VO.job.done) { if (!VO.job.error) { VO.job = null; toast('Milo’s voice is ready.'); } if (route()[1] === 'voice') render(true); } });
   S_es.addEventListener('look', (e) => { const d = JSON.parse(e.data); (EVX.look || []).forEach((f) => f(d)); });
   S_es.addEventListener('migrate', () => { if (route()[0] === 'migrate') softRefresh(); });
@@ -373,7 +375,8 @@ function offline(msg) {
 
 let softTimer = null;
 function softRefresh() { clearTimeout(softTimer); softTimer = setTimeout(() => { if (flowBusy()) return softRefresh(); const a = document.activeElement; if (a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.value) return; render(true); }, 250); }
-window.addEventListener('hashchange', () => { if (S.drawer) { S.drawer = false; const sh = document.querySelector('.shell'); if (sh) sh.classList.remove('drawer'); } if (REMOTE && /pair=/.test(location.hash)) { if (RL) RL.close(); RL = null; S.user = null; boot(); } else render(); });
+window.addEventListener('hashchange', () => { if (TR.on && TR.name === 'project' && route()[0] !== 'project') tourEnd(); // a project's tour ends when you leave the project
+ if (S.drawer) { S.drawer = false; const sh = document.querySelector('.shell'); if (sh) sh.classList.remove('drawer'); } if (REMOTE && /pair=/.test(location.hash)) { if (RL) RL.close(); RL = null; S.user = null; boot(); } else render(); });
 
 // ---------- render ----------
 async function render(soft) {
@@ -423,7 +426,7 @@ async function render(soft) {
   const ms = document.querySelector('.msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
   const af = document.querySelector('[data-autofocus]'); if (af && !soft && !matchMedia('(pointer:coarse)').matches && !document.getElementById('srch')) af.focus();
   deskTheme(); brandTheme(); if (route()[0] === 'project' && !TR.on && !LS.get('tourProject') && document.querySelector('.pteam')) { LS.set('tourProject', 1); setTimeout(() => tourStart('project'), 700); } if (wakeWanted() !== WK.on) wakeSync();
-  if (TR.on) setTimeout(() => { const st = TOURS[TR.name][TR.i]; if (st && document.getElementById('tourx')) tourPlace(tourEl(st)); }, 50);
+  if (TR.on) setTimeout(() => { const st = tourSteps(TR.name)[TR.i]; if (st && document.getElementById('tourx')) tourPlace(tourEl(st)); }, 50);
   helperMount();
 }
 
@@ -515,6 +518,17 @@ function charHtml(size, pref) {
   return M.has(c.id) ? `<span class="chwrap" style="width:${Math.round(size * 1.45)}px;height:${Math.round(size * 1.45)}px;margin:${-Math.round(size * 0.22)}px">${M.svg(c.id)}</span>` : orb(size, 'mini');
 }
 const NAV_MAIN = [['home', 'Home'], ['chats', 'Chats'], ['projects', 'Projects'], ['automations', 'Automations'], ['pods', 'Pods'], ['cowork', 'Cowork'], ['brains', 'Brains'], ['minis', 'Milo Minis'], ['studio', 'Studio'], ['thinktank', 'Think Tank']];
+// Google and Slack need a one-time developer setup to connect directly. The easy way for most people is
+// through their own Zapier account: one sign-in, then switch the app on in Zapier.
+const zapAlt = (zap) => (zap ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="https://mcp.zapier.com" target="_blank" rel="noopener noreferrer" title="The easy way: switch it on in your Zapier connection">Easy way: turn on in Zapier ↗</a>` : `<button class="btn2 sm" data-act="conn-key" data-v="zapier" title="The easy way: one Zapier sign-in, no Google or Slack developer setup">Easy way: through Zapier</button>`) + `<button class="btn2 sm guidebtn" data-guide="zapier" title="The orb walks you through it"><span class="gdot"></span>Show me</button>`;
+// Which walkthrough fits the page you're on ("Walk me through it" in the top bar).
+function guideFor() {
+  if (!window.MiloGuide) return '';
+  const r = route().join('/');
+  const map = { 'settings/engines': 'ai', 'settings/phone': 'phone', 'settings/connectors': 'connector', 'projects/new': 'project', projects: 'project', automations: 'automation', pods: 'pods', cowork: 'cowork' };
+  const g = map[r] === 'pods' ? 'pod' : map[r]; return g && window.MiloGuide.has(g) ? g : '';
+}
+const guideBtn = (name, label = 'Let the orb walk you through it') => window.MiloGuide && window.MiloGuide.has(name) ? `<button type="button" class="btn2 sm guidebtn" data-guide="${name}"><span class="gdot"></span>${h(label)}</button>` : '';
 // Simple mode: new people see just the four things they need first. Everything else is one press away.
 const SIMPLE_NAV = ['home', 'chats', 'projects', 'automations'];
 const isSimple = () => !!(S.user && S.user.prefs && S.user.prefs.simple);
@@ -565,6 +579,7 @@ function shell(view, inner) {
 </nav>
 <main>
   <div class="topbar"><button type="button" class="ib mhamb" data-act="drawer" aria-label="Menu" title="Menu">${svg('M4 7h16M4 12h16M4 17h10')}</button>${REMOTE ? `<a href="#/settings/computers" class="pcchip" title="Your Milos: switch, sign out, Face ID"><span id="linkdot" class="linkdot${RL && RL.joined ? ' on' : ''}"></span>${h((activePair() || {}).name || 'Computer')}</a>` : ''}${ctxHtml(view)}<span class="grow"></span>
+    ${guideFor() ? `<button type="button" class="btn2 sm guidebtn gtop-btn" data-guide="${guideFor()}" title="The orb shows you each step and points at what to press"><span class="gdot"></span><span class="gl">Walk me through it</span></button>` : ''}
     <button type="button" class="ib" data-act="search" title="Search (Ctrl+K)" aria-label="Search">${svg(ICON.search)}</button>
     <button type="button" class="ib mnew" data-act="chat-new" title="New chat" aria-label="New chat">${svg('M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z')}</button>
     <button type="button" class="ib" data-act="newtab" title="${desk ? 'New tab (Ctrl+T)' : 'Open in a new browser tab'}" aria-label="New tab">${svg(ICON.newtab)}</button>
@@ -688,7 +703,7 @@ function suFrame(key, title, sub, body, foot) {
   return `<div class="setup"><aside class="su-rail"><div class="su-brand">${orb(44, 'mini')}<span><b>${h(sysName())}</b><span class="lb">SETUP</span></span></div>
     <div class="su-prog" aria-hidden="true"><i style="width:${Math.round((i + 1) / keys.length * 100)}%"></i></div>
     <ol class="su-steps">${rail}</ol><span class="muted small su-note">Skip anything. You can come back to it any time from Settings.</span></aside>
-    <main class="su-main"><div class="su-head"><span class="lb okc">STEP ${i + 1} OF ${keys.length}</span><h1 class="h1">${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>
+    <main class="su-main"><div class="su-head"><span class="lb okc">STEP ${i + 1} OF ${keys.length}</span><h1 class="h1">${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}${guideBtn('setup-' + key) ? `<div style="margin-top:12px">${guideBtn('setup-' + key)}</div>` : ''}</div>
     <div class="su-body col">${body}</div><div class="su-foot">${foot}</div></main></div>`;
 }
 const suFoot = (back, skip, next, nextLabel) => `${back ? `<button class="btn2" data-act="${back}">Back</button>` : '<span></span>'}<span class="grow"></span>${skip ? `<button class="btn2 su-skip" data-act="${skip}">Skip for now</button>` : ''}<button class="btn" data-act="${next}">${nextLabel || 'Continue'}</button>`;
@@ -782,7 +797,8 @@ async function suOrbHtml() {
     <li><b>Floats over every app</b>, not just Milo. Drag it anywhere.</li>
     <li><b>Ask it anything</b> about Milo, your work, or what’s on your screen (only when you ask it to look).</li>
     <li><b>It taps you</b> when something’s done, needs you, or an update is ready.</li></ul>
-    <div class="row" style="gap:10px;align-items:center">${bd.running ? '<span class="tag okc">✓ THE ORB IS ON</span><button class="btn2 sm" data-act="buddy-on" data-v="0">Turn it off</button>' : '<button class="btn" data-act="buddy-on" data-v="1">Put the orb on my computer</button>'}<span class="muted small">You can turn it off any time in Settings › Orb.</span></div>
+    ${BD.job && !BD.job.done ? `<span class="small okc" id="buddyMsg">${h(BD.job.msg)}</span>` : BD.job && BD.job.error ? `<span class="small" style="color:var(--amber)" id="buddyMsg">${h(BD.job.msg)}</span>` : ''}
+    <div class="row" style="gap:10px;align-items:center">${BD.job && !BD.job.done ? '' : bd.running ? '<span class="tag okc">✓ THE ORB IS ON</span><button class="btn2 sm" data-act="buddy-on" data-v="0">Turn it off</button>' : '<button class="btn" data-act="buddy-on" data-v="1">Put the orb on my computer</button>'}<span class="muted small">You can turn it off any time in Settings › Orb.</span></div>
     <label class="spread su-hey" style="cursor:pointer"><span><b>Wake it by saying “Hey Milo”</b><br><span class="muted small">Then say what you need. Only “Hey Milo” does anything; nothing is recorded or kept.</span></span><input type="checkbox" class="su-switch" data-act="hey-toggle" ${(S.user.prefs || {}).heyMilo ? 'checked' : ''} aria-label="Hey Milo"></label></section>`;
 }
 function suHowHtml() {
@@ -1670,6 +1686,12 @@ function helperDraw() {
 async function helperSend(text, change) {
   if (/^\s*(quit|quit milo|exit milo|close milo|shut ?down milo|turn off milo)\s*(anyway)?\s*[.!]?\s*$/i.test(String(text || ''))) { HP.open = false; helperDraw(); return quitMilo(!/anyway/i.test(text)); }
   if (await orbCommand(String(text || ''))) return;
+  // "walk me through connecting an AI", "show me how to make a project", "guide me through the phone"...
+  const wt = String(text || '').toLowerCase();
+  if (window.MiloGuide && /walk me|show me how|guide me|help me (set up|connect|make)|how do i (set up|connect|make|add|put)/.test(wt)) {
+    const g = /relay|supabase/.test(wt) ? 'relay' : /phone|iphone|android|pair/.test(wt) ? 'phone' : /\bai\b|engine|claude|chatgpt|gemini|codex/.test(wt) ? 'ai' : /automation|schedule/.test(wt) ? 'automation' : /\bpods?\b|app|game|tool|calculator/.test(wt) && !/connect/.test(wt) ? 'pod' : /cowork|crew|share|friend/.test(wt) ? 'cowork' : /connect|gmail|notion|slack|stripe|calendar|account/.test(wt) ? 'connector' : /project/.test(wt) ? 'project' : route()[0] === 'setup' ? 'setup-' + (route()[1] || '') : '';
+    if (g && window.MiloGuide.has(g)) { HP.open = false; helperDraw(); window.MiloGuide.start(g); return; }
+  }
   const r = route(); const pid = r[0] === 'project' ? r[1] : '';
   const main = document.querySelector('main'); const pageText = main ? main.innerText.slice(0, 3500) : '';
   HP.sending = true; helperDraw();
@@ -2068,7 +2090,7 @@ async function connectorsHtml() {
   const card = (name, what, state, on, btns) => `<div class="card concard${on ? ' on' : ''}"><div class="spread"><span class="hd" style="font-size:17px">${name}</span><span class="tag" style="color:${on ? 'var(--a)' : 'var(--mut)'}">${state}</span></div><span class="muted small">${what}</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">${btns}</div></div>`;
   const link = (to, l, primary) => `<a class="${primary ? 'btn' : 'btn2'} sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/${to}">${l}</a>`;
   const preset = (key) => cn && cn.presets.find((x) => x.key === key);
-  const mcp = (key, name, what) => { const x = preset(key); const on = !!(x && x.added); return card(name, what, on ? '✓ CONNECTED' : 'NOT CONNECTED', on, cn ? (on ? link('settings/connections', 'Manage') : `<button class="btn sm" data-act="conn-add" data-v="${key}" ${cn.ais.length ? '' : 'disabled title="Install Claude Code, Codex or Gemini CLI first"'}>Connect</button>`) : '<span class="muted small">Connect it on the computer, as the admin.</span>'); };
+  const mcp = (key, name, what) => { const x = preset(key); const on = !!(x && x.added); return card(name, what, on ? '✓ CONNECTED' : 'NOT CONNECTED', on, cn ? (on ? link('settings/connections', 'Manage') : `<button class="btn sm" data-act="conn-add" data-v="${key}" ${cn.ais.length ? '' : 'disabled title="Install Claude Code, Codex or Gemini CLI first"'}>Connect</button>${x && (x.google || x.key === 'slack') ? zapAlt(cn.presets.some((z) => z.key === 'zapier' && z.added)) : ''}`) : '<span class="muted small">Connect it on the computer, as the admin.</span>'); };
   return `<section class="pn col" style="gap:6px"><span class="lb okc">CONNECTORS</span><span class="muted small">Your accounts and apps that ${h(sysName())}’s AIs can work in. Each one signs in with that service’s own sign-in, so ${h(sysName())} never sees your passwords. AIs still ask before anything risky (going live, spending, deleting).</span></section>
   <span class="lb">YOUR CODE AND FILES</span><div class="grid">
     ${card('GitHub', 'Saves every project as a repo, so your code is backed up and has a history. Needed to push and to bring repos in.', g.ghUser ? '✓ ' + h(g.ghUser) : g.gh ? 'NOT SIGNED IN' : 'NOT INSTALLED', !!g.ghUser, (g.gh && !g.ghUser && !REMOTE ? '<button class="btn sm" data-act="tool-login" data-v="gh">Sign in to GitHub</button>' : '') + link('settings/repos', g.ghUser ? 'Your repos' : 'Set up', !g.gh))}
@@ -2101,7 +2123,7 @@ function connMoreHtml(cn) {
   const btn = (x) => x.added ? '<span class="tag okc">✓ CONNECTED</span>'
     : x.via === 'zapier' ? (zap ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="https://mcp.zapier.com" target="_blank" rel="noopener noreferrer">Turn on in Zapier ↗</a>` : `<button class="btn2 sm" data-act="conn-key" data-v="zapier">Connect Zapier first</button>`)
     : x.keyed || x.pasteUrl ? `<button class="btn sm" data-act="conn-key" data-v="${x.key}" ${cn.ais.length ? '' : 'disabled'}>Connect</button>`
-    : `<button class="btn sm" data-act="conn-add" data-v="${x.key}" ${cn.ais.length ? '' : 'disabled'}>Connect</button>${x.keyAlt ? `<button class="btn2 sm" data-act="conn-key" data-v="${x.key}">Use a key</button>` : ''}`;
+    : `<button class="btn sm" data-act="conn-add" data-v="${x.key}" ${cn.ais.length ? '' : 'disabled'}>Connect</button>${x.keyAlt ? `<button class="btn2 sm" data-act="conn-key" data-v="${x.key}">Use a key</button>` : ''}${x.google || x.key === 'slack' ? zapAlt(zap) : ''}`;
   return `<details class="pn connmore" ${S.connOpen ? 'open' : ''} data-act-toggle="conn-more"><summary><span class="lb">SHOW MORE · ${more.length} CONNECTORS</span><span class="muted small"> Outlook, Teams, Zoom, Dropbox, HubSpot, Salesforce, Shopify, QuickBooks, Canva, Asana, Resend and more</span></summary>
     <div class="col" style="gap:12px;margin-top:12px"><span class="muted small"><b>Official</b> ones connect with that company’s own sign-in. <b>Through Zapier</b> ones work after you connect Zapier once (free plan available) and turn the app on there. Milo still asks before sending, buying or posting anything.</span>
     <input class="inp" data-input="conn-search" placeholder="Search: email, invoices, shopify, meetings…">
@@ -2997,7 +3019,7 @@ document.addEventListener('input', (ev) => { if (ev.target.dataset && ev.target.
 function relayBox(st) {
   const r = st.relay || {};
   return `<section class="pn col" style="max-width:860px;gap:10px"><span class="lb">RELAY</span>
-  <div class="spread" style="gap:12px;flex-wrap:nowrap;align-items:center"><span><b>${r.own ? 'Using your own relay' : 'Using Milo’s relay'}</b><br><span class="muted small">${r.own ? h(r.url.replace(/^https:\/\//, '')) + ' · your phone and Cowork go through it.' : 'The relay passes sealed messages between your computer, your phone and your Cowork Crew. It can’t read them. Milo’s shared one is fine for most people; your own one means nobody else’s use can slow yours.'}</span></span>
+  <div class="spread" style="gap:12px;flex-wrap:wrap;align-items:center"><span><b>${r.own ? 'Using your own relay ✓' : 'Your own relay (recommended)'}</b><br><span class="muted small">${r.own ? h(r.url.replace(/^https:\/\//, '')) + ' · your phone and Cowork go through it.' : '<b>Do this first.</b> The relay passes sealed messages between your computer, your phone and your Cowork Crew (it can’t read them). Set up your own on a free Supabase account so it’s yours alone: about 2 minutes, and Milo does the work. Until then Milo’s shared one is used.'}</span></span>
   ${r.own ? '<button class="btn2 sm" style="white-space:nowrap;flex:none" data-act="relay-off">Go back to Milo’s</button>' : '<button class="btn sm" style="white-space:nowrap;flex:none" data-act="relay-auto-show">Set up my own</button>'}</div>
   <div id="relayAuto" hidden>${st.oauth ? `<div class="col" style="gap:6px;margin-bottom:12px"><div><button class="btn" data-act="relay-connect">Connect Supabase</button></div><span class="muted small">Opens Supabase in your browser. Sign in (or make a free account) and press <b>Approve</b>. Milo does the rest. Or use a token instead:</span></div>` : ''}<ol class="small" style="margin:0 0 8px;padding-left:18px;line-height:1.8"><li>Make a free account at <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">supabase.com</a> (or sign in).</li><li>Open <a href="https://supabase.com/dashboard/account/tokens" target="_blank" rel="noopener">Access Tokens</a>, press <b>Generate new token</b>, name it “Milo”, and copy it.</li><li>Paste it here (or into the Milo orb) and press <b>Set it up</b>. Milo makes a free project called “milo-relay”, connects to it and restarts. About 2 minutes.</li></ol>
   <form class="col" data-form="relay-auto" style="gap:8px" autocomplete="off"><input class="inp mono" name="token" type="password" placeholder="sbp_…" aria-label="Supabase access token" required><div class="row" style="gap:8px;align-items:center"><button class="btn sm">Set it up</button><button type="button" class="btn2 sm" data-act="relay-show">Enter it myself instead</button><span class="small" id="relayStep"></span></div><div class="err" id="relayAutoErr"></div></form>
@@ -3020,13 +3042,14 @@ async function vPhone() {
   const alHtml = al ? `<section class="pn col" style="max-width:860px"><span class="lb okc">ALWAYS AVAILABLE</span>
     <div class="spread"><span><b>Keep this computer awake</b><br><span class="muted small">While phone access is on, the computer won\u2019t go to sleep (the screen can still turn off).</span></span>${sw(al.keepAwake, `data-act="always" data-k="keepAwake" data-v="${al.keepAwake ? 0 : 1}" aria-label="Keep awake"`)}</div>
     <div class="spread"><span><b>Start ${h(sysName())} when ${al.platform === 'win32' ? 'Windows starts' : al.platform === 'darwin' ? 'you log in to this Mac' : 'this computer starts'}</b><br><span class="muted small">${h(sysName())} runs quietly in the background, so your phone can always reach it.</span></span>${sw(al.autostart, `data-act="always" data-k="autostart" data-v="${al.autostart ? 0 : 1}" aria-label="Start with computer"`)}</div></section>` : '';
-  return `<section class="pn col" style="max-width:860px"><div class="spread"><span><b>Phone access</b><br><span class="muted small">Use ${h(sysName())} from your phone or any browser, anywhere. Your computer must be on with ${h(sysName())} running.</span></span>${sw(st.enabled, `data-act="phone-on" data-v="${st.enabled ? 0 : 1}" aria-label="Phone access"`)}</div>${state}</section>
+  const ownR = st.relay && st.relay.own;
+  return `${ownR ? '' : relayBox(st)}<section class="pn col" style="max-width:860px"><div class="spread"><span><b>Phone access</b><br><span class="muted small">Use ${h(sysName())} from your phone or any browser, anywhere. Your computer must be on with ${h(sysName())} running.</span></span>${sw(st.enabled, `data-act="phone-on" data-v="${st.enabled ? 0 : 1}" aria-label="Phone access"`)}</div>${state}</section>
   ${st.enabled ? `<div class="row"><section class="pn col" style="flex:0 1 300px;align-items:center;text-align:center"><span class="lb okc">SCAN WITH YOUR PHONE</span><div class="qrbox">${qr || '<span class="muted small">QR code unavailable. Use the link.</span>'}</div><span class="muted small">iPhone: scan this with the Camera app and open the link, tap Share \u203a Add to Home Screen, then open Milo from its new icon and tap <b>Scan the QR code</b> to pair it there. You only do this once.</span></section>
   <section class="pn col" style="flex:1 1 340px"><span class="lb">OR OPEN THIS LINK ON THE DEVICE</span><span class="mono small" style="word-break:break-all;color:var(--mut)">${h(st.link.replace(/#pair=.*/, '#pair=\u2022\u2022\u2022\u2022\u2022\u2022'))}</span><div><button class="btn2 sm" data-act="phone-copy" data-v="${h(st.link)}">Copy link</button></div>
   <span class="muted small">Treat this link like a key: anyone with it reaches your sign-in screen (they still need your password).</span>
   <span class="lb" style="margin-top:8px">PAIRED DEVICES</span>${st.devices.length ? st.devices.map((x) => `<div class="spread small"><span>${h(x.name)}</span><span class="mono" style="color:var(--mut)">last seen ${ago(x.lastSeen)}</span></div>`).join('') : '<span class="muted small">None yet.</span>'}
   <div><button class="btn-danger" data-act="phone-reset">Sign out all phones</button></div></section></div>
-  <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}${alHtml}${relayBox(st)}`;
+  <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}${alHtml}${ownR ? relayBox(st) : ''}`;
 }
 
 // ---------- help ----------
@@ -3313,7 +3336,7 @@ document.addEventListener('click', async (ev) => {
         <span class="muted small">Your key is locked on this computer and only used when you pick ${h(d.n)}.</span>
         <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Connect</button></div></form>`);
     }
-    else if (a === 'dc-mark') { const ok = d.v === '1'; let note = ''; if (!ok) { note = await textBox('What went wrong?', 'A few words is fine, like “it doesn’t move” or “the icon is blank”.'); if (note === null) return; } const cur = { ...((S.user.prefs || {}).devCheck || {}) }; const k = d.k; if (cur[k] && cur[k].ok === ok && ok) delete cur[k]; else cur[k] = { ok, note: note.slice(0, 300), at: new Date().toISOString() }; const r = await api('/api/profile', { method: 'POST', body: { prefs: { devCheck: cur } } }); S.user = r.user; render(true); }
+    else if (a === 'dc-mark') { const ok = d.v === '1'; let note = ''; if (!ok) { note = await askText('What went wrong? (a few words is fine)', ''); if (note === null) return; } const cur = { ...((S.user.prefs || {}).devCheck || {}) }; const k = d.k; if (cur[k] && cur[k].ok === ok && ok) delete cur[k]; else cur[k] = { ok, note: note.slice(0, 300), at: new Date().toISOString() }; const r = await api('/api/profile', { method: 'POST', body: { prefs: { devCheck: cur } } }); S.user = r.user; render(true); }
     else if (a === 'relay-connect') { try { const r = await api('/api/relay/connect', { method: 'POST' }); if (window.miloDesktop && window.miloDesktop.openExternal) window.miloDesktop.openExternal(r.url); else window.open(r.url, '_blank', 'noopener'); toast('Finish in your browser: sign in and press Approve. Milo takes it from there.', 9000); } catch (e) { toast(e.message); } }
     else if (a === 'relay-auto-show') { const f = document.getElementById('relayAuto'); if (f) { f.hidden = false; const i = f.querySelector('input'); if (i) i.focus(); } }
     else if (a === 'relay-show') { const ra = document.getElementById('relayAuto'); if (ra) ra.hidden = true; const f = document.getElementById('relayForm'); if (f) { f.hidden = false; const i = f.querySelector('input'); if (i) i.focus(); } }
@@ -3522,7 +3545,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'tts-engine') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { tts: d.v } } }); S.user = r.user; render(true); }
     else if (a === 'voice-install') { try { await api('/api/voice/install', { method: 'POST' }); VO.job = { msg: 'Getting Milo’s voice…' }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'buddy-install') { try { await api('/api/buddy/install', { method: 'POST' }); BD.job = { msg: 'Getting the desktop orb (about 100 MB, once)…' }; render(true); } catch (e) { toast(e.message); } }
-    else if (a === 'buddy-on') { try { await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); if (d.v === '1' && route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); } catch (e) { toast(e.message); } }
+    else if (a === 'buddy-on') { try { if (d.v === '1') { const st = await api('/api/buddy'); if (!st.installed) { await api('/api/buddy/install', { method: 'POST' }); BD.autoOn = true; BD.job = { msg: 'Getting the desktop orb (about 100 MB, once). It turns on by itself when it’s ready…' }; render(true); return; } } await api('/api/buddy', { method: 'POST', body: { on: d.v === '1' } }); setTimeout(() => render(true), 1200); if (d.v === '1' && route()[0] === 'setup') for (const ms of [3500, 8000]) setTimeout(() => api('/api/orb/tip', { method: 'POST', body: { step: 'orb' } }).catch(() => {}), ms); } catch (e) { toast(e.message); } }
     else if (a === 'pulse-read') { b.disabled = true; const r = await api('/api/projects/' + d.id + '/pulse/read', { method: 'POST' }).catch((e) => ({ error: e.message })); if (r.error) toast(r.error); render(true); }
     else if (a === 'pulse-newkey') { if (!await confirmBox('Make a new key? The old one stops working, so you’ll need to update MILO_PULSE_KEY on the host.')) return; const r = await api('/api/projects/' + d.id + '/pulse', { method: 'POST', body: { newKey: true } }); PL.key = r.key; PL.pid = d.id; render(true); }
     else if (a === 'pulse-off') { if (!await confirmBox('Switch off Milo Pulse for this project? Milo stops reading its numbers.')) return; await api('/api/projects/' + d.id + '/pulse', { method: 'DELETE' }); PL.key = ''; render(true); }
@@ -3635,16 +3658,6 @@ document.addEventListener('change', async (ev) => {
 
 window.confirmBox = (...a) => confirmBox(...a);
 // Milo's own yes/no pop-up (in place of the plain system box). Resolves true or false.
-// Ask for a line of text in Milo's own dialog (the desktop window doesn't allow browser prompts).
-function textBox(title, hint = '') {
-  return new Promise((done) => {
-    modal(`<form class="col" id="tbForm" style="gap:10px"><h2 class="h2" style="margin:0">${h(title)}</h2>${hint ? `<span class="muted small">${h(hint)}</span>` : ''}<input class="inp" id="tbIn" maxlength="300" autocomplete="off"><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Save</button></div></form>`);
-    const d = document.getElementById('mdl'); let val = null;
-    const f = document.getElementById('tbForm'); f.addEventListener('submit', (e) => { e.preventDefault(); e.stopPropagation(); val = document.getElementById('tbIn').value.trim(); closeModal(); });
-    setTimeout(() => { const i = document.getElementById('tbIn'); if (i) i.focus(); }, 30);
-    d.addEventListener('close', () => done(val));
-  });
-}
 function confirmBox(text, opts = {}) {
   return new Promise((done) => {
     const danger = /\b(delete|remove|erase|wipe|turn off|stop|forget|disconnect|replace)\b/i.test(text);
@@ -3733,6 +3746,15 @@ const TOURS = {
     ]
 };
 const TR = { on: false, name: '', i: 0 };
+// With the simple menu on, the tour skips what's tucked away and shows where to find it instead.
+function tourSteps(name) {
+  const all = TOURS[name]; if (name !== 'app' || !isSimple()) return all;
+  const hidden = /pods|cowork|brains|minis|studio|thinktank|nmorebtn/;
+  const out = all.filter((x) => !hidden.test(x.sel || ''));
+  const at = out.findIndex((x) => /automations/.test(x.sel || '')) + 1;
+  out.splice(at, 0, { sel: '[data-act="simple-off"]', title: 'Show all features', text: 'Milo starts simple. Press this any time to add Pods (build your own apps), Cowork (share with people), Brains (your offline libraries), Milo Minis, Studio, Think Tank and more to the menu.' });
+  return out;
+}
 function tourStart(name) { TR.on = true; TR.name = name; TR.i = 0; HP.open = false; AL.open = false; try { helperDraw(); } catch {} tourShow(); }
 function tourEnd() {
   TR.on = false; const el = document.getElementById('tourx'); if (el) el.remove();
@@ -3740,7 +3762,7 @@ function tourEnd() {
 }
 const tourEl = (st) => { if (!st.sel) return null; const all = [...document.querySelectorAll(st.sel)].filter((x) => x.offsetParent || x.getClientRects().length); const e = all[st.idx || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? e : null; };
 async function tourShow(dir = 1) {
-  const steps = TOURS[TR.name]; if (!TR.on) return;
+  const steps = tourSteps(TR.name); if (!TR.on) return;
   if (TR.i < 0) TR.i = 0;
   if (TR.i >= steps.length) return tourEnd();
   const st = steps[TR.i];
@@ -3753,7 +3775,7 @@ async function tourShow(dir = 1) {
   tourDraw(el);
 }
 function tourDraw(el) {
-  const steps = TOURS[TR.name]; const st = steps[TR.i]; let box = document.getElementById('tourx');
+  const steps = tourSteps(TR.name); const st = steps[TR.i]; let box = document.getElementById('tourx');
   if (!box) { box = document.createElement('div'); box.id = 'tourx'; document.body.appendChild(box); }
   const n = steps.length;
   box.innerHTML = `<div class="tspot${el ? '' : ' none'}"></div><div class="tcard pn" role="dialog" aria-label="Tour"><span class="lb okc">${TR.name === 'settings' ? 'SETTINGS' : 'TOUR'} · ${TR.i + 1} OF ${n}</span><b class="tct">${h(st.title)}</b><span class="tcx">${h(st.text)}</span>
@@ -3766,14 +3788,14 @@ function tourPlace(el) {
   if (!el) { card.style.left = '50%'; card.style.top = '50%'; card.style.transform = 'translate(-50%,-50%)'; return; }
   const r0 = el.getBoundingClientRect(), pad = 6; const r = { left: Math.max(4, r0.left), top: Math.max(4, r0.top), right: Math.min(innerWidth - 4, r0.right), bottom: Math.min(innerHeight - 4, r0.bottom) }; r.width = r.right - r.left; r.height = r.bottom - r.top;
   Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
-  const cw = Math.min(340, innerWidth - 24), ch = card.offsetHeight || 170; card.style.width = cw + 'px'; card.style.transform = 'none';
+  const cw = Math.min(340, innerWidth - 24); card.style.width = cw + 'px'; card.style.transform = 'none'; const ch = card.offsetHeight || 170; // measure after the width is set, or a tall card runs off the screen
   let x = r.right + 16, y = r.top;
   if (x + cw > innerWidth - 12) { x = r.left - cw - 16; }
   if (x < 12) { x = Math.max(12, Math.min(innerWidth - cw - 12, r.left)); y = r.bottom + 14; if (y + ch > innerHeight - 12) y = r.top - ch - 14; }
   y = Math.max(12, Math.min(innerHeight - ch - 12, y));
   card.style.left = x + 'px'; card.style.top = y + 'px';
 }
-addEventListener('resize', () => { if (TR.on) { const st = TOURS[TR.name][TR.i]; tourPlace(st && tourEl(st)); } });
+addEventListener('resize', () => { if (TR.on) { const st = tourSteps(TR.name)[TR.i]; tourPlace(st && tourEl(st)); } });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-tour]'); if (!b) return;
   const a = b.dataset.tour;

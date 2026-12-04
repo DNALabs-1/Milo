@@ -691,6 +691,10 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
   if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/orb/guide' && m === 'POST') { // a walkthrough step, shown on the desktop orb too
+    events.emit(user.id, 'orb-guide', b.end ? { end: true, done: !!b.done } : { text: String(b.text || '').slice(0, 600), i: +b.i || 0, n: +b.n || 1, title: String(b.title || '').slice(0, 60) }); return ok(res);
+  }
+  if (p === '/api/orb/guide/ctl' && m === 'POST') { events.emit(user.id, 'guide-ctl', b.do === 'start' ? { do: 'start', name: String(b.name || '').slice(0, 30) } : { do: b.do === 'stop' ? 'stop' : b.do === 'back' ? 'back' : 'next' }); return ok(res); } // the desktop orb's Next button
   if (p === '/api/orb/tip' && m === 'POST') { // setup: the desktop orb says what this step is for
     const TIPS = {
       orb: 'Hi, I’m your Milo orb. I float over every app. Drag me anywhere, and click me to ask anything. I’ll walk you through setup.',

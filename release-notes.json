@@ -436,5 +436,19 @@
     "Connect Supabase: one button, sign in, press Approve, and Milo sets up your own relay. (Turns on once Milo’s website is set up for it.)",
     "You can paste a Supabase access token straight into the Milo orb. It sets up your relay and never sends the token to an AI or keeps it.",
     "Fixed: the phone app can now reach your own relay."
+  ],
+  "1.26.0": [
+    "“Walk me through it”: the orb takes you through a job step by step, points at the exact button to press or box to type in, and waits for you to press Next. On setup pages, connecting an AI, your phone, your own relay, projects, automations, Pods, Cowork and connecting apps. Or ask the orb: “walk me through connecting an AI”.",
+    "The desktop orb shows the same steps with its own Next button.",
+    "Gmail, Google Calendar, Drive and Slack have an easy way to connect: through your own Zapier account, no developer setup.",
+    "Setup: if the desktop orb isn’t there yet, “Put the orb on my computer” now downloads it and turns it on by itself.",
+    "Setup and the phone page recommend your own relay first.",
+    "Fixed: setup was jumbled in a narrow window.",
+    "Fixed: the colours could flash light before turning dark when Milo opens.",
+    "Fixed: a project’s tour kept following you onto other pages.",
+    "Fixed: the tour card could run off the bottom of the screen, and skipped features hidden by the simple menu (it now shows where to find them).",
+    "Fixed: Settings › Updates always showed the stable channel, even on early updates.",
+    "Chats with no AI connected now say how to connect one, instead of an error.",
+    "Pods get a short name instead of the first 40 letters of the description."
   ]
 }

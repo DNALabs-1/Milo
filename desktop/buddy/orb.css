@@ -83,3 +83,4 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .sizeh{position:fixed;left:3px;top:3px;width:16px;height:16px;border-radius:5px;background:var(--a);box-shadow:0 0 0 2px rgba(4,8,11,.85),0 0 10px var(--a);cursor:nwse-resize;z-index:5}
 .sizeh[hidden]{display:none}
 .resizing .orb{outline:1.5px dashed rgba(92,255,224,.75);outline-offset:-2px;border-radius:14px;animation:none!important}
+.grow-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.grow-btns .go{margin:0}.m .go.gnext{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
