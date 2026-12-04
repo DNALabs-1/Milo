@@ -85,6 +85,14 @@
       <ellipse cx="35" cy="75" rx="4" ry="2.5" fill="#ff9a8a" opacity=".55"/><ellipse cx="65" cy="75" rx="4" ry="2.5" fill="#ff9a8a" opacity=".55"/>
       <path class="ch-mouth" d="M46 76 Q50 79 54 76" stroke="#3a160a" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     </g>` };
+  // Little signs that show the mood at a glance, for every character (yours too):
+  // sound waves when listening, a thought bubble when thinking, speech lines when talking, a dot when there's news, Zzz when asleep.
+  const FX = `<g class="ch-fx">
+    <g class="fx-listen"><path d="M10 40 Q4 50 10 60" /><path d="M4 34 Q-4 50 4 66" /><path d="M90 40 Q96 50 90 60" /><path d="M96 34 Q104 50 96 66" /></g>
+    <g class="fx-think"><circle cx="80" cy="22" r="2.4"/><circle cx="86" cy="13" r="3.4"/><ellipse cx="94" cy="2" rx="9" ry="6.5"/><circle class="d1" cx="90" cy="2" r="1.3"/><circle class="d2" cx="94" cy="2" r="1.3"/><circle class="d3" cx="98" cy="2" r="1.3"/></g>
+    <g class="fx-talk"><path d="M84 44 l8 -5"/><path d="M86 52 h9"/><path d="M84 60 l8 5"/></g>
+    <g class="fx-alert"><circle cx="86" cy="14" r="8"/><path d="M86 9 v6 M86 18.5 v.5"/></g>
+    <g class="fx-zzz"><text x="74" y="20">z</text><text x="82" y="11">Z</text></g></g>`;
   const LIST = [{ id: 'orb', name: 'The Orb', blurb: 'Milo’s classic look' }, ...Object.entries(C).map(([id, c]) => ({ id, name: c.name, blurb: c.blurb }))];
   // An SVG for a character. Custom ones are already cleaned by Milo; this cleans them again, just in case.
   function clean(svg) {
@@ -92,7 +100,7 @@
   }
   function svg(id, custom) {
     const inner = custom ? clean(custom).replace(/^[\s\S]*?<svg[^>]*>/i, '').replace(/<\/svg>[\s\S]*$/i, '') : (C[id] || C.blob).svg;
-    return `<svg class="chr chr-${custom ? 'custom' : id}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
+    return `<svg class="chr chr-${custom ? 'custom' : id}" viewBox="0 0 100 100" aria-hidden="true">${inner}${FX}</svg>`;
   }
   window.MiloChars = { list: LIST, svg, clean, has: (id) => !!C[id] };
 })();

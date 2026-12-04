@@ -47,3 +47,24 @@
 @keyframes chWave{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
 @keyframes chHop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.chr *{animation:none!important}}
+/* mood signs: hidden until their mood, so each mood is clear even in a still picture */
+.chr .ch-fx>g{opacity:0;transition:opacity .25s}
+.chr .ch-fx path{fill:none;stroke:var(--a);stroke-width:2.6;stroke-linecap:round}
+.chr .fx-think circle,.chr .fx-think ellipse{fill:#F2FFFC;stroke:none}
+.chr .fx-think .d1,.chr .fx-think .d2,.chr .fx-think .d3{fill:#0b2530}
+.chr .fx-alert circle{fill:#FFC46B;stroke:none}.chr .fx-alert path{stroke:#3a2400;stroke-width:2.4}
+.chr .fx-zzz text{font:700 9px sans-serif;fill:var(--a)}
+.s-listening .chr .fx-listen,.ears .chr .fx-listen{opacity:1;animation:fxPulse 1s ease-in-out infinite}
+.s-thinking .chr .fx-think,.busy .chr .fx-think{opacity:1}
+.s-thinking .chr .fx-think .d1,.busy .chr .fx-think .d1{animation:fxDot 1.2s infinite}.s-thinking .chr .fx-think .d2,.busy .chr .fx-think .d2{animation:fxDot 1.2s .2s infinite}.s-thinking .chr .fx-think .d3,.busy .chr .fx-think .d3{animation:fxDot 1.2s .4s infinite}
+.s-speaking .chr .fx-talk{opacity:1;animation:fxPulse .5s ease-in-out infinite}
+[data-alert] .chr .fx-alert,.alert .chr .fx-alert{opacity:1;animation:fxPop 1.6s ease-in-out infinite}
+.s-offline .chr .fx-zzz,.s-sleep .chr .fx-zzz{opacity:1;animation:fxPulse 2.4s ease-in-out infinite}
+/* the face changes too: wide eyes listening, eyes up and to the side thinking, mouth open talking */
+.s-listening .chr .ch-eyes,.ears .chr .ch-eyes{animation:none;transform:scale(1.22)}
+.s-thinking .chr .ch-eyes,.busy .chr .ch-eyes{animation:chThinkEyes 2.6s ease-in-out infinite}
+.s-speaking .chr .ch-mouth{transform:scaleY(1.8)}
+@keyframes chThinkEyes{0%,100%{transform:translate(2px,-2.5px) scaleY(.8)}50%{transform:translate(-2px,-2.5px) scaleY(.8)}}
+@keyframes fxPulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes fxDot{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes fxPop{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}

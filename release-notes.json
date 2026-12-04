@@ -362,5 +362,8 @@
     "New: characters. Milo can be the orb, or Byte the robot, Wisp, Owl, Fox, Blob, Cat or Sprout. Pick one in Settings › Orb, and the corner orb and the desktop orb both change.",
     "Every character breathes, blinks, perks up when listening, looks around while thinking, moves its mouth while talking, and waves gently when it has news.",
     "Make your own: describe a character (and add a reference photo if you like) and your AI draws it. The drawing is cleaned so it can’t run anything or reach the internet."
+  ],
+  "1.20.1": [
+    "Characters show their mood at a glance: sound waves and wide eyes when listening, a thought bubble when thinking, speech lines when talking, a “!” when there’s news, and Zzz when Milo is asleep or offline. Works for characters you make too."
   ]
 }
