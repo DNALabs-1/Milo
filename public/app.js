@@ -30,7 +30,7 @@ function engLabel(id) {
   return id;
 }
 const ENG = new Proxy({}, { get: (_, k) => engLabel(k) });
-const KIND = { agent: 'On this computer (can edit files and run things)', cli: 'Other command-line AIs', local: 'Local models (free, on this computer)', key: 'By API key (writes answers into files)' };
+const KIND = { agent: 'On this computer (can edit files and run things)', cli: 'Other command-line AIs', local: 'Local models (free, on this computer)', key: 'By API key (answers right here in Milo)' };
 function engOptions(list, sel) {
   if (!list || !list.length) return '<option value="">No AI connected yet</option>';
   const groups = {};
@@ -1866,7 +1866,7 @@ function starterCard() {
   const opt = (b) => `<button type="button" class="brain${b.id === ST.pick ? ' on' : ''}" data-act="starter-pick" data-v="${b.id}" ${b.fit === 'no' || busy ? 'disabled' : ''}><span class="spread"><b>${h(b.name)}</b>${b.id === sc.recommend ? '<span class="tag" style="color:var(--a)">BEST FOR YOU</span>' : ''}</span><span class="muted small">${h(b.good)}</span><span class="mono small"><span class="${FIT[b.fit][1]}" style="${FIT[b.fit][1] ? '' : 'color:var(--amber)'}">${FIT[b.fit][0]}</span> · ${b.gb} GB</span></button>`;
   return `<div class="card starter" id="starterBox" style="gap:12px"><div><b>Milo’s own AI</b> <span class="tag" style="color:var(--a)">FREE</span><br><span class="muted small">A small AI that runs on this computer. Private, no account, works offline. Good for questions, chats and talk mode. Big project work goes better with a bigger AI like Claude or ChatGPT.</span></div>
     ${sc ? `<span class="small"><span class="scan-ico">${svg('M4 5h16v11H4zM8 20h8M12 16v4')}</span> <b>Scanned:</b> ${h(sc.computer)}</span><div class="brains">${sc.list.map(opt).join('')}</div>` : ''}
-    ${busy ? '' : `<div><button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : `Set up ${pick ? h(pick.name) + ' brain (' + pick.gb + ' GB)' : 'the starter brain'}`}</button></div>`}
+    ${busy ? '' : `<div><button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : `${ST.scan && ST.scan.installed ? 'Finish setting up' : 'Set up'} ${pick ? h(pick.name) + ' brain (' + pick.gb + ' GB)' : 'the starter brain'}`}</button></div>`}
     ${j ? `<div class="col" style="gap:6px"><span class="small ${j.error ? '' : 'okc'}" style="${j.error ? 'color:var(--amber)' : ''}" id="starterMsg">${h(j.msg || '')}</span>${busy && j.step === 'download' ? `<div class="pbar"><i id="starterBar" style="width:${j.pct || 0}%"></i></div>` : ''}</div>` : ''}</div>`;
 }
 function localJobHtml() {

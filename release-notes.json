@@ -508,5 +508,9 @@
   ],
   "1.28.8": [
     "Your free Gemini key now connects Gemini CLI too: its tile shows ✓ Connected, and Milo runs it with your key, so you don’t need its Google sign-in window."
+  ],
+  "1.28.9": [
+    "If a free brain’s download was cut short, the button now says “Finish setting up” instead of starting over.",
+    "Clearer AI list: API-key AIs say “answers right here in Milo”."
   ]
 }
