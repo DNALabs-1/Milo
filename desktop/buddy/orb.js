@@ -128,6 +128,7 @@ $('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('a
 $('orb').addEventListener('contextmenu', (e) => { e.preventDefault(); window.orb.menu(); });
 $('close').onclick = () => open(false);
 $('full').onclick = () => window.orb.openMilo('');
+$('orbset').onclick = () => { open(false); window.orb.openMilo('#/settings/orb'); };
 $('ask').addEventListener('submit', (e) => { e.preventDefault(); const v = $('q').value; $('q').value = ''; command(v); });
 document.querySelector('.quick').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;

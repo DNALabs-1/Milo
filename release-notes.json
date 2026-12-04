@@ -385,5 +385,8 @@
   ],
   "1.21.2": [
     "Wings flap slower and softer: two gentle flaps, then a rest of a couple of seconds. A bit quicker while Milo is thinking or has news."
+  ],
+  "1.21.3": [
+    "A gear button in the orb (in the app and on the desktop) takes you straight to Orb settings: your character, where it hangs out, and its sound."
   ]
 }
