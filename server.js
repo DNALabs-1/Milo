@@ -18,6 +18,7 @@ import * as team from './lib/team.js';
 import * as automations from './lib/automations.js';
 import * as diagnose from './lib/diagnose.js';
 import * as backup from './lib/backup.js';
+import * as supa from './lib/supa.js';
 import * as engines from './lib/engines.js';
 import * as local from './lib/local.js';
 import * as projects from './lib/projects.js';
@@ -671,6 +672,12 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
   if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/relay/auto' && m === 'GET') { if (!needAdmin()) return; return ok(res, supa.status()); }
+  if (p === '/api/relay/auto' && m === 'POST') { // "Set it up for me" on the person's own Supabase account
+    if (!needAdmin()) return; if (req.remote) return bad(res, 'Set this up on the computer itself.');
+    r = supa.start(user.id, b, () => { if (process.env.MILO_LAUNCHER === 'loop') setTimeout(() => { store.saveNow(); process.exit(75); }, 1500); });
+    if (r.error) return bad(res, r.error); return ok(res, { ...r, restarts: process.env.MILO_LAUNCHER === 'loop' });
+  }
   if (p === '/api/relay' && m === 'POST') { // use your own relay, or go back to Milo's
     if (!needAdmin()) return; if (req.remote) return bad(res, 'Change this on the computer itself.');
     if (b.off) { relay.setOwn(null); store.log(user.id, 'phone', 'Back to Milo’s relay'); ok(res, { ok: true, restarting: process.env.MILO_LAUNCHER === 'loop' }); }

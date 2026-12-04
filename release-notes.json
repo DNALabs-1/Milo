@@ -424,5 +424,9 @@
     "Use your own relay (a free Supabase project) for your phone and Cowork. Settings › Phone.",
     "A checklist in Admin for things to try on your real computer and phone.",
     "A full release check now runs before every version ships."
+  ],
+  "1.24.1": [
+    "Your own relay in one step: make a free Supabase account, paste an access token, and Milo sets up and connects your relay by itself (Settings › Phone › Relay › Set up my own). The token isn’t kept.",
+    "Your own relay stays awake: Milo checks in on it once a day so the free plan doesn’t put it to sleep."
   ]
 }
