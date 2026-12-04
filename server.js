@@ -114,12 +114,11 @@ async function engineSummary(userId, force) {
   await refreshLocal(force);
   const d = engines.detect(force);
   const custom = engines.listCustom();
-  return { cli: { claude: d.claude, codex: d.codex, agy: d.agy, gemini: d.gemini }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
+  return { cli: { claude: d.claude, codex: d.codex, agy: d.agy, gemini: d.gemini }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(force), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
 }
 
 function setupChecklist(user) {
   const db = store.get();
-  const d = engines.detect();
   return [
     { id: 'engine', label: 'Connect an engine', done: engines.available(user.id).length > 0, where: 'settings/engines' },
     { id: 'folder', label: 'Give ' + db.settings.sysName + ' a folder to work in', done: db.folders.some((f) => f.userId === user.id && f.access === 'rw'), where: 'settings/files' },
@@ -147,7 +146,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/transfer/bring' && m === 'POST') { if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); r = transfer.bring(b); if (r.error) return bad(res, r.error); store.log('', 'devices', `Brought this Milo over from ${r.from}`); return ok(res, r); }
   // ---- auth ----
   if (p === '/api/auth/register' && m === 'POST') {
-    r = auth.register(b.email, b.password, b.invite); if (r.error) return bad(res, r.error, { needInvite: r.needInvite });
+    r = auth.register(b.email, b.password); if (r.error) return bad(res, r.error, { needInvite: r.needInvite });
     setSession(res, auth.createSession(r.user)); return ok(res, { user: auth.publicUser(r.user) });
   }
   if (p === '/api/auth/password' && m === 'POST') {
@@ -312,7 +311,9 @@ async function api(req, res, url, user, token, preBody) {
   // ---- projects ----
   // ---- the AI team on a project, and automations ----
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/team$/)) && m === 'GET') { r = team.forProject(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
-  if (p === '/api/diagnose' && m === 'POST') { if (!needAdmin()) return; return ok(res, await diagnose.run(user.id)); }
+  if (p === '/api/diagnose' && m === 'POST') { if (!needAdmin()) return; return ok(res, b.full ? await diagnose.full(user.id) : await diagnose.run(user.id)); }
+  if (p === '/api/diagnose/cleanup' && m === 'GET') { if (!needAdmin()) return; return ok(res, diagnose.cleanupPreview()); }
+  if (p === '/api/diagnose/cleanup' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Clean up on the computer itself.'); const r2 = diagnose.cleanup(); store.log(user.id, 'admin', `Cleaned up ${r2.removed} leftover files (${r2.freed})`); return ok(res, r2); }
   if (p === '/api/team/all' && m === 'GET') { // every connected AI and how much room it has (Home's AI health box)
     const wk = Date.now() - 7 * 864e5; const avail = engines.available(user.id);
     const list = avail.map((e) => ({ id: e.id, name: e.name, kind: e.kind, recent: db.runs.filter((r) => r.userId === user.id && r.engine === e.id && Date.parse(r.startedAt || 0) > wk).length, health: team.health(user.id, e.id) }));
@@ -536,7 +537,6 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/integrity/check' && m === 'POST') { if (!needAdmin()) return; return ok(res, await integrity.check()); }
   if (p === '/api/integrity/repair' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = await updater.apply(() => store.saveNow(), true); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- quit (Settings › Admin) ----
-  if (p === '/api/quit' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Quit Milo on the computer itself.'); store.saveNow(); ok(res); setTimeout(() => { try { fs.rmSync(path.join(store.dataDir(), 'milo.pid'), { force: true }); } catch {} process.exit(0); }, 400); return; }
   // ---- best AI for a job ----
   if (p === '/api/ai/ranked' && m === 'GET') return ok(res, { ranked: ai.ranked(user.id, url.searchParams.get('need') || 'deep') });
   // ---- memory ----
@@ -721,8 +721,10 @@ async function api(req, res, url, user, token, preBody) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const t0 = performance.now();
   try {
     const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    if (url.pathname.startsWith('/api/') && url.pathname !== '/api/events') res.on('finish', () => diagnose.timing(req.method, url.pathname, performance.now() - t0, res.statusCode));
     // Only this computer may talk to Milo.
     const hostOk = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
     if (!hostOk) return send(res, 403, 'Forbidden');

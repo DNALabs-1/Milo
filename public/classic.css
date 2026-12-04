@@ -1,128 +1,127 @@
 /* Classic look: clean and neutral, like ChatGPT and Claude. Day or night.
    Only active when <html> has class "classic" (Settings › Appearance). !important on the colour variables beats the
    theme colours that setTheme() writes inline. */
-html.classic {
+html.classic{
   --cbg: #ffffff; --side: #f9f9f9; --surf: #ffffff; --surf2: #f3f3f3; --line: #e5e5e5;
   --ink: #0d0d0d !important; --ink2: #3d3d3d; --mut: #6e6e6e !important;
   --a: #8f8f8f !important; --b: #6b6b6b !important; --panel: var(--surf) !important; --bg: var(--cbg) !important;
   --btnbg: #0d0d0d; --btnfg: #ffffff; --good: #10a37f; --run: #2563eb; --amber: #b45309 !important; --red: #dc2626 !important;
   color-scheme: light;
 }
-html.classic.night {
+html.classic.night{
   --cbg: #212121; --side: #171717; --surf: #2a2a2a; --surf2: #323232; --line: #3a3a3a;
   --ink: #ececec !important; --ink2: #c9c9c9; --mut: #9b9b9b !important;
   --a: #7a7a7a !important; --b: #9a9a9a !important;
   --btnbg: #ececec; --btnfg: #0d0d0d; --good: #19c37d; --run: #60a5fa; --amber: #f5b454 !important; --red: #f87171 !important;
   color-scheme: dark;
 }
-html.classic, html.classic body { background: var(--cbg); color: var(--ink); font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, system-ui, sans-serif; }
-html.classic body { background-image: none; }
-html.classic ::placeholder { color: var(--mut); }
-html.classic a { color: var(--ink); }
-html.classic .hd, html.classic .h1, html.classic .say { font-family: inherit; color: var(--ink); }
-html.classic .h1 { font-weight: 600; letter-spacing: -0.01em; }
-html.classic .lb, html.classic th { font-family: inherit; font-weight: 600; letter-spacing: 0.04em; font-size: 11px; color: var(--mut); }
-html.classic .okc, html.classic .st-done { color: var(--good) !important; }
-html.classic .st-running, html.classic .st-queued { color: var(--run) !important; }
-html.classic .muted { color: var(--ink2); }
+html.classic,html.classic body{ background: var(--cbg); color: var(--ink); font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, system-ui, sans-serif; }
+html.classic body{ background-image: none; }
+html.classic ::placeholder{ color: var(--mut); }
+html.classic a{ color: var(--ink); }
+html.classic .hd,html.classic .h1,html.classic .say{ font-family: inherit; color: var(--ink); }
+html.classic .h1{ font-weight: 600; letter-spacing: -0.01em; }
+html.classic .lb,html.classic th{ font-family: inherit; font-weight: 600; letter-spacing: 0.04em; font-size: 11px; color: var(--mut); }
+html.classic .okc,html.classic .st-done{ color: var(--good) !important; }
+html.classic .st-running,html.classic .st-queued{ color: var(--run) !important; }
+html.classic .muted{ color: var(--ink2); }
 
 /* surfaces */
-html.classic .pn { background: var(--surf); border-color: var(--line); box-shadow: none; }
-html.classic .card, html.classic .check { background: var(--surf2); border-color: transparent; }
-html.classic .check.on { background: var(--surf2); border-color: var(--ink); }
-html.classic .empty, html.classic table th, html.classic td { border-color: var(--line); }
-html.classic .log, html.classic code { background: var(--surf2); border-color: var(--line); color: var(--ink); }
-html.classic .dialog, html.classic .toast { background: var(--surf); border-color: var(--line); color: var(--ink); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18); }
-html.classic .overlay { background: rgba(0, 0, 0, 0.35); }
+html.classic .pn{ background: var(--surf); border-color: var(--line); box-shadow: none; }
+html.classic .card,html.classic .check{ background: var(--surf2); border-color: transparent; }
+html.classic .check.on{ background: var(--surf2); border-color: var(--ink); }
+html.classic .empty,html.classic table th,html.classic td{ border-color: var(--line); }
+html.classic .log,html.classic code{ background: var(--surf2); border-color: var(--line); color: var(--ink); }
+html.classic .dialog,html.classic .toast{ background: var(--surf); border-color: var(--line); color: var(--ink); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18); }
+html.classic .overlay{ background: rgba(0, 0, 0, 0.35); }
 
 /* sidebar like ChatGPT/Claude: flat panel, soft selection */
-html.classic nav.side { background: var(--side); border-color: transparent; border-radius: 16px; }
-html.classic .brand .name { font-family: inherit; letter-spacing: 0; text-transform: none; font-weight: 600; }
-html.classic .navlist a { color: var(--ink2); }
-html.classic .navlist a.on { background: var(--surf2); color: var(--ink); box-shadow: none; }
-html.classic .navlist a:hover { background: color-mix(in srgb, var(--surf2) 70%, transparent); }
+html.classic nav.side{ background: var(--side); border-color: transparent; border-radius: 16px; }
+html.classic .brand .name{ font-family: inherit; letter-spacing: 0; text-transform: none; font-weight: 600; }
+html.classic .navlist a{ color: var(--ink2); }
+html.classic .navlist a.on{ background: var(--surf2); color: var(--ink); box-shadow: none; }
+html.classic .navlist a:hover{ background: color-mix(in srgb, var(--surf2) 70%, transparent); }
 
 /* controls */
-html.classic .btn { background: var(--btnbg); color: var(--btnfg); box-shadow: none; }
-html.classic .btn2, html.classic .chip, html.classic .wf-zb { background: transparent; border-color: var(--line); color: var(--ink); }
-html.classic .chip.on { background: var(--surf2); border-color: var(--surf2); color: var(--ink); }
-html.classic .inp, html.classic .cmd { background: var(--surf); border-color: var(--line); color: var(--ink); }
-html.classic .cmd { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06); }
-html.classic .cmd input { color: var(--ink); }
-html.classic .mic { background: var(--surf2); border-color: transparent; color: var(--ink); }
-html.classic .mic.live { background: var(--btnbg); color: var(--btnfg); box-shadow: none; }
-html.classic .sw { background: var(--surf2); border-color: var(--line); }
-html.classic .sw::after { background: #b4b4b4; }
-html.classic .sw.on { background: var(--good); border-color: var(--good); }
-html.classic .sw.on::after { background: #fff; }
-html.classic .bar { background: var(--surf2); }
-html.classic .bar > div { background: var(--good); }
-html.classic .tag { border-color: currentColor; }
+html.classic .btn{ background: var(--btnbg); color: var(--btnfg); box-shadow: none; }
+html.classic .btn2,html.classic .chip,html.classic .wf-zb{ background: transparent; border-color: var(--line); color: var(--ink); }
+html.classic .chip.on{ background: var(--surf2); border-color: var(--surf2); color: var(--ink); }
+html.classic .inp,html.classic .cmd{ background: var(--surf); border-color: var(--line); color: var(--ink); }
+html.classic .cmd{ box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06); }
+html.classic .cmd input{ color: var(--ink); }
+html.classic .mic{ background: var(--surf2); border-color: transparent; color: var(--ink); }
+html.classic .mic.live{ background: var(--btnbg); color: var(--btnfg); box-shadow: none; }
+html.classic .sw{ background: var(--surf2); border-color: var(--line); }
+html.classic .sw::after{ background: #b4b4b4; }
+html.classic .sw.on{ background: var(--good); border-color: var(--good); }
+html.classic .sw.on::after{ background: #fff; }
+html.classic .bar{ background: var(--surf2); }
+html.classic .bar > div{ background: var(--good); }
+html.classic .tag{ border-color: currentColor; }
 
 /* chat: your messages in a soft bubble, the AI's as plain text (like ChatGPT/Claude) */
-html.classic .msgs { background: transparent; border-color: transparent; }
-html.classic .msg.you { background: var(--surf2); color: var(--ink); }
-html.classic .msg.ai { background: transparent; border-color: transparent; padding-left: 0; }
+html.classic .msgs{ background: transparent; border-color: transparent; }
+html.classic .msg.you{ background: var(--surf2); color: var(--ink); }
+html.classic .msg.ai{ background: transparent; border-color: transparent; padding-left: 0; }
 
 /* the HUD orb becomes a calm dot */
-html.classic .radar, html.classic .ticks, html.classic .scanline, html.classic .gridfx { display: none !important; }
-html.classic .oc { inset: 30% !important; background: radial-gradient(circle at 40% 35%, #fff, var(--ta, #5cffe0) 40%, var(--tb, #4cc9f0) 85%) !important; box-shadow: none !important; animation: none !important; }
-html.classic .grad { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--ink); }
-html.classic .bootlog { color: var(--mut); }
-html.classic .linkdot.on { background: var(--good); box-shadow: none; }
+html.classic .radar,html.classic .ticks,html.classic .scanline,html.classic .gridfx{ display: none !important; }
+html.classic .oc{ inset: 30% !important; background: radial-gradient(circle at 40% 35%, #fff, var(--ta, #5cffe0) 40%, var(--tb, #4cc9f0) 85%) !important; box-shadow: none !important; animation: none !important; }
+html.classic .grad{ background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--ink); }
+html.classic .bootlog{ color: var(--mut); }
+html.classic .linkdot.on{ background: var(--good); box-shadow: none; }
 
 /* workflow board */
-html.classic .wf-view { background-color: var(--surf2); background-image: radial-gradient(color-mix(in srgb, var(--ink) 12%, transparent) 1px, transparent 1px); border-color: var(--line); }
-html.classic .wf-node, html.classic .wf-node.k-approve, html.classic .wf-tplbtn, html.classic .wf-unlink { background: var(--surf); border-color: var(--line); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); color: var(--ink); }
-html.classic .wf-node.sel { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
-html.classic .wf-name, html.classic .wf-empty-in b { color: var(--ink); }
-html.classic .wf-sub, html.classic .wf-hint { color: var(--mut); }
-html.classic .wf-ico, html.classic .wf-pill { background: var(--surf2); color: var(--ink2); }
-html.classic .wf-bar { background: var(--surf2); }
-html.classic .wf-bar i { background: var(--good); }
-html.classic .wf-port { background: var(--surf); border-color: var(--mut); }
-html.classic .wf-tpl, html.classic .wf-drawer { background: var(--surf); border-color: var(--line); color: var(--ink); }
-html.classic .wf-edge .ln { stroke: color-mix(in srgb, var(--ink) 30%, transparent); }
-html.classic .wf-swarm i, html.classic .wf-piece i { background: var(--line); }
-html.classic .sp-passed { background: var(--good) !important; }
-html.classic .sp-running { background: var(--run) !important; box-shadow: none; }
-html.classic .mh-orb { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); }
-html.classic .mh-panel { background: var(--surf); border-color: var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
-html.classic .mh-you { background: var(--surf2); }
-html.classic .mh-milo { background: transparent; border-color: transparent; padding-left: 0; }
-html.classic .pick-bar { background: var(--surf); border-color: var(--line); }
-html.classic .pick-hl { border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 4000px rgba(0,0,0,0.12); }
-html.classic .mh-tgt { border-color: var(--line); background: var(--surf2, transparent); }
-html.classic .brain { border-color: var(--line); }
-html.classic .brain.on { border-color: var(--ink); background: rgba(127,127,127,0.07); box-shadow: 0 0 0 1px var(--ink) inset; }
-html.classic .lt-diagram { background: rgba(127,127,127,0.07); }
-html.classic .lt-helpers i { background: var(--ink); opacity: .55; }
-html.classic .updbar { border-color: var(--line); background: var(--surf); }
-html.classic .updbar svg { color: var(--ink); }
-html.classic dialog.mdl { background: var(--bg); border: 1px solid var(--line); }
-html.classic .pchoice { border-color: var(--line); }
-html.classic .pchoice.on { border-color: var(--ink); background: rgba(127,127,127,0.07); box-shadow: 0 0 0 1px var(--ink) inset; }
-html.classic .tree { background: rgba(127,127,127,0.07); }
-html.classic .permcard { background: var(--bg); border-color: var(--line); }
-html.classic .mgsteps li.now { background: rgba(127,127,127,0.08); }
-html.classic .mgsteps li.done .mgdot { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-html.classic .mgsteps li.now .mgdot, html.classic .mgdot { border-color: var(--line); color: var(--ink); }
-html.classic .mgprompt { border-color: var(--line); }
-html.classic .mgdrop { border-color: var(--line); }
-html.classic .mgdrop svg { color: var(--ink); }
-html.classic .mgdrop:hover, html.classic .mgdrop.over { background: rgba(127,127,127,0.07); border-color: var(--ink); }
-html.classic .mh-tab { background: var(--surf); border-color: var(--line); }
-html.classic .ovbody { background: var(--bg); }
-html.classic .ov-state { color: var(--ink); }
-html.classic .ov-ask input, html.classic .ov-ask button, html.classic .ov-row button { border-color: var(--line); }
-html.classic .ov-row button.on { background: rgba(127,127,127,0.12); border-color: var(--ink); }
-html.classic .lvl { border-color: var(--line); }
-html.classic .lvl .mono { color: var(--mut); }
-html.classic .lvl.on { border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 1px var(--ink) inset; }
-html.classic .ov-allow { background: var(--ink); color: var(--bg); }
-html.classic .sitem:hover, html.classic .sitem.on { background: var(--surf2); }
-html.classic .sitem a svg { color: var(--ink2); }
-html.classic .smenu { background: var(--surf); border-color: var(--line, rgba(127,127,127,.2)); }
-html.classic .smenu button:hover { background: var(--surf2); }
-html.classic .sbtog { border-color: transparent; }
-html.classic .sbtog:hover { background: var(--surf2); color: var(--ink); }
+html.classic .wf-view{ background-color: var(--surf2); background-image: radial-gradient(color-mix(in srgb, var(--ink) 12%, transparent) 1px, transparent 1px); border-color: var(--line); }
+html.classic .wf-node,html.classic .wf-node.k-approve,html.classic .wf-tplbtn,html.classic .wf-unlink{ background: var(--surf); border-color: var(--line); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); color: var(--ink); }
+html.classic .wf-node.sel{ border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
+html.classic .wf-name,html.classic .wf-empty-in b{ color: var(--ink); }
+html.classic .wf-sub,html.classic .wf-hint{ color: var(--mut); }
+html.classic .wf-ico,html.classic .wf-pill{ background: var(--surf2); color: var(--ink2); }
+html.classic .wf-bar{ background: var(--surf2); }
+html.classic .wf-bar i{ background: var(--good); }
+html.classic .wf-port{ background: var(--surf); border-color: var(--mut); }
+html.classic .wf-tpl,html.classic .wf-drawer{ background: var(--surf); border-color: var(--line); color: var(--ink); }
+html.classic .wf-edge .ln{ stroke: color-mix(in srgb, var(--ink) 30%, transparent); }
+html.classic .wf-swarm i,html.classic .wf-piece i{ background: var(--line); }
+html.classic .sp-passed{ background: var(--good) !important; }
+html.classic .sp-running{ background: var(--run) !important; box-shadow: none; }
+html.classic .mh-orb{ box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); }
+html.classic .mh-panel{ background: var(--surf); border-color: var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
+html.classic .mh-you{ background: var(--surf2); }
+html.classic .mh-milo{ background: transparent; border-color: transparent; padding-left: 0; }
+html.classic .pick-bar{ background: var(--surf); border-color: var(--line); }
+html.classic .pick-hl{ border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 4000px rgba(0,0,0,0.12); }
+html.classic .mh-tgt{ border-color: var(--line); background: var(--surf2, transparent); }
+html.classic .brain{ border-color: var(--line); }
+html.classic .brain.on{ border-color: var(--ink); background: rgba(127,127,127,0.07); box-shadow: 0 0 0 1px var(--ink) inset; }
+html.classic .lt-diagram{ background: rgba(127,127,127,0.07); }
+html.classic .lt-helpers i{ background: var(--ink); opacity: .55; }
+html.classic .updbar{ border-color: var(--line); background: var(--surf); }
+html.classic .updbar svg{ color: var(--ink); }
+html.classic dialog.mdl{ background: var(--bg); border: 1px solid var(--line); }
+html.classic .pchoice{ border-color: var(--line); }
+html.classic .pchoice.on{ border-color: var(--ink); background: rgba(127,127,127,0.07); box-shadow: 0 0 0 1px var(--ink) inset; }
+html.classic .tree{ background: rgba(127,127,127,0.07); }
+html.classic .permcard{ background: var(--bg); border-color: var(--line); }
+html.classic .mgsteps li.now{ background: rgba(127,127,127,0.08); }
+html.classic .mgsteps li.done .mgdot{ background: var(--ink); color: var(--bg); border-color: var(--ink); }
+html.classic .mgsteps li.now .mgdot,html.classic .mgdot{ border-color: var(--line); color: var(--ink); }
+html.classic .mgprompt{ border-color: var(--line); }
+html.classic .mgdrop{ border-color: var(--line); }
+html.classic .mgdrop svg{ color: var(--ink); }
+html.classic .mgdrop:hover,html.classic .mgdrop.over{ background: rgba(127,127,127,0.07); border-color: var(--ink); }
+html.classic .ovbody{ background: var(--bg); }
+html.classic .ov-state{ color: var(--ink); }
+html.classic .ov-ask input,html.classic .ov-ask button,html.classic .ov-row button{ border-color: var(--line); }
+html.classic .ov-row button.on{ background: rgba(127,127,127,0.12); border-color: var(--ink); }
+html.classic .lvl{ border-color: var(--line); }
+html.classic .lvl .mono{ color: var(--mut); }
+html.classic .lvl.on{ border-color: var(--ink); background: rgba(127,127,127,0.08); box-shadow: 0 0 0 1px var(--ink) inset; }
+html.classic .ov-allow{ background: var(--ink); color: var(--bg); }
+html.classic .sitem:hover,html.classic .sitem.on{ background: var(--surf2); }
+html.classic .sitem a svg{ color: var(--ink2); }
+html.classic .smenu{ background: var(--surf); border-color: var(--line, rgba(127,127,127,.2)); }
+html.classic .smenu button:hover{ background: var(--surf2); }
+html.classic .sbtog{ border-color: transparent; }
+html.classic .sbtog:hover{ background: var(--surf2); color: var(--ink); }

@@ -408,5 +408,11 @@
   ],
   "1.22.3": [
     "The little notes now pop up in the top-right corner, each with an × to close it. Hovering over one keeps it open until you move away."
+  ],
+  "1.23.0": [
+    "New: Diagnostic in Settings › Admin. One button checks all of Milo: your AIs and connectors, speed, memory, saving, data size, disk space, background jobs, automations and errors. It lists what to improve, and can clean up leftover files (after you say yes).",
+    "Faster: the Engines screen (and everything that shows your AIs) opens about 7 times faster. It no longer asks GitHub who you are every time, and Milo remembers where programs are installed instead of looking them up again and again.",
+    "Faster saving: Milo’s data file is about half the size and quicker to write, and a long AI answer can no longer keep putting a save off.",
+    "Cleanup: removed old sign-in code nobody used, an unreachable second Quit, styles for screens that no longer exist, and over 100 style rules that could never take effect. Fixed Pod pages showing “Tool” instead of “Pods” in the top bar."
   ]
 }
