@@ -382,5 +382,8 @@
   ],
   "1.21.1": [
     "Owl, Fox and Cat are gone. The characters are now the Orb, Byte, Wisp, Blob, Sprout and any you make. If you were using one of the removed ones, Milo goes back to the orb."
+  ],
+  "1.21.2": [
+    "Wings flap slower and softer: two gentle flaps, then a rest of a couple of seconds. A bit quicker while Milo is thinking or has news."
   ]
 }

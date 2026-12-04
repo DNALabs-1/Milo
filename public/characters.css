@@ -86,3 +86,12 @@
 .face-left .chr{transform:scaleX(-1)}
 .face-left .chr .ch-fx{transform:scaleX(-1);transform-box:view-box;transform-origin:50px 50px}
 @keyframes chWalk{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-3px) rotate(2deg)}}
+/* wings: a few slow, soft flaps, then a long rest (faster only while thinking or with news) */
+.chr .ch-wing-l{animation:chFlapRestL 4.2s ease-in-out infinite}
+.chr .ch-wing-r{animation:chFlapRestR 4.2s ease-in-out infinite}
+.chr .ch-wings:not(:has(.ch-wing-l)){animation:chFlapRest 4.2s ease-in-out infinite}
+.s-thinking .chr .ch-wing-l,.alert .chr .ch-wing-l,[data-alert] .chr .ch-wing-l{animation:chFlapRestL 2.2s ease-in-out infinite}
+.s-thinking .chr .ch-wing-r,.alert .chr .ch-wing-r,[data-alert] .chr .ch-wing-r{animation:chFlapRestR 2.2s ease-in-out infinite}
+@keyframes chFlapRestL{0%,40%,100%{transform:rotate(4deg) scaleX(1)}8%,24%{transform:rotate(-16deg) scaleX(.75)}16%,32%{transform:rotate(10deg) scaleX(1)}}
+@keyframes chFlapRestR{0%,40%,100%{transform:rotate(-4deg) scaleX(1)}8%,24%{transform:rotate(16deg) scaleX(.75)}16%,32%{transform:rotate(-10deg) scaleX(1)}}
+@keyframes chFlapRest{0%,40%,100%{transform:scaleX(1)}8%,24%{transform:scaleX(.75)}16%,32%{transform:scaleX(1)}}
