@@ -144,6 +144,10 @@ ipcMain.handle('watch-stop', () => {
 });
 // The full Milo app in its own window, signed in as you (the orb asks Milo for a session).
 async function openFull(hash) {
+  // Inside Milo's desktop app: open the page as a tab in Milo's own window (not a separate window).
+  if (process.env.MILO_SHELL === '1') {
+    try { const h = '#/' + String(hash || '').replace(/^#?\/?/, ''); require('child_process').spawn(process.execPath, ['--milo-open=' + h], { detached: true, stdio: 'ignore', env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^ELECTRON_RUN_AS_NODE$/i.test(k))) }).unref(); return; } catch {}
+  }
   try {
     if (!full || full.isDestroyed()) {
       const { token } = await api('POST', '/api/buddy/session');

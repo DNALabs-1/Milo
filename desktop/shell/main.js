@@ -508,7 +508,17 @@ async function boot() {
   openMain();
 }
 
-app.on('second-instance', () => { if (child || !ours) openMain(); });
+// Opened again (the Milo shortcut, or the desktop orb asking for a page): bring the window up, and if a page
+// was asked for, open it in a tab (or switch to the tab already showing it).
+app.on('second-instance', (_e, argv) => {
+  if (!(child || !ours)) return;
+  const a = (argv || []).find((x) => String(x).startsWith('--milo-open='));
+  const hash = a ? String(a).slice('--milo-open='.length) : '';
+  openMain();
+  if (hash && /^#\/[\w\/\-]{0,200}$/.test(hash)) setTimeout(() => {
+    try { const same = tabs.find((t) => !t.bar && t.view.webContents.getURL().endsWith('/' + hash)); if (same) { active = same; layout(); paintStrip(); } else newTab(hash, true); } catch {}
+  }, win ? 0 : 1200);
+});
 app.on('activate', () => { if (!quitting) openMain(); });
 app.on('window-all-closed', () => {}); // stay in the tray / menu bar
 app.on('before-quit', async (e) => {
