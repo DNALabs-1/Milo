@@ -129,6 +129,18 @@ function setupChecklist(user) {
   ];
 }
 
+// After switching to a new relay, Milo restarts so Cowork and the phone link both pick it up.
+const relaySwitched = () => { if (process.env.MILO_LAUNCHER === 'loop') setTimeout(() => { store.saveNow(); process.exit(75); }, 1500); };
+// Someone pasted a Supabase access token into the orb: set up their relay with it, and never pass it to an AI
+// or keep it in the chat.
+const SBP = /sbp_[A-Za-z0-9_]{20,}/;
+function orbToken(user, req, text) {
+  const t = SBP.exec(String(text || '')); if (!t) return null;
+  if (user.role !== 'admin' || req.remote) return 'That looks like a Supabase access token. Paste it into Milo on the computer itself (only the admin can set up the relay). I didn’t keep it.';
+  const r = supa.start(user.id, { token: t[0] }, relaySwitched);
+  return r.error ? r.error : 'Got it. I’m setting up your own relay on your Supabase account now. It takes about 2 minutes, and I’ll tell you each step. I don’t keep the token.';
+}
+
 // ---------- routes ----------
 async function api(req, res, url, user, token, preBody) {
   const m = req.method; const p = url.pathname;
@@ -160,6 +172,13 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/auth/logout' && m === 'POST') { if (token) auth.endSession(token); res.setHeader('Set-Cookie', 'jsid=; Path=/; Max-Age=0'); return ok(res); }
 
+  if (p === '/api/relay/oauth' && m === 'GET') { // the browser coming back from "Connect Supabase"
+    if (req.remote) return send(res, 404, { error: 'Not found.' });
+    r = await supa.oauthFinish(url.searchParams.get('code'), url.searchParams.get('state'));
+    const msg = r.error ? String(r.error).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]) : 'Connected. Milo is setting up your relay now. You can close this tab and go back to Milo.';
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(`<!doctype html><meta charset="utf-8"><title>Milo</title><body style="font-family:system-ui;background:#04080B;color:#E8FFFB;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><div><h2 style="font-weight:500">${r.error ? 'Not connected' : 'Supabase connected ✓'}</h2><p>${msg}</p></div></body>`);
+  }
   if (!needUser()) return;
   const prof = db.profiles[user.id] = db.profiles[user.id] || { prefs: {} };
 
@@ -401,7 +420,7 @@ async function api(req, res, url, user, token, preBody) {
   }
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)\/github$/)) && m === 'GET') return ok(res, migrate.githubInfo(user.id, mm[1]));
   if ((mm = p.match(/^\/api\/migrate\/([^/]+)$/)) && m === 'DELETE') { migrate.remove(user.id, mm[1]); return ok(res); }
-  if (p === '/api/look' && m === 'POST') { r = await look.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/look' && m === 'POST') { const tk = orbToken(user, req, b.question); if (tk) { const id = store.id('lk_'); setTimeout(() => events.emit(user.id, 'look', { id, state: 'reply', text: tk }), 50); return ok(res, { id }); } r = await look.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/pulse(\/read|\/stripe)?$/))) {
     const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Not found' });
     if (!mm[2] && m === 'GET') return ok(res, pulse.view(pr));
@@ -501,7 +520,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/talk' && m === 'POST') { r = talk.handle(user.id, b, req.deviceName); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- Milo, the helper in the corner ----
   if (p === '/api/helper' && m === 'GET') return ok(res, { messages: helper.history(user.id) });
-  if (p === '/api/helper' && m === 'POST') { r = helper.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/helper' && m === 'POST') { const tk = orbToken(user, req, b.text); if (tk) { helper.note(user.id, 'sbp_•••• (Supabase token, not kept)', tk); return ok(res, { ok: true }); } r = helper.ask(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/helper' && m === 'DELETE') return ok(res, helper.clear(user.id));
   if (p === '/api/helper/apply' && m === 'POST') { r = helper.apply(user.id, String(b.id || ''), Array.isArray(b.skip) ? b.skip.map(Number) : []); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- routines (scheduled workflow runs) ----
@@ -680,15 +699,16 @@ async function api(req, res, url, user, token, preBody) {
       perms: 'Here you choose what Milo may do on this computer. Turn on only what you’re comfortable with. You can change it any time.',
       accounts: 'Connect the apps you use, like Gmail or Google Drive, so your AIs can work with them. Skip any you don’t need.',
       bring: 'Started projects in ChatGPT, Claude or Gemini? Milo can move them in. Or skip this for now.',
-      phone: 'Want Milo on your phone? Turn on phone access and scan the code. Setting up your own relay keeps it all on your account.',
+      phone: 'Want Milo on your phone? First press Set up my own under Relay, so everything runs on your own free Supabase account. You can even paste your Supabase token straight into me.',
       done: 'You’re all set! Press Start the tour for a one-minute look around. I’m here whenever you need me.'
     };
     const t = TIPS[String(b.step || '')]; if (t) events.emit(user.id, 'orb-tip', { text: t, step: b.step }); return ok(res, { ok: !!t });
   }
-  if (p === '/api/relay/auto' && m === 'GET') { if (!needAdmin()) return; return ok(res, supa.status()); }
+  if (p === '/api/relay/auto' && m === 'GET') { if (!needAdmin()) return; return ok(res, { ...supa.status(), oauth: (await supa.oauthInfo()).enabled }); }
+  if (p === '/api/relay/connect' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = await supa.oauthBegin(user.id, PORT, relaySwitched); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/relay/auto' && m === 'POST') { // "Set it up for me" on the person's own Supabase account
     if (!needAdmin()) return; if (req.remote) return bad(res, 'Set this up on the computer itself.');
-    r = supa.start(user.id, b, () => { if (process.env.MILO_LAUNCHER === 'loop') setTimeout(() => { store.saveNow(); process.exit(75); }, 1500); });
+    r = supa.start(user.id, b, relaySwitched);
     if (r.error) return bad(res, r.error); return ok(res, { ...r, restarts: process.env.MILO_LAUNCHER === 'loop' });
   }
   if (p === '/api/relay' && m === 'POST') { // use your own relay, or go back to Milo's

@@ -243,7 +243,7 @@ function connect() {
   if (REMOTE) return;
   if (S.es) S.es.close();
   S.es = new EventSource('/api/events');
-  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem', 'studio', 'brand', 'scan', 'cowork', 'brain']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
+  for (const t of ['run', 'runlog', 'project', 'handoff', 'chat', 'pull', 'control', 'install', 'repo', 'board', 'thinktank', 'routine', 'helper', 'talk', 'starter', 'update', 'notice', 'cloud-pull', 'permission', 'migrate', 'look', 'voice', 'buddy', 'problem', 'studio', 'brand', 'scan', 'cowork', 'brain', 'relay-setup']) S.es.addEventListener(t, (e) => onEvent(t, JSON.parse(e.data)));
 }
 const EV = {};
 S.ctl = new Map();
@@ -263,7 +263,8 @@ function pollInstall() {
   S.instTimer = setInterval(async () => { try { const i = await api('/api/install'); const run = Object.values(i.tools).some((t) => t.job && t.job.status === 'running'); if (['engines', 'local'].includes(route()[1])) render(true); if (!run) { clearInterval(S.instTimer); S.cache.eng = null; } } catch { clearInterval(S.instTimer); } }, 2500);
 }
 async function seedCtl() { try { const { runs } = await api('/api/runs'); runs.filter((r) => r.control).forEach(trackCtl); } catch {} }
-function onEvent(type, data) { const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
+function onEvent(type, data) {
+  if (type === 'relay-setup') { if (data.error) toast(data.error, 9000); else if (data.done) { toast('Your own relay is ready. Milo is restarting; then pair your phone again.', 9000); setTimeout(updWaitBack, 2500); } else if (data.step) toast(data.step, 4000); return; } const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
 {
   const S_es = { addEventListener: (t, f) => { EV[t] = f; } };
   S_es.addEventListener('install', (e) => { const d = JSON.parse(e.data); toast(d.status === 'done' ? `${d.tool} installed.` : `${d.tool} didn\u2019t install. Open Settings \u203a Engines for details.`); S.cache.eng = null; softRefresh();
@@ -2998,7 +2999,7 @@ function relayBox(st) {
   return `<section class="pn col" style="max-width:860px;gap:10px"><span class="lb">RELAY</span>
   <div class="spread" style="gap:12px;flex-wrap:nowrap;align-items:center"><span><b>${r.own ? 'Using your own relay' : 'Using Milo’s relay'}</b><br><span class="muted small">${r.own ? h(r.url.replace(/^https:\/\//, '')) + ' · your phone and Cowork go through it.' : 'The relay passes sealed messages between your computer, your phone and your Cowork Crew. It can’t read them. Milo’s shared one is fine for most people; your own one means nobody else’s use can slow yours.'}</span></span>
   ${r.own ? '<button class="btn2 sm" style="white-space:nowrap;flex:none" data-act="relay-off">Go back to Milo’s</button>' : '<button class="btn sm" style="white-space:nowrap;flex:none" data-act="relay-auto-show">Set up my own</button>'}</div>
-  <div id="relayAuto" hidden><ol class="small" style="margin:0 0 8px;padding-left:18px;line-height:1.8"><li>Make a free account at <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">supabase.com</a> (or sign in).</li><li>Open <a href="https://supabase.com/dashboard/account/tokens" target="_blank" rel="noopener">Access Tokens</a>, press <b>Generate new token</b>, name it “Milo”, and copy it.</li><li>Paste it here and press <b>Set it up</b>. Milo makes a free project called “milo-relay”, connects to it and restarts. About 2 minutes.</li></ol>
+  <div id="relayAuto" hidden>${st.oauth ? `<div class="col" style="gap:6px;margin-bottom:12px"><div><button class="btn" data-act="relay-connect">Connect Supabase</button></div><span class="muted small">Opens Supabase in your browser. Sign in (or make a free account) and press <b>Approve</b>. Milo does the rest. Or use a token instead:</span></div>` : ''}<ol class="small" style="margin:0 0 8px;padding-left:18px;line-height:1.8"><li>Make a free account at <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">supabase.com</a> (or sign in).</li><li>Open <a href="https://supabase.com/dashboard/account/tokens" target="_blank" rel="noopener">Access Tokens</a>, press <b>Generate new token</b>, name it “Milo”, and copy it.</li><li>Paste it here (or into the Milo orb) and press <b>Set it up</b>. Milo makes a free project called “milo-relay”, connects to it and restarts. About 2 minutes.</li></ol>
   <form class="col" data-form="relay-auto" style="gap:8px" autocomplete="off"><input class="inp mono" name="token" type="password" placeholder="sbp_…" aria-label="Supabase access token" required><div class="row" style="gap:8px;align-items:center"><button class="btn sm">Set it up</button><button type="button" class="btn2 sm" data-act="relay-show">Enter it myself instead</button><span class="small" id="relayStep"></span></div><div class="err" id="relayAutoErr"></div></form>
   <span class="muted small">Milo uses the token once to set this up and doesn’t keep it. You can delete the token on Supabase afterwards. The free plan is enough.</span></div>
   <div id="relayForm" hidden><ol class="small muted" style="margin:0 0 8px;padding-left:18px;line-height:1.7"><li>Make a free account at <b>supabase.com</b> and create a new project (the free plan is enough).</li><li>In the project, open <b>Project Settings › API</b> (or <b>API Keys</b>).</li><li>Copy the <b>Project URL</b> and the <b>publishable</b> key (also called “anon”). Never the secret one.</li><li>Paste them here and press <b>Test and switch</b>. Milo restarts, then pair your phone again with the new QR code.</li></ol>
@@ -3011,7 +3012,7 @@ function relayAfter(r) {
   else { toast('Switched. Quit and open Milo again to finish, then pair your phone again.', 12000); render(true); }
 }
 async function vPhone() {
-  const st = await api('/api/phone');
+  const st = await api('/api/phone'); try { st.oauth = (await api('/api/relay/auto')).oauth; } catch {}
   let qr = '';
   if (st.enabled && st.link && window.qrcode) { try { const q = window.qrcode(0, 'M'); q.addData(st.link); q.make(); qr = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); } catch {} }
   const state = !st.enabled ? '<span class="mono small" style="color:var(--mut)">OFF</span>' : st.connected ? '<span class="mono small okc">\u25cf CONNECTED</span>' : `<span class="mono small" style="color:var(--amber)">CONNECTING\u2026 ${h(st.error || '')}</span>`;
@@ -3313,6 +3314,7 @@ document.addEventListener('click', async (ev) => {
         <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Connect</button></div></form>`);
     }
     else if (a === 'dc-mark') { const ok = d.v === '1'; let note = ''; if (!ok) { note = await textBox('What went wrong?', 'A few words is fine, like “it doesn’t move” or “the icon is blank”.'); if (note === null) return; } const cur = { ...((S.user.prefs || {}).devCheck || {}) }; const k = d.k; if (cur[k] && cur[k].ok === ok && ok) delete cur[k]; else cur[k] = { ok, note: note.slice(0, 300), at: new Date().toISOString() }; const r = await api('/api/profile', { method: 'POST', body: { prefs: { devCheck: cur } } }); S.user = r.user; render(true); }
+    else if (a === 'relay-connect') { try { const r = await api('/api/relay/connect', { method: 'POST' }); if (window.miloDesktop && window.miloDesktop.openExternal) window.miloDesktop.openExternal(r.url); else window.open(r.url, '_blank', 'noopener'); toast('Finish in your browser: sign in and press Approve. Milo takes it from there.', 9000); } catch (e) { toast(e.message); } }
     else if (a === 'relay-auto-show') { const f = document.getElementById('relayAuto'); if (f) { f.hidden = false; const i = f.querySelector('input'); if (i) i.focus(); } }
     else if (a === 'relay-show') { const ra = document.getElementById('relayAuto'); if (ra) ra.hidden = true; const f = document.getElementById('relayForm'); if (f) { f.hidden = false; const i = f.querySelector('input'); if (i) i.focus(); } }
     else if (a === 'relay-test') { const f = b.closest('form'); const e = document.getElementById('relayErr'); e.textContent = 'Testing…'; try { await api('/api/relay', { method: 'POST', body: { url: f.url.value, key: f.key.value, testOnly: true } }); e.textContent = ''; toast('It works. Press “Test and switch” to use it.'); } catch (x) { e.textContent = x.message; } }

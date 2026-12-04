@@ -431,5 +431,10 @@
   ],
   "1.24.2": [
     "Setup puts the Milo orb on your computer first. Then it talks you through each step: what it's for and what to pick."
+  ],
+  "1.25.0": [
+    "Connect Supabase: one button, sign in, press Approve, and Milo sets up your own relay. (Turns on once Milo’s website is set up for it.)",
+    "You can paste a Supabase access token straight into the Milo orb. It sets up your relay and never sends the token to an AI or keeps it.",
+    "Fixed: the phone app can now reach your own relay."
   ]
 }

@@ -40,7 +40,7 @@ async function ask(question, images, mode, seconds) {
 }
 async function command(text) {
   const t = String(text || '').trim(); if (!t) return;
-  add('you', t);
+  add('you', /sbp_[A-Za-z0-9_]{20,}/.test(t) ? 'sbp_•••• (Supabase token)' : t); // never show a pasted token
   if (S.watching) { if (STOPWATCH.test(t) || t.length > 12) return stopWatch(t); }
   if (S.pending) { add('milo', 'Still thinking about the last one…'); return; }
   if (WATCH.test(t)) return startWatch();
@@ -86,6 +86,7 @@ window.orb.on('event', ({ type, data }) => {
   if (S.state === 'offline') set('idle');
   if (type === 'look' && data.state === 'reply') { S.pending = false; S.chat = data.chat || S.chat; add('milo', data.text, '', data.action); if (!S.open) open(true); speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
   else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
+  else if (type === 'relay-setup' && data) { if (data.error) { buzz('problem'); pop(data.error); } else if (data.done) { buzz('done'); pop('Your own relay is ready. Milo restarts now; then pair your phone again in Settings › Phone.'); speak('Your own relay is ready.'); } else if (data.step && data.step !== S.relayStep) { S.relayStep = data.step; add('milo', data.step); } }
   else if (type === 'orb-tip' && data.text && !SEEN.has('tip' + data.step)) { SEEN.add('tip' + data.step); pop(data.text); speak(data.text); } // setup guide: one note per step
   else if (type === 'handoff' && data) { buzz(data.ask ? 'need' : 'done'); pop(data.ask ? `${data.project}: “${data.title}” is waiting for your OK.` : `${data.project}: “${data.title}” is done.`, data.projectId ? `#/project/${data.projectId}` : ''); }
   else if (type === 'problem' && data) { buzz('problem'); pop(data.title || 'Something failed in Milo.', '#/settings/problems'); }
