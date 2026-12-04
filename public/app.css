@@ -23,6 +23,7 @@ input,select,textarea{font:inherit}
 .spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .btn{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--a);color:#03201C;font-weight:600}
 .btn2{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid color-mix(in srgb,var(--a) 35%,transparent);background:transparent;color:var(--ink)}
+a.btn,a.btn2{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box;line-height:1}
 .btn.sm,.btn2.sm{min-height:36px;padding:0 14px;font-size:13px}
 .btn-danger{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,138,122,.45);background:transparent;color:var(--red);font-size:13px}
 .link{border:0;background:transparent;color:var(--a);padding:6px 2px;text-decoration:underline}

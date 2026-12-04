@@ -500,5 +500,10 @@
   "1.28.6": [
     "Ollama stays out of sight: after installing it, Milo closes Ollama’s own window, stops it opening at startup, and runs the free engine quietly in the background.",
     "Connect Gemini the easy way: get a free key from Google in your browser and paste it into Milo. No black text window. (The Gemini CLI way is still there if you want it.)"
+  ],
+  "1.28.7": [
+    "Setup spots local AIs already on your computer: if Ollama has any AI downloaded, Milo’s own AI shows as connected and names what it found.",
+    "If Ollama is installed but not running (for example Milo restarted halfway through setup), Milo starts it quietly by itself, then skips installing it again and only finishes the download.",
+    "Tidier “Get my free key” button in the Gemini window."
   ]
 }

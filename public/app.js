@@ -787,7 +787,7 @@ async function cgLogin() { CG.q = null; try { const r = await api(`/api/install/
 function geminiKeyModal() {
   modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect Gemini (free)</h2></div>
     <ol class="keysteps"><li><span>Press <b>Get my free key</b>. Google AI Studio opens in your browser.</span></li><li><span>Sign in with your Google account, press <b>Create API key</b>, then copy it.</span></li><li><span>Paste it here and press <b>Connect</b>.</span></li></ol>
-    <div><a class="btn" style="text-decoration:none;display:inline-flex" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get my free key ↗</a></div>
+    <div><a class="btn2" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get my free key ↗</a></div>
     <form data-form="add-key" class="row" style="gap:8px" autocomplete="off"><input name="key" type="password" class="inp mono" placeholder="Paste your Gemini key (starts with AIza…)" style="flex:1" aria-label="Gemini key"><button class="btn2">Connect</button></form>
     <span class="muted small">Free, with daily limits that are plenty for most people. Milo keeps the key locked on this computer.</span>
     <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><button class="link small" data-act="cg-open-cli" data-v="gemini">Use Gemini CLI instead (opens its own text window)</button><button class="btn2" data-act="modal-close">Close</button></div>`);
@@ -804,8 +804,8 @@ async function cgOpen(k, cli) {
 // Milo's own free AI, set up right here in setup: Milo checks this computer, recommends a size, and installs it.
 async function suLocalHtml() {
   if (!ST.scan) { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {} }
-  if (ST.ready || (ST.job && ST.job.done && !ST.job.error)) return `<div class="su-tiles"><div class="su-tile on"><b>Milo's own AI</b><span class="muted small">Free and private, on this computer.</span><span class="su-tact"><span class="tag okc">✓ CONNECTED</span></span></div></div>`;
-  return `${starterCard()}<span class="muted small">Milo checked your computer and picked the size that fits. You can change it any time in Settings › Local models.</span>`;
+  if (ST.ready || (ST.job && ST.job.done && !ST.job.error)) return `<div class="su-tiles"><div class="su-tile on"><b>Milo's own AI</b><span class="muted small">${ST.scan && ST.scan.models && ST.scan.models.length ? 'Found on this computer: ' + h(ST.scan.models.slice(0, 4).map((x) => x.replace(/:latest$/, '')).join(', ')) + (ST.scan.models.length > 4 ? '…' : '') : 'Free and private, on this computer.'}</span><span class="su-tact"><span class="tag okc">✓ CONNECTED</span></span></div></div>`;
+  return `${ST.scan && ST.scan.installed ? '<div class="su-good">✓ Ollama is already on this computer, so Milo skips installing it and only downloads the AI (it carries on from where it stopped).</div>' : ''}${starterCard()}<span class="muted small">Milo checked your computer and picked the size that fits. You can change it any time in Settings › Local models.</span>`;
 }
 async function suAiHtml() {
   const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();

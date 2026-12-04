@@ -522,7 +522,9 @@ async function api(req, res, url, user, token, preBody) {
     r = b.now ? await updater.apply(() => store.saveNow()) : await updater.applyWhenIdle(busyCount, () => store.saveNow()); if (r.error) return bad(res, r.error); return ok(res, r);
   }
   if (p === '/api/update/rollback' && m === 'POST') { if (user.role !== 'admin') return send(res, 403, { error: 'Only the admin can do that.' }); r = updater.rollback(() => store.saveNow()); if (r.error) return bad(res, r.error); return ok(res, r); }
-  if (p === '/api/starter' && m === 'GET') { const st = await local.status(); const have = (b) => st.models.some((x) => x.name === b.model || x.name === b.model + ':latest'); return ok(res, { job: starter.state(), ...starter.scan(), ready: st.running && starter.BRAINS.some(have), installed: st.installed, running: st.running }); }
+  if (p === '/api/starter' && m === 'GET') { let st = await local.status();
+    // Ollama already on this computer but not running (say Milo restarted mid-setup): start it hidden so its AIs are found
+    if (st.installed && !st.running) { starter.serveHidden(); for (let i = 0; i < 12 && !st.running; i++) { await new Promise((r) => setTimeout(r, 500)); st = await local.status(); } } const have = (b) => st.models.some((x) => x.name === b.model || x.name === b.model + ':latest'); return ok(res, { job: starter.state(), ...starter.scan(), ready: st.running && (starter.BRAINS.some(have) || st.models.length > 0), models: st.models.map((x) => x.name), installed: st.installed, running: st.running }); }
   if (p === '/api/starter' && m === 'POST') { r = await starter.start(user.id, () => refreshLocal(true), String(b.brain || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/talk' && m === 'POST') { r = talk.handle(user.id, b, req.deviceName); if (r.error) return bad(res, r.error); return ok(res, r); }
   // ---- Milo, the helper in the corner ----
