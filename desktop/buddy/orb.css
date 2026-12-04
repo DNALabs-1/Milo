@@ -84,3 +84,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .sizeh[hidden]{display:none}
 .resizing .orb{outline:1.5px dashed rgba(92,255,224,.75);outline-offset:-2px;border-radius:14px;animation:none!important}
 .grow-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.grow-btns .go{margin:0}.m .go.gnext{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
+
+/* no square around the orb or any character: everything fades out before the edge of its little window */
+.orb{-webkit-mask-image:radial-gradient(closest-side,#000 86%,transparent 100%);mask-image:radial-gradient(closest-side,#000 86%,transparent 100%)}
+#orbwalk .slash{display:none}#orbwalk.off .slash{display:inline}#orbwalk.off{color:var(--mut)}#orbwalk:not(.off){color:var(--a)}
+.pointer{position:fixed;left:2px;top:-2px;font-size:26px;line-height:1;z-index:6;opacity:0;pointer-events:none;transform:rotate(-20deg);filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));transition:opacity .2s}
+.pointer.on{opacity:1;animation:ptbob .8s ease-in-out infinite}.pointer.down{top:auto;bottom:-2px;transform:rotate(160deg)}
+@keyframes ptbob{50%{translate:-3px -4px}}

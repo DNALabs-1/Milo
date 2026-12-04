@@ -1399,3 +1399,5 @@ html.classic #guidex .gcard{background:var(--surf);border-color:var(--line)}
 @media (max-width:760px){.gtop-btn .gl{display:none}.gtop-btn{padding:8px!important;min-width:0}}
 #guidex .gcard.top{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
 .buddymsg{padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.5;border:1px solid var(--line);margin:4px 0 2px}.buddymsg.okc{border-color:color-mix(in srgb,var(--a) 45%,transparent)}.buddymsg.warn{border-color:var(--amber);color:var(--ink)}.buddymsg .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:bspin .8s linear infinite;vertical-align:-1px;margin-right:4px}@keyframes bspin{to{transform:rotate(360deg)}}
+#guidex .gcard{background:color-mix(in srgb,var(--bg,#04080B) 94%,var(--a) 6%)}
+html.classic #guidex .gcard{background:var(--bg)}

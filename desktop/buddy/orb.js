@@ -45,6 +45,7 @@ async function command(text) {
   if (S.watching) { if (STOPWATCH.test(t) || t.length > 12) return stopWatch(t); }
   if (S.pending) { add('milo', 'Still thinking about the last one…'); return; }
   if (WATCH.test(t)) return startWatch();
+  if (/^(where('?s| is| are| do i find)|find (the|my)|show me where|point (at|to)|help me find)/i.test(t.trim())) { window.orb.api('POST', '/api/orb/guide/ctl', { do: 'find', q: t }); add('milo', 'Looking on Milo’s page…'); return; }
   if (/walk me|show me how|guide me/i.test(t)) { const l = t.toLowerCase(); const g = /relay|supabase/.test(l) ? 'relay' : /phone|pair/.test(l) ? 'phone' : /\bai\b|engine|claude|chatgpt|gemini/.test(l) ? 'ai' : /automation/.test(l) ? 'automation' : /\bpod/.test(l) ? 'pod' : /cowork|share|friend|crew/.test(l) ? 'cowork' : /connect|gmail|notion|slack|stripe|calendar/.test(l) ? 'connector' : /project/.test(l) ? 'project' : ''; if (g) { window.orb.openMilo(); setTimeout(() => window.orb.api('POST', '/api/orb/guide/ctl', { do: 'start', name: g }), 1200); add('milo', 'Opening Milo. Follow the glowing outline and the pointing hand; press Next here or in Milo when you’re ready.'); return; } }
   let img = '';
   if (SCREEN.test(t)) { try { img = await window.orb.shot(); } catch {} if (!img) add('milo', 'I couldn’t see your screen. On a Mac, allow Milo in System Settings › Privacy & Security › Screen Recording, then ask again.'); }
@@ -92,7 +93,7 @@ window.orb.on('event', ({ type, data }) => {
   else if (type === 'orb-guide' && data) { // a walkthrough in Milo: show the step here too, with a Next button
     if (data.end) { S.guide = null; draw(); } else { S.guide = { i: data.i, last: data.i >= data.n - 1 }; add('milo', `${data.title ? data.title + ' · ' : ''}${data.i + 1} of ${data.n}\n${data.text}`); S.msgs[S.msgs.length - 1].guide = true; draw(); if (!S.open) open(true); }
   }
-  else if (type === 'orb-tip' && data.text && !SEEN.has('tip' + data.step)) { SEEN.add('tip' + data.step); pop(data.text); speak(data.text); } // setup guide: one note per step
+  else if (type === 'orb-tip' && data.text && (String(data.step).startsWith('_') || !SEEN.has('tip' + data.step))) { SEEN.add('tip' + data.step); pop(data.text); speak(data.text); } // setup guide: one note per step
   else if (type === 'handoff' && data) { buzz(data.ask ? 'need' : 'done'); pop(data.ask ? `${data.project}: “${data.title}” is waiting for your OK.` : `${data.project}: “${data.title}” is done.`, data.projectId ? `#/project/${data.projectId}` : ''); }
   else if (type === 'problem' && data) { buzz('problem'); pop(data.title || 'Something failed in Milo.', '#/settings/problems'); }
   else if (type === 'update' && data && data.latest && !data.busy && !SEEN.has('u' + data.latest)) { SEEN.add('u' + data.latest); buzz('update'); pop(`Milo ${data.latest} is ready to install.`, '#/settings/admin'); }
@@ -139,6 +140,16 @@ $('full').onclick = () => window.orb.openMilo('');
 let RS = null;
 function sizeMode(on) { S.resizing = on; $('app').classList.toggle('resizing', on); $('sizeh').hidden = !on; }
 $('orbsize').onclick = async () => { await open(false); sizeMode(true); };
+// Walking on/off: feet = it wanders (walks or sits on your window); crossed-out feet = it stays where you put it.
+function walkIcon() { const on = S.roam && S.roam !== 'float'; const b = $('orbwalk'); if (!b) return; b.classList.toggle('off', !on); b.title = on ? 'Walking: on (press to keep it still)' : 'Walking: off (press to let it walk around)'; b.setAttribute('aria-pressed', String(on)); }
+$('orbwalk').onclick = async () => {
+  const on = S.roam && S.roam !== 'float'; const next = on ? 'float' : (S.roamLast && S.roamLast !== 'float' ? S.roamLast : 'walk');
+  if (on) S.roamLast = S.roam; S.roam = next; walkIcon(); if (window.orb.roam) window.orb.roam(next);
+  try { await window.orb.api('POST', '/api/profile', { prefs: { orbRoam: next, orbRoamLast: S.roamLast } }); } catch {}
+  add('milo', next === 'float' ? 'Okay, I’ll stay right here. (I’ll still pop over to point things out when you ask.)' : 'Okay, I’ll walk around. Press the feet again to keep me still.'); draw();
+};
+// Pointing at something Milo is showing you (it flew over here to do it).
+window.orb.on('point', (p) => { const el = $('pointer'); if (!el) return; el.classList.toggle('down', !p.up); el.classList.add('on'); clearTimeout(S.pointT); S.pointT = setTimeout(() => el.classList.remove('on'), 7000); });
 $('sizeh').addEventListener('pointerdown', async (e) => { e.preventDefault(); e.stopPropagation(); $('sizeh').setPointerCapture(e.pointerId); RS = { x: e.screenX, y: e.screenY, s0: await window.orb.sizeGet() }; });
 $('sizeh').addEventListener('pointermove', (e) => { if (!RS) return; const d = ((RS.x - e.screenX) + (RS.y - e.screenY)) / 2; window.orb.size(RS.s0 + d); });
 $('sizeh').addEventListener('pointerup', () => { RS = null; });
@@ -157,7 +168,7 @@ const ORB_HTML = $('orb').innerHTML; let CHAR_KEY = 'orb';
 async function loadChar() {
   try {
     const st = await window.orb.api('GET', '/api/state'); const pr = (((st || {}).user || {}).prefs || {}); const c = pr.orbChar || { id: 'orb' };
-    if (window.orb.roam) window.orb.roam(pr.orbRoam || 'float');
+    if (window.orb.roam) window.orb.roam(pr.orbRoam || 'float'); S.roam = pr.orbRoam || 'float'; S.roamLast = pr.orbRoamLast || 'walk'; walkIcon();
     let key = c.id + (c.custom ? ':c' : ''); if (key === CHAR_KEY && !c.custom) return;
     let inner = '';
     if (c.id && c.id !== 'orb' && window.MiloChars) {

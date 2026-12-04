@@ -98,7 +98,13 @@
     // a step inside a dialog is finished when the dialog closes (you pressed OK)
     const dlg = el && el.closest('dialog'); if (dlg) { const at = G.i; dlg.addEventListener('close', () => { if (G.on && G.i === at) setTimeout(() => { if (G.on && G.i === at) go(1); }, 500); }, { once: true }); }
     if (el) { const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 160) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise((z) => setTimeout(z, 350)); if (stale()) return; } }
-    draw(); mirror();
+    draw(); mirror(); flyOrb(el);
+  }
+  // In the desktop app, the desktop orb flies over to what the guide is pointing at.
+  async function flyOrb(el) {
+    if (!el || !window.miloDesktop || !window.miloDesktop.origin) return;
+    try { const o = await window.miloDesktop.origin(); if (!o) return; const r = el.getBoundingClientRect(); const z = o.zoom || 1;
+      fetch('/api/orb/point', { method: 'POST', headers: { 'content-type': 'application/json', 'x-milo': '1' }, body: JSON.stringify({ x: o.x + r.left * z, y: o.y + r.top * z, w: r.width * z, h: r.height * z }) }).catch(() => {}); } catch {}
   }
   function draw() {
     const st = G.steps[G.i]; if (!st) return; const b = box(); const n = G.steps.length;
@@ -147,5 +153,28 @@
   }, true);
   document.addEventListener('keydown', (e) => { if (G.on && e.key === 'Escape') end(false); });
 
-  window.MiloGuide = { _guides: GUIDES, start, end, next: () => go(1), back: () => go(-1), has: (n) => !!GUIDES[n], active: () => G.on && G.name, list: () => Object.entries(GUIDES).filter(([k]) => !k.startsWith('setup-')).map(([k, v]) => [k, v.title]) };
+  // "Where's the backup button?": find the best match on the page you're on (buttons, links, boxes, menu
+  // items, headings) and point at it, one step, with the desktop orb flying over too.
+  function find(q) {
+    const stop = new Set(['where', 'wheres', 'is', 'the', 'a', 'an', 'find', 'show', 'me', 'how', 'do', 'i', 'to', 'can', 'button', 'page', 'on', 'this', 'my', 'please', 'for', 'of', 'it', 'help', 'finding', 'locate', 'get']);
+    const words = String(q || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !stop.has(w));
+    if (!words.length) return false;
+    const cands = [...document.querySelectorAll('main button, main a, main input, main select, main textarea, main summary, main h1, main h2, main h3, main .lb, nav a, .navlist a, .setnav a, .topbar button')].filter(visible).filter((e) => !e.closest('#guidex'));
+    let best = null, bestScore = 0;
+    for (const e of cands) {
+      const t = ((e.innerText || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.title || '') + ' ' + (e.placeholder || '') + ' ' + (e.name || '')).toLowerCase();
+      let sc = 0; for (const w of words) { if (new RegExp('\\b' + w).test(t)) sc += 2; else if (t.includes(w.slice(0, 5))) sc += 1; }
+      if (sc && /^(button|a|input|select|textarea|summary)$/i.test(e.tagName)) sc += 0.5; // prefer things you can press
+      if (sc > bestScore) { best = e; bestScore = sc; }
+    }
+    if (!best || bestScore < 2) return false;
+    const label = (best.innerText || best.getAttribute('aria-label') || best.placeholder || '').trim().split('\n')[0].slice(0, 50);
+    if (G.on) end();
+    Object.assign(G, { on: true, name: '_find', i: 0, steps: [{ act: 'look', say: label ? `Here: “${label}”.` : 'Here it is.' }] });
+    GUIDES._find = { title: 'Found it', steps: G.steps };
+    G.el = best; best.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => { if (G.on && G.name === '_find') { draw(); flyOrb(best); } }, 380);
+    setTimeout(() => { if (G.on && G.name === '_find') end(true); }, 12000);
+    return true;
+  }
+  window.MiloGuide = { _guides: GUIDES, find, start, end, next: () => go(1), back: () => go(-1), has: (n) => !!GUIDES[n], active: () => G.on && G.name, list: () => Object.entries(GUIDES).filter(([k]) => !k.startsWith('setup-')).map(([k, v]) => [k, v.title]) };
 })();

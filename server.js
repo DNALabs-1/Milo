@@ -691,10 +691,14 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
   if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/orb/point' && m === 'POST') { // the desktop orb flies over to a spot on the screen and points at it
+    const x = Math.round(+b.x), y = Math.round(+b.y); if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(res, 'Where?');
+    events.emit(user.id, 'orb-point', { x, y, w: Math.max(0, Math.round(+b.w || 0)), h: Math.max(0, Math.round(+b.h || 0)), label: String(b.label || '').slice(0, 80) }); return ok(res);
+  }
   if (p === '/api/orb/guide' && m === 'POST') { // a walkthrough step, shown on the desktop orb too
     events.emit(user.id, 'orb-guide', b.end ? { end: true, done: !!b.done } : { text: String(b.text || '').slice(0, 600), i: +b.i || 0, n: +b.n || 1, title: String(b.title || '').slice(0, 60) }); return ok(res);
   }
-  if (p === '/api/orb/guide/ctl' && m === 'POST') { events.emit(user.id, 'guide-ctl', b.do === 'start' ? { do: 'start', name: String(b.name || '').slice(0, 30) } : { do: b.do === 'stop' ? 'stop' : b.do === 'back' ? 'back' : 'next' }); return ok(res); } // the desktop orb's Next button
+  if (p === '/api/orb/guide/ctl' && m === 'POST') { events.emit(user.id, 'guide-ctl', b.do === 'find' ? { do: 'find', q: String(b.q || '').slice(0, 200) } : b.do === 'start' ? { do: 'start', name: String(b.name || '').slice(0, 30) } : { do: b.do === 'stop' ? 'stop' : b.do === 'back' ? 'back' : 'next' }); return ok(res); } // the desktop orb's Next button
   if (p === '/api/orb/tip' && m === 'POST') { // setup: the desktop orb says what this step is for
     const TIPS = {
       orb: 'Hi, I’m your Milo orb. I float over every app. Drag me anywhere, and click me to ask anything. I’ll walk you through setup.',
@@ -704,7 +708,8 @@ async function api(req, res, url, user, token, preBody) {
       accounts: 'Connect the apps you use, like Gmail or Google Drive, so your AIs can work with them. Skip any you don’t need.',
       bring: 'Started projects in ChatGPT, Claude or Gemini? Milo can move them in. Or skip this for now.',
       phone: 'Want Milo on your phone? First press Set up my own under Relay, so everything runs on your own free Supabase account. You can even paste your Supabase token straight into me.',
-      done: 'You’re all set! Press Start the tour for a one-minute look around. I’m here whenever you need me.'
+      done: 'You’re all set! Press Start the tour for a one-minute look around. I’m here whenever you need me.',
+      _nofind: 'I couldn’t find that on the page Milo is showing. Open the page it’s on, or tell me a bit more.'
     };
     const t = TIPS[String(b.step || '')]; if (t) events.emit(user.id, 'orb-tip', { text: t, step: b.step }); return ok(res, { ok: !!t });
   }

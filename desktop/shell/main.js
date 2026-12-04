@@ -478,6 +478,8 @@ ipcMain.handle('desk:status', () => {
 });
 ipcMain.handle('desk:login', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: true }); return app.getLoginItemSettings().openAtLogin; });
 ipcMain.handle('desk:pane', (_e, k) => { if (PANES[k]) shell.openExternal(PANES[k]); return !!PANES[k]; });
+// Where a Milo page sits on the screen, so the desktop orb can fly over and point at something on it.
+ipcMain.handle('desk:origin', (e) => { try { const t = tabs.find((x) => x.view.webContents === e.sender); if (!t || !win) return null; const c = win.getContentBounds(), v = t.view.getBounds(); return { x: c.x + v.x, y: c.y + v.y, zoom: t.view.webContents.getZoomFactor() }; } catch { return null; } });
 ipcMain.handle('desk:mic', async () => { if (MAC) { try { return await systemPreferences.askForMediaAccess('microphone'); } catch { return false; } } return true; });
 ipcMain.handle('desk:control', () => { if (MAC) { try { return systemPreferences.isTrustedAccessibilityClient(true); } catch { return false; } } return true; });
 ipcMain.handle('desk:reveal', () => { // shows the Milo app in Finder so it can be dragged into the Privacy list

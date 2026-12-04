@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   status: () => ipcRenderer.invoke('desk:status'),
   openPane: (k) => ipcRenderer.invoke('desk:pane', String(k)),
   askMic: () => ipcRenderer.invoke('desk:mic'),
+  origin: () => ipcRenderer.invoke('desk:origin'),
   askControl: () => ipcRenderer.invoke('desk:control'),
   reveal: () => ipcRenderer.invoke('desk:reveal'),
   notify: (t, b) => ipcRenderer.invoke('desk:notify', t, b),

@@ -264,6 +264,7 @@ function pollInstall() {
 }
 async function seedCtl() { try { const { runs } = await api('/api/runs'); runs.filter((r) => r.control).forEach(trackCtl); } catch {} }
 function onEvent(type, data) {
+  if (type === 'guide-ctl' && data.do === 'find') { if (!(window.MiloGuide && window.MiloGuide.find(data.q))) api('/api/orb/tip', { method: 'POST', body: { step: '_nofind' } }).catch(() => {}); return; }
   if (type === 'guide-ctl' && data.do === 'start') { if (window.MiloGuide) window.MiloGuide.start(data.name); return; }
   if (type === 'guide-ctl') { if (window.MiloGuide) (data.do === 'stop' ? window.MiloGuide.end : data.do === 'back' ? window.MiloGuide.back : window.MiloGuide.next)(); return; }
   if (type === 'relay-setup') { if (data.error) toast(data.error, 9000); else if (data.done) { toast('Your own relay is ready. Milo is restarting; then pair your phone again.', 9000); setTimeout(updWaitBack, 2500); } else if (data.step) toast(data.step, 4000); return; } const f = EV[type]; if (f) f({ data: JSON.stringify(data) }); }
@@ -1711,6 +1712,8 @@ async function helperSend(text, change) {
   if (await orbCommand(String(text || ''))) return;
   // "walk me through connecting an AI", "show me how to make a project", "guide me through the phone"...
   const wt = String(text || '').toLowerCase();
+  // "where's the …", "find the …", "show me where …": point at it on this page
+  if (window.MiloGuide && /^(where('?s| is| are| do i find)|find (the|my)|show me where|point (at|to)|help me find)/.test(wt.trim()) && window.MiloGuide.find(wt)) { HP.open = false; helperDraw(); return; }
   if (window.MiloGuide && /walk me|show me how|guide me|help me (set up|connect|make)|how do i (set up|connect|make|add|put)/.test(wt)) {
     const g = /relay|supabase/.test(wt) ? 'relay' : /phone|iphone|android|pair/.test(wt) ? 'phone' : /\bai\b|engine|claude|chatgpt|gemini|codex/.test(wt) ? 'ai' : /automation|schedule/.test(wt) ? 'automation' : /\bpods?\b|app|game|tool|calculator/.test(wt) && !/connect/.test(wt) ? 'pod' : /cowork|crew|share|friend/.test(wt) ? 'cowork' : /connect|gmail|notion|slack|stripe|calendar|account/.test(wt) ? 'connector' : /project/.test(wt) ? 'project' : route()[0] === 'setup' ? 'setup-' + (route()[1] || '') : '';
     if (g && window.MiloGuide.has(g)) { HP.open = false; helperDraw(); window.MiloGuide.start(g); return; }

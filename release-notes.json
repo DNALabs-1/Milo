@@ -463,5 +463,11 @@
   ],
   "1.26.3": [
     "Fixed: on Windows the desktop orb closed straight away (it was started in the wrong mode). It now opens on your screen and says hi."
+  ],
+  "1.27.0": [
+    "No more square around the desktop orb or any character: its glow fades out before the edge.",
+    "New feet button in the desktop orb’s window: feet = it walks around; crossed-out feet = it stays where you put it.",
+    "Ask “where’s the backup button?” (or “find …”, “show me where …”) and the orb points right at it. On the desktop the orb flies over to it, even with walking turned off, then goes back to what it was doing.",
+    "Walkthroughs now fly the desktop orb to each thing they point at."
   ]
 }

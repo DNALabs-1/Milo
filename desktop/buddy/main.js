@@ -75,6 +75,7 @@ async function listen() {
           const block = buf.slice(0, i); buf = buf.slice(i + 2);
           const ev = (block.match(/^event: (.*)$/m) || [])[1]; const data = (block.match(/^data: (.*)$/m) || [])[1];
           if (ev === 'buddy-quit') { app.quit(); return; } // turned off in Milo
+          if (ev === 'orb-point') { try { pointAt(JSON.parse(data)); } catch {} }
           if (ev && data && win) { try { win.webContents.send('event', { type: ev, data: JSON.parse(data) }); } catch {} }
         }
       }
@@ -215,6 +216,21 @@ function roamTick() {
   win.setBounds({ x: Math.round(nx), y: floorY, width: ORB, height: ORB }); tell(true, R.dir);
 }
 setInterval(roamTick, 33);
+// Fly over to a spot on the screen (something Milo wants to show you) and point at it, quickly, even when
+// walking is switched off. It stays there a while, then carries on as before.
+function pointAt(p) {
+  if (!win || big) return; const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;
+  // sit just below and to the right of the thing, pointing up at it (or above it if there's no room below)
+  let tx = Math.round(p.x + Math.min(p.w || 0, 160) * 0.5 - 18), ty = Math.round(p.y + (p.h || 0) + 6), up = true;
+  if (ty + ORB > wa.y + wa.height) { ty = Math.round(p.y - ORB - 6); up = false; }
+  tx = Math.max(wa.x, Math.min(tx, wa.x + wa.width - ORB)); ty = Math.max(wa.y, Math.min(ty, wa.y + wa.height - ORB));
+  R.held = Date.now() + 20000; const b = win.getBounds(); const sx = b.x, sy = b.y, t0 = Date.now(), dur = 420;
+  clearInterval(R.fly); R.fly = setInterval(() => {
+    const k = Math.min(1, (Date.now() - t0) / dur); const e = 1 - Math.pow(1 - k, 3);
+    try { win.setBounds({ x: Math.round(sx + (tx - sx) * e), y: Math.round(sy + (ty - sy) * e), width: ORB, height: ORB }); } catch {}
+    if (k >= 1) { clearInterval(R.fly); R.fly = null; win.webContents.send('point', { up, label: p.label || '' }); }
+  }, 16);
+}
 ipcMain.handle('roam', (_e, mode) => { const m = ['float', 'walk', 'perch'].includes(mode) ? mode : 'float'; if (m === R.mode) return; R.mode = m; if (m === 'perch') fgStart(); else fgStop(); if (m === 'float') { tell(false, 1); savePos(); } });
 // Dragging it yourself: it stays where you put it for a bit before wandering off again.
 ipcMain.handle('roam-hold', () => { R.held = Date.now() + 15000; });
