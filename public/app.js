@@ -333,8 +333,9 @@ async function remoteBoot() {
   if (!pair) { pairScreen(); return false; }
   let dev = LS.get('device'); if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set('device', dev); }
   const ua = navigator.userAgent; const devName = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Mac/.test(ua) ? 'Mac browser' : /Windows/.test(ua) ? 'Windows browser' : 'Browser';
+  const asApp = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone; const devName2 = /iPhone|iPad|Android/.test(ua) ? devName + (asApp ? ' · home-screen app' : ' · browser') : devName;
   if (RL) RL.close();
-  RL = new Relay({ url: (pair.relay || window.MILO_RELAY).url, key: (pair.relay || window.MILO_RELAY).key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName });
+  RL = new Relay({ url: (pair.relay || window.MILO_RELAY).url, key: (pair.relay || window.MILO_RELAY).key, channel: pair.channel, secret: pair.secret, device: dev, deviceName: devName2 });
   RL.onEvent((msg) => { if (!S.user || (msg.uid && msg.uid !== S.user.id)) return; onEvent(msg.type, msg.data); });
   RL.onStatus((on) => { const b = document.getElementById('linkdot'); if (b) b.className = on ? 'linkdot on' : 'linkdot'; if (on && S.wasOffline) { S.wasOffline = false; render(true); } if (!on) S.wasOffline = true; });
   $app.innerHTML = `<section class="landing bootscr">${orb(180)}<span class="mono" style="color:var(--a);letter-spacing:.2em">CONNECTING TO YOUR COMPUTER<span class="caret">_</span></span></section>`;
@@ -684,7 +685,7 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['look', 'Make it yours'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['voice', 'Voice'], ['ai', 'Connect an AI'], ['how', 'How Milo works'], ['accounts', 'Accounts'], ['bring', 'Bring your work'], ['phone', 'Your phone'], ['done', 'All set']];
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['look', 'Make it yours'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['voice', 'Voice'], ['ai', 'Connect an AI'], ['accounts', 'Accounts'], ['phone', 'Your phone'], ['done', 'All set']];
 const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
   ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
@@ -3154,7 +3155,7 @@ document.addEventListener('input', (ev) => { if (ev.target.dataset && ev.target.
 function relayBox(st) {
   const r = st.relay || {};
   return `<section class="pn col" style="max-width:860px;gap:10px"><span class="lb">RELAY</span>
-  <div class="spread" style="gap:12px;flex-wrap:wrap;align-items:center"><span><b>${r.own ? 'Using your own relay ✓' : 'Your own relay (recommended)'}</b><br><span class="muted small">${r.own ? h(r.url.replace(/^https:\/\//, '')) + ' · your phone and Cowork go through it.' : '<b>Do this first.</b> The relay passes sealed messages between your computer, your phone and your Cowork Crew (it can’t read them). Set up your own on a free Supabase account so it’s yours alone: about 2 minutes, and Milo does the work. Until then Milo’s shared one is used.'}</span></span>
+  <div class="spread" style="gap:12px;flex-wrap:wrap;align-items:center"><span><b>${r.own ? 'Using your own relay ✓' : 'Your own relay (recommended)'}</b><br><span class="muted small">${r.own ? h(r.url.replace(/^https:\/\//, '')) + ' · your phone and Cowork go through it.' : '<b>Do this first.</b> The relay passes sealed messages between your computer, your phone and your Cowork Crew (it can’t read them). Set up your own on a free Supabase account so it’s yours alone: about 2 minutes, and Milo does the work.'}</span></span>
   ${r.own ? '<button class="btn2 sm" style="white-space:nowrap;flex:none" data-act="relay-off">Go back to Milo’s</button>' : '<button class="btn sm" style="white-space:nowrap;flex:none" data-act="relay-auto-show">Set up my own</button>'}</div>
   <div id="relayAuto" hidden>${st.oauth ? `<div class="col" style="gap:6px;margin-bottom:12px"><div><button class="btn" data-act="relay-connect">Connect Supabase</button></div><span class="muted small">Opens Supabase in your browser. Sign in (or make a free account) and press <b>Approve</b>. Milo does the rest. Or use a token instead:</span></div>` : ''}<ol class="small" style="margin:0 0 8px;padding-left:18px;line-height:1.8"><li>Make a free account at <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">supabase.com</a> (or sign in).</li><li>Open <a href="https://supabase.com/dashboard/account/tokens" target="_blank" rel="noopener">Access Tokens</a>, press <b>Generate new token</b>, name it “Milo”, and copy it.</li><li>Paste it here (or into the Milo orb) and press <b>Set it up</b>. Milo makes a free project called “milo-relay”, connects to it and restarts. About 2 minutes.</li></ol>
   <form class="col" data-form="relay-auto" style="gap:8px" autocomplete="off"><input class="inp mono" name="token" type="password" placeholder="sbp_…" aria-label="Supabase access token" required><div class="row" style="gap:8px;align-items:center"><button class="btn sm">Set it up</button><button type="button" class="btn2 sm" data-act="relay-show">Enter it myself instead</button><span class="small" id="relayStep"></span></div><div class="err" id="relayAutoErr"></div></form>
@@ -3178,11 +3179,12 @@ async function vPhone() {
     <div class="spread"><span><b>Keep this computer awake</b><br><span class="muted small">While phone access is on, the computer won\u2019t go to sleep (the screen can still turn off).</span></span>${sw(al.keepAwake, `data-act="always" data-k="keepAwake" data-v="${al.keepAwake ? 0 : 1}" aria-label="Keep awake"`)}</div>
     <div class="spread"><span><b>Start ${h(sysName())} when ${al.platform === 'win32' ? 'Windows starts' : al.platform === 'darwin' ? 'you log in to this Mac' : 'this computer starts'}</b><br><span class="muted small">${h(sysName())} runs quietly in the background, so your phone can always reach it.</span></span>${sw(al.autostart, `data-act="always" data-k="autostart" data-v="${al.autostart ? 0 : 1}" aria-label="Start with computer"`)}</div></section>` : '';
   const ownR = st.relay && st.relay.own;
-  return `${ownR ? '' : relayBox(st)}<section class="pn col" style="max-width:860px"><div class="spread"><span><b>Phone access</b><br><span class="muted small">Use ${h(sysName())} from your phone or any browser, anywhere. Your computer must be on with ${h(sysName())} running.</span></span>${sw(st.enabled, `data-act="phone-on" data-v="${st.enabled ? 0 : 1}" aria-label="Phone access"`)}</div>${state}</section>
+  const needRelay = !ownR && !st.enabled;
+  return `${ownR ? '' : `<div class="su-good" style="max-width:860px">${needRelay ? '<b>Step 1:</b> set up your relay. It’s the private link between your phone and this computer, on your own free Supabase account, so nothing goes through anyone else’s. Then turn on phone access below.' : 'Your phone uses Milo’s shared relay for now. Set up your own below so it runs on your own free account.'}</div>${relayBox(st)}`}<section class="pn col" style="max-width:860px"><div class="spread"><span><b>${needRelay ? 'Step 2: ' : ''}Phone access</b><br><span class="muted small">Use ${h(sysName())} from your phone or any browser, anywhere. Your computer must be on with ${h(sysName())} running.</span></span>${needRelay ? '<span class="tag">AFTER STEP 1</span>' : sw(st.enabled, `data-act="phone-on" data-v="${st.enabled ? 0 : 1}" aria-label="Phone access"`)}</div>${state}</section>
   ${st.enabled ? `<div class="row"><section class="pn col" style="flex:0 1 300px;align-items:center;text-align:center"><span class="lb okc">SCAN WITH YOUR PHONE</span><div class="qrbox">${qr || '<span class="muted small">QR code unavailable. Use the link.</span>'}</div><span class="muted small">iPhone: scan this with the Camera app and open the link, tap Share \u203a Add to Home Screen, then open Milo from its new icon and tap <b>Scan the QR code</b> to pair it there. You only do this once.</span></section>
   <section class="pn col" style="flex:1 1 340px"><span class="lb">OR OPEN THIS LINK ON THE DEVICE</span><span class="mono small" style="word-break:break-all;color:var(--mut)">${h(st.link.replace(/#pair=.*/, '#pair=\u2022\u2022\u2022\u2022\u2022\u2022'))}</span><div><button class="btn2 sm" data-act="phone-copy" data-v="${h(st.link)}">Copy link</button></div>
   <span class="muted small">Treat this link like a key: anyone with it reaches your sign-in screen (they still need your password).</span>
-  <span class="lb" style="margin-top:8px">PAIRED DEVICES</span>${st.devices.length ? st.devices.map((x) => `<div class="spread small"><span>${h(x.name)}</span><span class="mono" style="color:var(--mut)">last seen ${ago(x.lastSeen)}</span></div>`).join('') : '<span class="muted small">None yet.</span>'}
+  <span class="lb" style="margin-top:8px">PAIRED DEVICES</span>${st.devices.length ? st.devices.map((x) => `<div class="spread small"><span>${h(x.name)}</span><span class="row" style="gap:10px;align-items:center"><span class="mono" style="color:var(--mut)">last seen ${ago(x.lastSeen)}</span><button class="link small" data-act="dev-forget" data-v="${h(x.id)}">Remove</button></span></div>`).join('') : '<span class="muted small">None yet.</span>'}
   <div><button class="btn-danger" data-act="phone-reset">Sign out all phones</button></div></section></div>
   <section class="pn col" style="max-width:860px"><span class="lb okc">HOW IT STAYS PRIVATE</span><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Nothing on your computer is opened to the internet. ${h(sysName())} makes one outgoing connection to a message relay.</li><li>Every message is locked with a key only this computer and your paired phones have. The relay can\u2019t read it and saves nothing.</li><li>Phones still need your password. Adding keys, folders or users can only be done here on the computer.</li></ul></section>` : ''}${alHtml}${ownR ? relayBox(st) : ''}`;
 }
@@ -3555,7 +3557,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'lock-toggle') { if (b.checked) { const ok = await lockSetup(); b.checked = ok; } else { LS.set('lock', null); toast('Face ID lock is off.'); } }
     else if (a === 'switch-pc') { LS.set('active', d.v); if (RL) RL.close(); RL = null; S.user = null; S.cache = {}; location.hash = '/'; boot(); }
     else if (a === 'always') { await api('/api/always', { method: 'POST', body: { [d.k]: d.v === '1' } }); render(true); }
-    else if (a === 'phone-on') { await api('/api/phone', { method: 'POST', body: { enabled: d.v === '1' } }); render(true); if (d.v === '1') setTimeout(() => render(true), 2500); }
+    else if (a === 'phone-on') { try { await api('/api/phone', { method: 'POST', body: { enabled: d.v === '1' } }); } catch (e) { toast(e.message); } render(true); if (d.v === '1') setTimeout(() => render(true), 2500); }
     else if (a === 'phone-reset') { if (!await confirmBox('Sign out every paired phone? They\u2019ll need to scan the new QR code.')) return; await api('/api/phone/reset', { method: 'POST' }); toast('All phones signed out. New QR code ready.'); render(true); setTimeout(() => render(true), 2500); }
     else if (a === 'phone-copy') { try { await navigator.clipboard.writeText(d.v); toast('Link copied. Open it on your phone.'); } catch { toast('Couldn\u2019t copy. Select the link and copy it.'); } }
     else if (a === 'ob-use') { const o = S.ob.uses; const i = o.indexOf(d.v); i >= 0 ? o.splice(i, 1) : o.push(d.v); renderOnboarding(); }
@@ -3696,6 +3698,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'mic-test') micTest();
     else if (a === 'key-how') keyHowModal(d.v);
+    else if (a === 'dev-forget') { try { await api('/api/relay/device/forget', { method: 'POST', body: { id: d.v } }); } catch (e) { toast(e.message); } render(true); }
     else if (a === 'key-go') { const u = d.v === 'google' ? 'https://aistudio.google.com/apikey' : (KEY_HOW[d.v] || [])[1]; keyHowModal(d.v); if (u) { try { window.open(u, '_blank', 'noopener'); } catch {} } }
     else if (a === 'mini-bring') miniBringModal();
     else if (a === 'mini-bring-copy') { try { await navigator.clipboard.writeText(MINI_BRING); toast('Copied. Paste it into your bot and send it.'); } catch { toast('Couldn’t copy. Select the text and copy it yourself.'); } }
@@ -3858,6 +3861,12 @@ const TOURS = {
     { sel: '.navlist a[href="#/studio"]', title: 'Studio', text: 'Deep research, hand-off jobs, photo finder, meeting notes, photo and video tools.' },
     { sel: '.navlist a[href="#/thinktank"]', title: 'Think Tank', text: 'Send an idea, a chat or a whole project to several AIs at once. They pressure-test it and you get one clear report.' },
     { sel: '.nmorebtn', title: 'More', text: 'Workers: what every AI is doing right now. Reports: finished work. Usage: what you’ve spent. Playbook: which AI is best at what. Suggestions: send ideas or problems.' },
+    { sel: 'main .h1', route: 'workers', title: 'Workers', text: 'What every AI is doing right now, and everything it did. Stop a job here, or open one to see its whole log.' },
+    { sel: 'main .h1', route: 'reports', title: 'Reports', text: 'Finished work from your projects and automations, all in one place.' },
+    { sel: 'main .h1', route: 'usage', title: 'Usage', text: 'Which AI did the work, how much of each plan you’ve used and when it resets, and time spent on each project.' },
+    { sel: 'main .h1', route: 'playbook', title: 'Playbook', text: 'Which AI Milo picks for each kind of job, a report card for each AI, and your connectors and devices.' },
+    { sel: 'main .h1', route: 'suggestions', title: 'Suggestions and problems', text: 'Anything that failed shows here with a plain fix. Send an idea or a bug straight to the people who make Milo.' },
+    { sel: '.sbnew .sbchat', route: 'home', title: 'Back home', text: 'All of these are in the menu under More. Next: a few handy buttons at the top.' },
     { sel: '.sbboards', title: 'Boards', text: 'Your own pages for notes, numbers and tools. Press + to make one.' },
     { sel: '#sbChats', title: 'Recent chats', text: 'Newest first, and it scrolls on its own. Press ⋯ on a chat to pin it, rename it or put it in a project.' },
     { sel: '.topbar [data-act=search]', title: 'Search', text: 'Find any chat, project, Mini or setting. Shortcut: Ctrl+K.' },
@@ -3911,6 +3920,7 @@ function tourEnd() {
   if (TR.name !== 'project') api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {});
 }
 const tourEl = (st) => { if (!st.sel) return null; const all = [...document.querySelectorAll(st.sel)].filter((x) => x.offsetParent || x.getClientRects().length); const e = all[st.idx || 0]; if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? e : null; };
+async function trStep(dir) { TR.busy = true; const c = document.querySelector('#tourx .tcard'); if (c) c.classList.add('moving'); try { await tourShow(dir); } finally { TR.busy = false; } }
 async function tourShow(dir = 1) {
   const steps = tourSteps(TR.name); if (!TR.on) return;
   if (TR.i < 0) TR.i = 0;
@@ -3918,7 +3928,7 @@ async function tourShow(dir = 1) {
   const st = steps[TR.i];
   if (st.route && route().join('/') !== st.route) { location.hash = '/' + st.route; await new Promise((z) => setTimeout(z, 700)); }
   if (st.sel === '.nmorebtn' || st.sel === '.sbboards' || st.sel === '#sbChats') { if (SB.collapsed) { SB.collapsed = false; LS.set('sbCollapsed', null); render(true); } }
-  let el = null; for (let k = 0; k < 25 && st.sel && !(el = tourEl(st)); k++) await new Promise((r) => setTimeout(r, 120));
+  let el = null; for (let k = 0; k < (st.route ? 20 : 6) && st.sel && !(el = tourEl(st)); k++) await new Promise((r) => setTimeout(r, 100)); // not on screen soon: skip it (quickly)
   if (st.route && st.route.startsWith('settings/')) { const on = document.querySelector('.setnav a.on'); if (!on || on.getAttribute('href') !== '#/' + st.route) el = null; } // a section this Milo doesn't have
   if (st.sel && !el) { TR.i += dir; return tourShow(dir); } // not on this screen (phone, or the browser outside the Milo app)
   if (el) { const r = el.getBoundingClientRect(); if (r.top < 0 || (r.bottom > innerHeight && r.top > innerHeight * 0.5)) { el.scrollIntoView({ block: r.height > innerHeight * 0.7 ? 'start' : 'center' }); await new Promise((z) => setTimeout(z, 250)); } }
@@ -3949,8 +3959,9 @@ addEventListener('resize', () => { if (TR.on) { const st = tourSteps(TR.name)[TR
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-tour]'); if (!b) return;
   const a = b.dataset.tour;
-  if (a === 'next') { TR.i++; tourShow(1); }
-  else if (a === 'back') { TR.i--; tourShow(-1); }
+  if ((a === 'next' || a === 'back') && TR.busy) return; // still moving to the last step: one press, one step
+  if (a === 'next') { TR.i++; trStep(1); }
+  else if (a === 'back') { TR.i--; trStep(-1); }
   else if (a === 'skip' || a === 'done') tourEnd();
   else if (a === 'settings') { TR.name = 'settings'; TR.i = 0; tourShow(1); }
 });

@@ -525,7 +525,21 @@ app.on('before-quit', async (e) => {
   if (child && !e.defaultPrevented && !app._stopping) { e.preventDefault(); app._stopping = true; quitting = true; saveState(); await stopServer(); app.quit(); }
   quitting = true;
 });
+// Windows names a notification after the Start menu shortcut that carries the app's ID. Without it, it says
+// "Electron". So the Milo shortcuts get the ID (and keep everything else).
+function brandShortcuts() {
+  if (!WIN) return;
+  try {
+    const ico = path.join(path.dirname(path.dirname(process.execPath)), 'milo.ico');
+    const lnks = [path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Milo', 'Milo.lnk'), path.join(app.getPath('desktop'), 'Milo.lnk')];
+    for (const l of lnks) {
+      if (fs.existsSync(l)) shell.writeShortcutLink(l, 'update', { appUserModelId: 'app.milo.desktop' });
+      else if (l === lnks[0]) { fs.mkdirSync(path.dirname(l), { recursive: true }); shell.writeShortcutLink(l, 'create', { target: process.execPath, appUserModelId: 'app.milo.desktop', description: 'Milo', ...(fs.existsSync(ico) ? { icon: ico, iconIndex: 0 } : {}) }); }
+    }
+  } catch {}
+}
 app.whenReady().then(() => {
+  brandShortcuts();
   if (MAC && app.dock) { try { app.dock.setIcon(path.join(__dirname, 'icon-mac.png')); } catch {} }
   makeMenu(); permissions(); makeTray();
   if (!HIDDEN) showSplash();

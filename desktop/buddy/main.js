@@ -16,6 +16,7 @@ let win = null, big = false, watch = null, full = null;
 if (!app.requestSingleInstanceLock()) { console.log('MILO-ORB-ALREADY-RUNNING'); app.exit(3); }
 app.on('second-instance', () => { try { if (win) { win.showInactive(); win.moveTop(); } } catch {} });
 app.setName('Milo');
+if (process.platform === 'win32') app.setAppUserModelId('app.milo.desktop'); // notifications say Milo, not Electron
 
 const posFile = () => path.join(app.getPath('userData'), 'orb-position.json');
 const loadPos = () => { try { return JSON.parse(fs.readFileSync(posFile(), 'utf8')); } catch { return null; } };

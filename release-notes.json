@@ -540,5 +540,13 @@
     "The orb now knows which computer you’re on, today’s date and how Milo works, so it answers Milo questions right.",
     "The “Update automatically” switch no longer flips back to off after checking for updates (the setting itself was saved all along).",
     "Characters you made show their own drawing in setup, instead of the plain orb."
+  ],
+  "1.30.2": [
+    "Shorter setup: “How Milo works” and “Bring your work” are gone from setup (bringing work in is still in the menu).",
+    "Phone step: set up your own relay first (free, on your own Supabase account), then turn on phone access. Phones you already paired keep working.",
+    "The tour’s Next button no longer jumps two steps when pressed twice, dims while it moves, and the tour now visits Workers, Reports, Usage, Playbook and Suggestions.",
+    "The same phone paired in its browser and then as a home-screen app now shows once. Each paired device has a Remove button.",
+    "The orb’s AI list shows Milo’s own AI again: if Ollama is installed but not running, Milo starts it quietly by itself.",
+    "Windows notifications from Milo say Milo, not Electron."
   ]
 }

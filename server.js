@@ -111,7 +111,11 @@ let localAt = 0;
 async function refreshLocal(force) {
   if (!force && Date.now() - localAt < 30000) return;
   localAt = Date.now();
-  try { const l = await local.status(); engines.setLocalModels(l.running ? l.models : []); } catch {}
+  try {
+    const l = await local.status(); engines.setLocalModels(l.running ? l.models : []);
+    // Ollama is installed but not running (the computer restarted, say): start it hidden, so Milo's own AI is there
+    if (l.installed && !l.running && Date.now() - (refreshLocal.tried || 0) > 120000) { refreshLocal.tried = Date.now(); starter.serveHidden(); setTimeout(() => refreshLocal(true), 4000); }
+  } catch {}
 }
 // Whether each AI app is signed in (checked at most once a minute; Claude Code's check takes a moment).
 const SIGNED = {};
@@ -450,7 +454,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/stt' && m === 'POST') { const buf = Buffer.from(String(b.pcm || ''), 'base64'); if (buf.length < 3200 || buf.length % 4) return bad(res, 'No sound came through.'); r = await tts.hear(new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), i18n.of(user.id)).catch((e) => ({ error: e.message })); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
   if (p === '/api/orb/act' && m === 'POST') { r = look.act(user.id, String(b.id || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
-  if (p === '/api/look' && m === 'GET') return ok(res, { engines: look.visionEngines(user.id), all: look.orbEngines(user.id), using: look.orbPick(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' });
+  if (p === '/api/look' && m === 'GET') { await refreshLocal(); return ok(res, { engines: look.visionEngines(user.id), all: look.orbEngines(user.id), using: look.orbPick(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' }); }
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
   if (p === '/api/perms' && m === 'POST') { web.setPerms(user.id, b); return ok(res, { perms: web.perms(user.id) }); }
   if (p === '/api/milo-folder' && m === 'POST') { r = home.setup(user.id, b.path); if (r.error) return bad(res, r.error); return ok(res, r); }
@@ -700,7 +704,10 @@ async function api(req, res, url, user, token, preBody) {
     store.save(); return ok(res, { keepAwake: db.settings.keepAwake !== false, awake: always.isAwake(), autostart: always.autostartOn() });
   }
   if (p === '/api/phone' && m === 'GET') { if (!needAdmin()) return; return ok(res, relay.status()); }
-  if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return; relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
+  if (p === '/api/phone' && m === 'POST') { if (!needAdmin()) return;
+    // Phones go through your own relay (your free Supabase project), not anyone else's. Already on? It keeps working.
+    if (b.enabled && !relay.status().enabled && !(relay.status().relay || {}).own && !process.env.MILO_TEST) return bad(res, 'Set up your own relay first (step 1 above). It’s free and takes about a minute.');
+    relay.setEnabled(!!b.enabled); applyAwake(); store.log(user.id, 'phone', b.enabled ? 'Turned on phone access' : 'Turned off phone access'); return ok(res, relay.status()); }
   if (p === '/api/orb/locate' && m === 'POST') { r = await locate.locate(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); } // where to click, from a screenshot
   if (p === '/api/orb/point' && m === 'POST') { // the desktop orb flies over to a spot on the screen and points at it
     const x = Math.round(+b.x), y = Math.round(+b.y); if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(res, 'Where?');
@@ -731,6 +738,7 @@ async function api(req, res, url, user, token, preBody) {
     r = supa.start(user.id, b, relaySwitched);
     if (r.error) return bad(res, r.error); return ok(res, { ...r, restarts: process.env.MILO_LAUNCHER === 'loop' });
   }
+  if (p === '/api/relay/device/forget' && m === 'POST') { if (!needAdmin()) return; return ok(res, relay.forgetDevice(String(b.id || ''))); }
   if (p === '/api/relay' && m === 'POST') { // use your own relay, or go back to Milo's
     if (!needAdmin()) return; if (req.remote) return bad(res, 'Change this on the computer itself.');
     if (b.off) { relay.setOwn(null); store.log(user.id, 'phone', 'Back to Milo’s relay'); ok(res, { ok: true, restarting: process.env.MILO_LAUNCHER === 'loop' }); }

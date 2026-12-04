@@ -1415,3 +1415,4 @@ html.classic #guidex .gcard{background:var(--bg)}
 .saystop:hover{border-color:var(--a)}
 .ss-dot{width:10px;height:10px;border-radius:2px;background:#FF7A85}
 .su-secsub{display:block;margin:-2px 0 8px}
+#tourx .tcard.moving{opacity:.6;pointer-events:none;transition:opacity .15s}
