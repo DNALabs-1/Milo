@@ -568,5 +568,11 @@
     "New Hardware page (menu › More): live processor, memory, graphics card and disk use, and which of Milo’s own AIs are loaded and how much graphics memory each holds. Free one up with a click.",
     "Setup now offers the same best-fit brain as Settings › Local models (for example Gemma 4 12B on a 12 GB graphics card), plus a Max option for computers with lots of memory.",
     "Windows notifications are registered under Milo’s name, so they say Milo instead of Electron."
+  ],
+  "1.32.1": [
+    "Each Windows notification shows once: no more repeats of the same message from every open tab.",
+    "The “Milo’s own files were changed” alert no longer goes off after normal updates (leftover files from older versions are just listed in Admin), and a real change is reported once, not again and again.",
+    "The Milo startup window has no box around it any more.",
+    "Hardware page: every drive, including an SSD or USB drive you plug in, with free space."
   ]
 }

@@ -485,7 +485,9 @@ ipcMain.handle('desk:control', () => { if (MAC) { try { return systemPreferences
 ipcMain.handle('desk:reveal', () => { // shows the Milo app in Finder so it can be dragged into the Privacy list
   const bundle = MAC ? process.execPath.replace(/\/Contents\/MacOS\/[^/]+$/, '') : process.execPath; shell.showItemInFolder(bundle); return true;
 });
-ipcMain.handle('desk:notify', (_e, t, b) => { if (Notification.isSupported()) new Notification({ title: String(t || 'Milo').slice(0, 80), body: String(b || '').slice(0, 300), icon: ICON }).show(); return true; });
+// One notification per message: every open tab may ask, and the same news may be repeated; show it once (per hour).
+const SAID = new Map();
+ipcMain.handle('desk:notify', (_e, t, b) => { const k = String(t) + '|' + String(b); if (Date.now() - (SAID.get(k) || 0) < 3600e3) return true; SAID.set(k, Date.now()); if (Notification.isSupported()) new Notification({ title: String(t || 'Milo').slice(0, 80), body: String(b || '').slice(0, 300), icon: ICON }).show(); return true; });
 ipcMain.on('splash', async (_e, m) => {
   if (m === 'quit') { quitting = true; app.quit(); }
   else if (m === 'log') shell.openPath(LOG);
