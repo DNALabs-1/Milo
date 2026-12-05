@@ -25,7 +25,7 @@ export const HERO = {
 export const BOARD = {
   title: "Every AI. One launch pad.",
   label: "The Milo app: a briefing, your projects, and the tasks your AI agents are working on",
-  nav: ["Home", "Chats", "Projects", "Workflows", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Suggestions", "Settings"],
+  nav: ["Home", "Chats", "Projects", "Workflows", "Minis", "Think Tank", "Hardware", "Workers", "Reports", "Usage", "Playbook", "Suggestions", "Settings"],
   ask: "Talk to Milo: ask anything, or start a chat",
   brief: "Afternoon. Here’s where things stand.",
   chips: [
@@ -113,7 +113,7 @@ export const FEATURES = {
       k: "Runs the work",
       items: [
         ["Workflows", "Design a team of AI steps for anything. Branch it, save it, reuse it, add it to any project."],
-        ["Think Tank", "Several AIs debate your idea and agree on one plan."],
+        ["Think Tank", "Think it through with one AI, then send it to a panel of AIs you pick to pressure-test it."],
         ["Swarms", "Big jobs split across a team of AIs. Every piece checked."],
         ["Playbook", "Learns which AI is best at each job and puts it there."],
         ["Routines", "Your workflows run on schedule, even overnight."],
@@ -131,6 +131,7 @@ export const FEATURES = {
         ["High-end local AI", "Powerful models on your own computer. Free, private, no limits."],
         ["Local swarms", "A whole team of AIs on your own graphics card."],
         ["Cloud GPUs", "Rent power by the hour. Every dollar tracked."],
+        ["Share power with your Crew", "Friends in your Crew can lend each other spare computers. You see if it's free, not what it's doing."],
         ["Your computers, together", "Send a step to your other computer. It works in the background and steps aside when you need it."],
         ["Studio", "Images, video, 3D and voice: Higgsfield, Tripo, Blender and more, as steps in a workflow."],
         ["Researches the web", "Looks things up for you, with your OK."],

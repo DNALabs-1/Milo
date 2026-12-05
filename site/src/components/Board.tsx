@@ -18,6 +18,8 @@ const NAV_ICONS: Record<string, string> = {
   Home: "M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
   Chats: "M5 5h14v10H9l-4 4z",
   Projects: "M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+  Minis: "M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M9 10h.01M15 10h.01M9 15c1.5 1.3 4.5 1.3 6 0",
+  Hardware: "M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4",
   Workflows: "M6 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 7l3 9M16 7l-3 9",
   "Think Tank": "M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 14a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM18 14a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 10v2M9 16l2-3M15 16l-2-3",
   Workers: "M5 7h14M5 12h14M5 17h9",

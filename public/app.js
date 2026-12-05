@@ -399,7 +399,12 @@ async function render(soft) {
   const view = r[0] || 'home';
   if (view === 'setup') return renderSetup(r[1] || 'ai');
   let html = ''; S.ctx = null;
-  await sideLoad(['chats', 'project', 'projects'].includes(view));
+  // Snappy: the page you clicked shows straight away. If what's on it takes a moment, a little orb spins there until it's ready.
+  const seq = S.renderSeq = (S.renderSeq || 0) + 1;
+  const side = sideLoad(['chats', 'project', 'projects'].includes(view));
+  if (!soft) setTimeout(() => { if (S.renderSeq === seq && !S.renderDone) { S.ctx = null; $app.innerHTML = shell(view, `<div class="pgload" role="status">${orb(54)}<span class="muted small">Loading ${h(NAV_NAMES[view] || '')}…</span></div>`); } }, 60);
+  S.renderDone = false;
+  await side;
   try {
     if (view === 'home') html = await vHome();
     else if (view === 'chats') html = await vChats(r[1], r[2]);
@@ -410,13 +415,13 @@ async function render(soft) {
     else if (view === 'run') html = await vRun(r[1]);
     else if (view === 'reports') html = await vReports(r[1]);
     else if (view === 'usage') html = await vUsage();
-    else if (view === 'hardware') html = await vHardware();
+    else if (view === 'hardware') html = await vHardware(r[1]);
     else if (view === 'playbook') html = await vPlaybook();
     else if (view === 'suggestions') html = await vSuggestions();
     else if (view === 'studio') html = await vStudio(r[1] || 'flows', r[2]);
     else if (view === 'workflows') html = await vWorkflows(r[1] || '');
     else if (view === 'minis') html = await vMinis(r[1]);
-    else if (view === 'automations') html = await vAutomations();
+    else if (view === 'automations') html = await vAutomations(r[1]);
     else if (view === 'pods') html = await vPods();
     else if (view === 'cowork') html = r[1] === 'j' && r[2] ? await vCoworkJoined(r[2]) : await vCowork();
     else if (view === 'brains') html = await vBrains(r[1]);
@@ -428,6 +433,8 @@ async function render(soft) {
     else if (view === 'migrate') html = await vMigrate();
     else html = await vHome();
   } catch (e) { html = `<div class="pn err">${h(e.message)}</div>`; }
+  if (S.renderSeq !== seq) return; // you already clicked somewhere else
+  S.renderDone = true;
   const scroll = window.scrollY;
   $app.innerHTML = shell(view, html) + tourHtml();
   if (!UP.loaded && !REMOTE && S.user.role === 'admin') updLoad();
@@ -476,6 +483,16 @@ function sideListHtml() {
   return `${pins.length ? `<span class="navsec lb">PINNED</span>${pins.join('')}` : ''}<span class="navsec lb">RECENT CHATS</span>${recent.length ? recent.join('') : '<span class="muted small sempty">Your chats show up here.</span>'}`;
 }
 function sidePaint() { const el = document.getElementById('sbChats'); if (el) el.innerHTML = sideListHtml(); }
+// Which of your computers is close to its limits (processor, memory, graphics, disk), for the warning on Hardware.
+function hwLimits(l) {
+  const out = []; if (!l) return out;
+  if (l.cpu >= 90) out.push(['Processor', l.cpu + '%']); if (l.mem >= 90) out.push(['Memory', l.mem + '%']); if (l.gpu != null && l.gpu >= 90) out.push(['Graphics card', l.gpu + '%']);
+  for (const d of l.drives || []) if (d.totalGB && d.freeGB / d.totalGB < 0.08) out.push([`Disk ${d.name}`, Math.round(d.freeGB) + ' GB free']);
+  return out;
+}
+async function hwWarnCheck() { if (REMOTE) return; try { const n = await api('/api/network'); const hot = (n.devices || []).filter((d) => d.online && hwLimits(d.load || (d.me ? n.load : null)).length); const was = SB.hwWarn; SB.hwWarn = hot.length ? hot.map((d) => `${d.name}: ${hwLimits(d.load || n.load).map((x) => x[0]).join(', ')}`).join(' · ') + ' near the limit' : ''; if (was !== SB.hwWarn) sidePaintNav(); } catch {} }
+function sidePaintNav() { const a = document.querySelector('.navlist a[href="#/hardware"]'); if (!a) return; const w = a.querySelector('.navwarn'); if (SB.hwWarn && !w) a.insertAdjacentHTML('beforeend', `<span class="navwarn" title="${h(SB.hwWarn)}">${svg('M12 3l10 18H2zM12 10v5M12 18h.01')}</span>`); else if (!SB.hwWarn && w) w.remove(); else if (w) w.title = SB.hwWarn; }
+setInterval(() => { if (S.user && S.user.onboarded) hwWarnCheck(); }, 30000); setTimeout(() => hwWarnCheck(), 6000);
 async function sideRefresh() { await sideLoad(true); sidePaint(); const b = document.querySelector('.navbadge'); if (b) b.textContent = SB.problems; }
 function sideMenu(btn) {
   sideMenuClose();
@@ -623,7 +640,7 @@ function shell(view, inner) {
   const simple = isSimple();
   const more = simple ? [] : NAV_MORE(); const moreOpen = SB.more == null ? more.some(([k]) => k === cur) : !!SB.more;
   const probs = SB.problems ? `<span class="navbadge" title="${SB.problems} open problem${SB.problems === 1 ? '' : 's'}">${SB.problems}</span>` : '';
-  const nl = ([k, l], cls = '') => `<a href="#/${k}" class="${cur === k ? 'on' : ''}${cls}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${k === 'minis' ? `<span class="navorb" aria-hidden="true">${orb(18, 'mini', true)}</span>` : svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}</a>`;
+  const nl = ([k, l], cls = '') => `<a href="#/${k}" class="${cur === k ? 'on' : ''}${cls}" ${cur === k ? 'aria-current="page"' : ''} title="${h(l)}">${k === 'minis' ? `<span class="navorb" aria-hidden="true">${orb(18, 'mini', true)}</span>` : svg(ICON[k] || ICON.help)}<span>${l}</span>${k === 'settings' ? probs : ''}${k === 'hardware' && SB.hwWarn ? `<span class="navwarn" title="${h(SB.hwWarn)}">${svg('M12 3l10 18H2zM12 10v5M12 18h.01')}</span>` : ''}</a>`;
   const desk = !!(window.miloDesktop && window.miloDesktop.newTab);
   return `<div class="shell${col ? ' sbcol' : ''}${S.drawer ? ' drawer' : ''}"><div class="drawerbg" data-act="drawer-close" aria-hidden="true"></div>
 <nav class="side pn" aria-label="Main" id="sideNav">
@@ -1353,7 +1370,23 @@ function md(src) {
 }
 
 async function vThinkTank(id) {
-  if (id && id !== 'new') return vTank(id);
+  if (id && id !== 'new' && id !== 'full') return vTank(id);
+  if (id === 'full') return vThinkTankFull();
+  const [{ tanks }, eng] = await Promise.all([api('/api/thinktank'), engineChoices()]);
+  const installed = eng.list || [];
+  const past = tanks.length ? `<section class="pn col"><span class="lb">PAST THINK TANKS</span>${tanks.map((t) => `<a class="card" href="#/thinktank/${t.id}" style="text-decoration:none;color:var(--ink)"><b>${h(t.title || 'Think Tank')}</b><span class="muted small">${ago(t.at || t.createdAt)}</span></a>`).join('')}</section>` : '';
+  if (!installed.length) return `<h1 class="h1">Think Tank</h1><div class="empty"><span class="muted">Connect an AI first.</span><a href="#/settings/engines" class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none">Connect an AI</a></div>`;
+  return `<h1 class="h1">Think Tank</h1>
+  <section class="pn col tt-start" style="gap:12px"><span class="say" style="font-size:19px">What are you thinking about?</span>
+    <span class="muted small">Start by thinking it through with one AI, back and forth. When you’re ready (any time), send it to the Think Tank: a panel of AIs you pick pressure-tests it and agrees on a plan.</span>
+    <form data-form="tt-think" class="col" style="gap:10px"><textarea name="idea" class="inp" rows="4" required placeholder="An idea, a plan, a decision you’re stuck on… Say it however it comes out."></textarea>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><select name="engine" class="inp" style="width:auto;min-height:40px" aria-label="Which AI to think with">${engOptions(installed, prefEngine(eng))}</select>
+        <button class="btn" name="go" value="think">${svg('M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z')} Think it through</button>
+        <button type="button" class="btn2" data-act="tt-panel-now">Send straight to the Think Tank</button></div></form>
+    <span class="muted small">Tip: the AI you think with matters. Pick your strongest one (Claude, GPT, Gemini Pro) for big decisions.</span></section>
+  ${past}`;
+}
+async function vThinkTankFull() {
   const [{ tanks }, eng, prj] = await Promise.all([api('/api/thinktank'), engineChoices(), api('/api/projects')]);
   const installed = eng.list || [];
   const draft = S.tt || { idea: '', projectId: '', title: '' };
@@ -1761,8 +1794,12 @@ function brandTheme() {
 }
 
 // ---------- Automations: a small team of AIs that does a job on its own ----------
-async function vAutomations() {
+async function vAutomations(tab) {
   const { automations: list, starters } = await api('/api/automations');
+  if (tab !== 'mine' && tab !== 'presets') tab = list.length ? 'mine' : 'presets';
+  return myPresetTabs('automations', tab, list.length, await vAutomationsAll(list, starters, tab));
+}
+async function vAutomationsAll(list, starters, tab) {
   const ICO = { news: '📰', inbox: '📥', social: '📣', leads: '🤝', watch: '👀', trends: '🔥', reviews: '⭐', repurpose: '♻️', invoices: '🧾', leadsfind: '🎯', blog: '📝', sitecheck: '🩺', receipts: '🗂️', blank: '➕' };
   return `<div class="spread"><h1 class="h1">Automations</h1><button class="btn" data-act="auto-new" data-k="blank">${svg('M12 5v14M5 12h14')} New automation</button></div>
   <section class="pn auhow"><div class="auflow"><span class="aust"><b>1</b>When it runs<small>a schedule, new files, or a button</small></span><span class="auarr">→</span><span class="aust"><b>2</b>AIs do the steps<small>each step on the AI you pick</small></span><span class="auarr">→</span><span class="aust"><b>3</b>A checker AI audits<small>sends it back until it’s right</small></span><span class="auarr">→</span><span class="aust"><b>4</b>You get the result<small>the orb taps you</small></span></div></section>
@@ -1770,6 +1807,18 @@ async function vAutomations() {
     <span class="small">⏱ ${h(x.trigger.label || 'Only when you press Run')}</span><span class="muted small">${x.steps} step${x.steps === 1 ? '' : 's'}${x.lastRun ? ' · last ran ' + ago(x.lastRun.at) : ' · hasn’t run yet'}</span>
     <div style="display:flex;gap:6px;margin-top:auto"><a class="btn2 sm" href="#/project/${x.id}" style="text-decoration:none;display:inline-flex;align-items:center">Open the board</a><button class="btn sm" data-act="auto-run" data-id="${x.id}" ${x.running ? 'disabled' : ''}>▶ Run now</button></div></div>`).join('')}</div></section>` : ''}
   <section class="col" style="gap:10px"><span class="lb">START FROM ONE OF THESE</span><div class="grid">${starters.map((x) => `<button class="card austart" data-act="auto-new" data-k="${x.k}"><b>${ICO[x.k] || '⚡'} ${h(x.name)}</b><span class="muted small">${h(x.what)}</span></button>`).join('')}</div></section>`;
+}
+// "My …" and "Presets" tabs on a page: yours are the default when you have any.
+function myPresetTabs(page, tab, n, html) {
+  const MINE = page === 'minis' ? '<div class="grid">' : '<span class="lb">YOUR AUTOMATIONS</span>', PRE = '<span class="lb">START FROM ONE OF THESE</span>';
+  const cut = (str, a, b) => { const i = str.indexOf(a); if (i < 0) return str; const pre = b ? str.lastIndexOf('<section', str.indexOf(b)) : -1; if (b && i > pre) return str; if (page === 'minis' && b) return str.slice(0, i) + str.slice(pre); const st = str.lastIndexOf('<section', i); const e = b ? str.lastIndexOf('<section', str.indexOf(b)) : -1; return str.slice(0, st) + (e > st ? str.slice(e) : ''); };
+  const head = html.indexOf('</div>') + 6; // after the page title row
+  const label = page === 'minis' ? ['My Minis', 'Presets'] : ['My automations', 'Presets'];
+  const tabs = `<div class="wftabs"><a class="chip${tab === 'mine' ? ' on' : ''}" href="#/${page}/mine">${label[0]}${n ? ' · ' + n : ''}</a><a class="chip${tab === 'presets' ? ' on' : ''}" href="#/${page}/presets">${label[1]}</a></div>`;
+  let body = html.slice(head);
+  body = tab === 'mine' ? cut(body, PRE, null) : cut(body, MINE, PRE);
+  if (tab === 'mine' && !n) body += `<section class="pn"><span class="muted small">None yet. Press New, or open Presets and start from one (you can change everything).</span></section>`;
+  return html.slice(0, head) + tabs + body;
 }
 async function autoNew(k) {
   const { starters } = await api('/api/automations'); const st = starters.find((x) => x.k === k) || starters[starters.length - 1];
@@ -1803,26 +1852,29 @@ function pickFile() {
   inp.click();
 }
 // Build a Think Tank panel from this chat (or from what you typed), then send it.
+// Small local AIs (a few billion parameters) don't add much to a panel of experts.
+const ttWeak = (e) => /^ollama:/.test(e.id) && /(^|[:\-_ .])(0\.5|1|1\.5|2|3|4|7|8|9)b\b|e2b|e4b|mini|tiny|small/i.test(e.id);
 async function ttPanel(chatId) {
   const eng = await engineChoices(); const installed = eng.list || [];
   if (!installed.length) { toast('Connect an AI first.'); return; }
   let idea = '', projectId = '', title = '';
   if (chatId) { const { chat } = await api('/api/chats/' + chatId); idea = chat.messages.filter((m) => !m.pending && !m.error).map((m) => `${m.role === 'you' ? 'Me' : 'AI'}: ${m.text}`).join('\n\n').slice(-20000); projectId = chat.projectId || ''; title = chat.title; }
-  else { const t = document.getElementById('cbIn'); idea = t ? t.value.trim() : ''; }
+  else { const t = document.getElementById('cbIn'); idea = t ? t.value.trim() : (S.ttIdea || ''); S.ttIdea = ''; }
   const pick = []; const seen = new Set();
-  for (const e of installed) { const fam = e.id.split(':')[0] + (e.id.startsWith('key:') ? e.name.split(' ')[0] : ''); if (!seen.has(fam) && pick.length < 3) { seen.add(fam); pick.push(e.id); } }
+  for (const e of installed.filter((x) => !ttWeak(x))) { const fam = e.id.split(':')[0] + (e.id.startsWith('key:') ? e.name.split(' ')[0] : ''); if (!seen.has(fam) && pick.length < 3) { seen.add(fam); pick.push(e.id); } }
   modal(`<div class="cf-head">${orb(36, 'mini')}<h2 class="h2" style="margin:0">Send to Think Tank</h2></div>
     <span class="muted small">Each AI on your panel reviews it on its own, then they check each other’s work. You get one report with where they agree and where they don’t.</span>
     <form id="ttpForm" class="col" style="gap:12px">
       ${chatId ? `<span class="small">📎 This chat${idea ? ` (${idea.split(/\s+/).length.toLocaleString()} words)` : ''}</span>` : `<div class="field"><label class="lb" for="ttpI">THE IDEA OR PLAN</label><textarea id="ttpI" name="idea" class="inp" rows="4" placeholder="Say it in a few sentences">${h(idea)}</textarea></div>`}
       <div class="field"><label class="lb" for="ttpF">WHAT SHOULD THE PANEL FOCUS ON? (OPTIONAL)</label><input id="ttpF" name="focus" class="inp" placeholder="e.g. Is the price right? What would make this fail?"></div>
-      <div class="field"><span class="lb">YOUR PANEL (TWO OR MORE IS BEST)</span><div class="ttpick">${installed.map((e) => `<label class="check${pick.includes(e.id) ? ' on' : ''}"><input type="checkbox" name="eng" value="${h(e.id)}" ${pick.includes(e.id) ? 'checked' : ''}>${h(e.name)}</label>`).join('')}</div></div>
+      <div class="field"><span class="lb">YOUR PANEL OF EXPERTS (PICK 2 OR MORE)</span><div class="ttpick">${installed.map((e) => `<label class="check${pick.includes(e.id) ? ' on' : ''}${ttWeak(e) ? ' weak' : ''}" ${ttWeak(e) ? 'title="A small local AI: on a panel it mostly repeats the others or adds noise. Fine for practice, a waste of time for real decisions."' : ''}><input type="checkbox" name="eng" value="${h(e.id)}" ${pick.includes(e.id) ? 'checked' : ''}>${h(e.name)}${ttWeak(e) ? ' <span class="weaktag">⚠ small: likely a waste of time</span>' : ''}</label>`).join('')}</div></div>
       <div class="err" id="ttpErr"></div>
       <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Send to the panel</button></div></form>`);
   const f = document.getElementById('ttpForm');
   f.addEventListener('change', (e) => { const l = e.target.closest('label.check'); if (l) l.classList.toggle('on', e.target.checked); });
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); const fd = new FormData(f); const engines = fd.getAll('eng');
+    if (engines.length < 2) { document.getElementById('ttpErr').textContent = 'Pick at least 2 AIs: a panel of one is just a chat.'; return; }
     const body = (chatId ? idea : String(fd.get('idea') || '').trim()); const focus = String(fd.get('focus') || '').trim();
     if (!engines.length) { document.getElementById('ttpErr').textContent = 'Tick at least one AI.'; return; }
     try { const r = await api('/api/thinktank', { method: 'POST', body: { idea: body, engines, projectId, title, kind: 'plan', answers: focus ? [['What should the panel focus on?', focus]] : [] } }); closeModal(); toast('Your panel is on it. The orb taps you when the report is ready.'); go('thinktank/' + (r.id || (r.tank && r.tank.id) || '')); }
@@ -2357,18 +2409,38 @@ function hwBody(x) {
   </section>
   ${(x.drives || []).length > 1 || (x.drives || []).some((d) => d.external) ? `<section class="pn col" style="gap:8px"><span class="lb okc">DRIVES</span>${x.drives.map((d) => `<div class="col" style="gap:4px"><div class="spread small"><span><b>${h(d.name)}</b>${d.external ? ' <span class="xtag">PLUGGED IN</span>' : ''}</span><span class="mono" style="color:var(--mut)">${d.freeGB} GB free of ${d.totalGB} GB</span></div>${hwBar((1 - d.freeGB / d.totalGB) * 100)}</div>`).join('')}</section>` : ''}
   ${hwInside(x.inside)}
-  ${hwNet()}
   <section class="pn col" style="gap:8px"><span class="lb okc">MILO’S OWN AI IN MEMORY</span>${aiRows}<span class="muted small">Only AIs that are loaded use memory. Downloaded ones just take disk space until you use them.</span></section>
   ${g && g.apps && g.apps.length ? `<section class="pn col" style="gap:6px"><span class="lb">USING THE GRAPHICS CARD</span>${g.apps.map((a) => `<div class="spread small"><span>${h(a.name)}</span><span class="mono" style="color:var(--mut)">${a.gb == null ? '' : a.gb + ' GB'}</span></div>`).join('')}</section>` : ''}`;
 }
-async function vHardware() {
-  if (REMOTE) { /* on the phone: shows the computer you're connected to */ }
-  let x; try { x = await api('/api/hardware'); } catch (e) { return `<div class="pn err">${h(e.message)}</div>`; }
+async function vHardware(devId) {
+  let x, n = null;
+  try { [x, n] = await Promise.all([api('/api/hardware'), REMOTE ? null : api('/api/network').catch(() => null)]); } catch (e) { return `<div class="pn err">${h(e.message)}</div>`; }
+  HW.net = n; const devs = (n && n.devices) || []; const me = devs.find((d) => d.me);
+  const tabs = devs.length > 1 ? `<div class="wftabs hwtabs" role="tablist">${devs.map((d) => { const lim = d.online ? hwLimits(d.me ? n.load : d.load) : []; const on = d.me ? !devId || devId === d.id : devId === d.id; return `<a class="chip${on ? ' on' : ''}" href="#/hardware/${d.me ? '' : d.id}" role="tab" aria-selected="${on}">${lim.length ? `<span class="hwwarn" title="${h(lim.map((y) => y[0] + ' ' + y[1]).join(', '))}">${svg('M12 3l10 18H2zM12 10v5M12 18h.01')}</span>` : `<i class="hwdot${d.online ? ' on' : ''}"></i>`}${h(d.name)}${d.me ? ' (this one)' : ''}</a>`; }).join('')}</div>` : '';
+  const other = devId && devs.find((d) => d.id === devId && !d.me);
   clearInterval(HW.timer);
-  try { HW.net = await api('/api/network'); } catch {}
-  HW.timer = setInterval(async () => { if (route()[0] !== 'hardware') { clearInterval(HW.timer); return; } try { HW.n = (HW.n || 0) + 1; if (HW.n % 5 === 0) HW.net = await api('/api/network').catch(() => HW.net); const y = await api('/api/hardware'); const el = document.getElementById('hwLive'); if (el) el.innerHTML = hwBody(y); } catch {} }, 3000);
-  return `<div class="spread"><div><h1 class="h1">Hardware</h1><span class="muted small">${h(x.computer)}, live. Updates every few seconds.${REMOTE ? ' This is the computer your phone is connected to; switch computers in Settings › Your Milos.' : ''}</span></div></div>
-    <div id="hwLive" class="col" style="gap:14px">${hwBody(x)}</div>`;
+  if (other) {
+    HW.timer = setInterval(async () => { if (route()[0] !== 'hardware' || route()[1] !== devId) { clearInterval(HW.timer); return; } try { HW.net = await api('/api/network'); const el = document.getElementById('hwLive'); const d2 = HW.net.devices.find((d) => d.id === devId); if (el && d2) el.innerHTML = hwOther(d2); } catch {} }, 10000);
+    return `<div class="spread"><div><h1 class="h1">Hardware</h1><span class="muted small">Your computers. Updates every few seconds.</span></div></div>${tabs}<div id="hwLive" class="col" style="gap:14px">${hwOther(other)}</div>`;
+  }
+  HW.timer = setInterval(async () => { if (route()[0] !== 'hardware' || route()[1]) { clearInterval(HW.timer); return; } try { HW.n = (HW.n || 0) + 1; if (HW.n % 5 === 0) HW.net = await api('/api/network').catch(() => HW.net); const y = await api('/api/hardware'); const el = document.getElementById('hwLive'); if (el) el.innerHTML = hwLimitNote(me ? { ...me, load: HW.net && HW.net.load } : null) + hwBody(y); } catch {} }, 3000);
+  return `<div class="spread"><div><h1 class="h1">Hardware</h1><span class="muted small">${h(x.computer)}, live. Updates every few seconds.${REMOTE ? ' This is the computer your phone is connected to; switch computers in Settings › Your Milos.' : ''}</span></div></div>${tabs}
+    <div id="hwLive" class="col" style="gap:14px">${hwLimitNote(me ? { ...me, load: n.load } : null)}${hwBody(x)}</div>`;
+}
+// What's close to its limit on a computer, in plain words, and what you can do about it.
+function hwLimitNote(d) {
+  const lim = d && hwLimits(d.load); if (!lim || !lim.length) return '';
+  return `<section class="pn col hwlimit" style="gap:6px"><span class="lb" style="color:#FFC46B">${svg('M12 3l10 18H2zM12 10v5M12 18h.01')} ${h(d.name)} IS CLOSE TO ITS LIMITS</span>${lim.map(([k, v]) => `<span class="small"><b>${h(k)}</b>: ${h(v)}</span>`).join('')}<span class="muted small">Give it fewer steps at once, send some to another computer (the pencil next to COMPUTER on a workflow step), pause a workflow, or free up Milo’s own AI below.</span></section>`;
+}
+function hwOther(d) {
+  const l = d.load || {}; const bar = (v) => v == null ? '' : hwBar(v);
+  if (!d.online) return `<section class="pn col"><b>${h(d.name)} is off</b><span class="muted small">Last seen ${ago(d.lastSeen)}. Turn it on with ${h(sysName())} running to see it here.</span></section>`;
+  return `${hwLimitNote(d)}<section class="hwgrid">
+    <div class="pn col hwcard"><span class="lb okc">PROCESSOR</span><span class="hwbig mono">${l.cpu ?? '–'}%</span>${bar(l.cpu)}<span class="muted small">${h(l.chip || '')}${l.cores ? ' · ' + l.cores + ' cores' : ''}</span></div>
+    <div class="pn col hwcard"><span class="lb okc">MEMORY</span><span class="hwbig mono">${l.mem ?? '–'}%</span>${bar(l.mem)}<span class="muted small">${l.memGB ? Math.round(l.memGB) + ' GB' : ''}</span></div>
+    <div class="pn col hwcard"><span class="lb okc">GRAPHICS</span>${l.gpu != null ? `<span class="hwbig mono">${l.gpu}%</span>${bar(l.gpu)}` : ''}<span class="muted small">${h(l.gpuName || 'Built-in graphics')}${l.gpuGB ? ` · ${l.gpuGB} GB` : ''}</span></div></section>
+    ${(l.drives || []).length ? `<section class="pn col" style="gap:8px"><span class="lb okc">DRIVES</span>${l.drives.map((x) => `<div class="col" style="gap:4px"><div class="spread small"><span><b>${h(x.name)}</b>${x.external ? ' <span class="xtag">PLUGGED IN</span>' : ''}</span><span class="mono" style="color:var(--mut)">${Math.round(x.freeGB)} GB free of ${Math.round(x.totalGB)}</span></div>${hwBar((1 - x.freeGB / x.totalGB) * 100)}</div>`).join('')}</section>` : ''}
+    <section class="pn col" style="gap:6px"><span class="lb okc">ON IT</span><span class="small">${(d.ais || []).length ? 'AIs: ' + d.ais.map((a) => h(a.name)).join(', ') : 'No AIs connected.'}</span><span class="small">${d.takesFromMe ? 'Takes work from this computer.' : 'Doesn’t take work from this computer yet (turn it on there, in Settings › Sync & devices).'}${d.jobs ? ` Working on ${d.jobs} step${d.jobs === 1 ? '' : 's'} for you right now.` : ''}</span><span class="muted small">${h(d.kind || '')}${d.version ? ' · Milo ' + h(d.version) : ''} · updated ${ago(d.lastSeen)}</span></section>`;
 }
 async function vUsage() {
   const u = await api('/api/usage');
@@ -2892,6 +2964,7 @@ function miniLookPicker(v) {
 }
 function miniLookPaint() { const c = +(document.getElementById('mlc') || {}).value || 0; const col = +((document.querySelector('.minicol.on') || {}).dataset || {}).v || 0; const inp = document.getElementById('mlook'); if (inp) inp.value = c + ':' + col; const pv = document.getElementById('miniPrev'); if (pv) pv.outerHTML = miniAvatar({ look: { c, col } }, 44).replace('class="miniav"', 'class="miniav" id="miniPrev"'); }
 async function vMinis(id) {
+  let mt = ''; if (id === 'mine' || id === 'presets') { mt = id; id = undefined; }
   const { minis, starters } = await api('/api/minis');
   const m = id && id !== 'new' ? minis.find((x) => x.id === id) : null;
   if (id) {
@@ -2915,11 +2988,12 @@ async function vMinis(id) {
     <div class="field"><label class="lb" for="mst">THINGS TO ASK IT (ONE PER LINE)</label><textarea id="mst" name="starters" class="inp" rows="3">${h((v.starters || []).join('\n'))}</textarea></div>
     <div class="err" id="formErr"></div><div style="display:flex;gap:8px"><button class="btn">${m ? 'Save' : 'Make my Mini'}</button>${m ? `<button type="button" class="btn-danger" data-act="mini-del" data-id="${m.id}">Delete</button>` : ''}</div></form></section>`;
   }
-  return `<div class="spread"><h1 class="h1">Milo Minis</h1><span class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2" data-act="mini-bring">Bring in a bot (Grok, ChatGPT, Gemini…)</button><a href="#/minis/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none" data-act="mini-new">New Mini</a></span></div>
+  const mtab = mt || (minis.length ? 'mine' : 'presets');
+  return myPresetTabs('minis', mtab, minis.length, `<div class="spread"><h1 class="h1">Milo Minis</h1><span class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2" data-act="mini-bring">Bring in a bot (Grok, ChatGPT, Gemini…)</button><a href="#/minis/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none" data-act="mini-new">New Mini</a></span></div>
   <section class="pn col" style="gap:6px"><span class="muted small">Little Milos you set up for one job, with their own instructions, knowledge and files. They use your best AI unless you pick one, and remember everything in Milo memory.</span></section>
   ${minis.length ? `<div class="grid">${minis.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="hd" style="font-size:18px;display:flex;align-items:center;gap:10px">${miniAvatar(x, 34)} ${h(x.name)}</span><a class="small" href="#/minis/${x.id}">Edit</a></div>${x.schedule && x.schedule.on ? `<span class="tag okc" style="align-self:flex-start">⏰ ${({ hour: 'EVERY HOUR', day: 'EVERY DAY', weekdays: 'WEEKDAYS', week: 'WEEKLY', month: 'MONTHLY' })[x.schedule.every] || ''} · NEXT ${new Date(x.schedule.next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).toUpperCase()}</span><button class="btn2 sm" data-act="mini-run" data-id="${x.id}" style="align-self:flex-start">Run its job now</button>` : ''}<span class="muted small">${h(x.instructions.slice(0, 160))}</span>
     ${x.workflow ? `<form data-form="mini-flow" data-id="${x.id}"><button class="btn2 sm">Run its workflow</button>${x.lastFlow ? ` <a class="small" href="#/project/${x.lastFlow}">last run →</a>` : ''}</form>` : ''}${x.schedule && x.schedule.on ? '' : `<a class="small" href="#/minis/${x.id}" data-act="mini-sched" style="align-self:flex-start">Make it run on its own…</a>`}<form data-form="mini-chat" data-id="${x.id}" class="row" style="gap:6px"><input name="text" class="inp" placeholder="Ask ${h(x.name)}…" style="flex:1"><button class="btn sm">Go</button></form>${(x.starters || []).length ? `<div class="tabs">${x.starters.slice(0, 3).map((q) => `<button class="chip" data-act="mini-ask" data-id="${x.id}" data-v="${h(q)}">${h(q)}</button>`).join('')}</div>` : ''}</section>`).join('')}</div>` : ''}
-  <section class="pn col" style="gap:10px"><span class="lb">START FROM ONE OF THESE</span><div class="grid">${starters.map((x) => `<button class="card" style="text-align:left;cursor:pointer" data-act="mini-start" data-v="${h(x.name)}"><b>${h(x.icon)} ${h(x.name)}</b><span class="muted small">${h(x.instructions.slice(0, 110))}…</span></button>`).join('')}</div></section>`;
+  <section class="pn col" style="gap:10px"><span class="lb">START FROM ONE OF THESE</span><div class="grid">${starters.map((x) => `<button class="card" style="text-align:left;cursor:pointer" data-act="mini-start" data-v="${h(x.name)}"><b>${h(x.icon)} ${h(x.name)}</b><span class="muted small">${h(x.instructions.slice(0, 110))}…</span></button>`).join('')}</div></section>`);
 }
 
 // ---------- settings: memory and notifications ----------
@@ -3517,7 +3591,7 @@ async function vPhone() {
 // ---------- help ----------
 // ---------- Help: every feature, in depth (content in help-docs.js) ----------
 // Help icons: our own drawings, each in its own color.
-const HICON = {"what-is-milo": "M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z", "setup": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM15.5 8.5l-2 5-5 2 2-5z", "walkthroughs": "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15", "free-ai": "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z", "milo-folder": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "home": "M4 11l8-7 8 7M6 9.5V20h4.5v-6h3v6H18V9.5", "chats": "M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z", "orb": "M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M12 3v2M12 19v2M3 12h2M19 12h2", "screen-help": "M3 4h18v12H3zM8 20h8M12 16v4M11 8l4 4-2 .5L14 15l-1 .5-1-2.5-1.5 1.5z", "talk": "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3", "voice": "M4 10v4h4l5 4V6L8 10zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12", "memory": "M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0", "search": "M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-4-4", "projects": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 13h8M8 16h5", "tasks": "M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1", "handbook": "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7M8 11h5", "teams": "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6", "github-drive": "M7 18a5 5 0 0 1-.5-9.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 12v6M9.5 14.5L12 12l2.5 2.5", "workflows": "M6 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 7l3 9M16 7l-3 9", "network": "M3 5h8v6H3zM13 13h8v6h-8zM7 11v4h6M17 13V9h-6", "naming": "M4 20h4L19 9l-4-4L4 16zM14 6l4 4", "project-memory": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5zM12 7V5M12 19v-2M7 12H5M19 12h-2", "project-extras": "M4 19h16M7 15v-4M12 15V7M17 15v-6", "bring-work": "M12 3v12M7 10l5 5 5-5M4 17v3h16v-3", "automations": "M13 2L4 14h7l-1 8 9-12h-7z", "minis": "M8 8h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM12 4v4M9.5 13h.01M14.5 13h.01M9.5 16h5", "pods": "M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7", "brains": "M6 4h4v16H6zM12 4h4v16h-4zM17.5 5l3 .8-3.2 14.4-3-.8", "think-tank": "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 14h9", "studio": "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4", "boards": "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z", "ai-apps": "M3 5h18v11H3zM8 20h8M12 16v4M7 9l2 2-2 2M11 13h4", "api-keys": "M15 7a4 4 0 1 1-3.9 4.8L4 19v2h3v-2h2v-2h2l1.2-1.2A4 4 0 0 1 15 7zM16 9.5h.01", "local-ai": "M12 21c-4-2-7-5.5-7-10a7 7 0 0 1 14 0c0 4.5-3 8-7 10zM12 21V11M12 14l3-3M12 12l-3-2", "which-ai": "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 12h.01", "usage": "M4 20h16M6 16v-4M10 16V8M14 16v-6M18 16V5", "hardware": "M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4", "workers": "M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.4 2.4-2.6-.4-.4-2.6z", "phone": "M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2", "relay": "M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M12 12m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "crew": "M7 11l3-3a2.5 2.5 0 0 1 3.5 0L18 12.5M3 11l4 4M21 11l-4 4M10 14l2 2a1.5 1.5 0 0 0 2-2l-1-1M8 16l2 2a1.5 1.5 0 0 0 2-2", "computers": "M3 5h13v9H3zM6 18h7M9.5 14v4M18 8h3v11h-3z", "look": "M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5h2A4.5 4.5 0 0 0 21 11 8.5 8 0 0 0 12 3zM7.5 11h.01M9.5 7h.01M14.5 7h.01", "permissions": "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2", "guardrails": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4", "computer-control": "M6 3l12 9-5.5 1L15 19l-2.5 1-2.5-5.5L6 18z", "connectors": "M9 2v5M15 2v5M7 7h10v4a5 5 0 0 1-10 0zM12 16v6", "updates": "M12 19V5M5 12l7-7 7 7", "backups": "M4 12a8 8 0 1 1 2.3 5.7M4 18v-6h6M12 8v4l3 2", "data": "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3", "admin": "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", "fix-mic": "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 11.5 5.4M12 18v3M3 3l18 18", "fix-signin": "M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M10 17l5-5-5-5M15 12H3", "fix-slow": "M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 13l3-3M10 2h4", "fix-orb": "M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M3 3l18 18", "fix-stuck": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"};
+const HICON = {"what-is-milo": "M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z", "setup": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM15.5 8.5l-2 5-5 2 2-5z", "walkthroughs": "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15", "free-ai": "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z", "milo-folder": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "home": "M4 11l8-7 8 7M6 9.5V20h4.5v-6h3v6H18V9.5", "chats": "M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z", "orb": "M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M12 3v2M12 19v2M3 12h2M19 12h2", "screen-help": "M3 4h18v12H3zM8 20h8M12 16v4M11 8l4 4-2 .5L14 15l-1 .5-1-2.5-1.5 1.5z", "talk": "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3", "voice": "M4 10v4h4l5 4V6L8 10zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12", "memory": "M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0", "search": "M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-4-4", "projects": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 13h8M8 16h5", "tasks": "M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1", "handbook": "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7M8 11h5", "teams": "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6", "github-drive": "M7 18a5 5 0 0 1-.5-9.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 12v6M9.5 14.5L12 12l2.5 2.5", "workflows": "M6 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 7l3 9M16 7l-3 9", "network": "M3 5h8v6H3zM13 13h8v6h-8zM7 11v4h6M17 13V9h-6", "hardware-tabs": "M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4", "my-presets": "M4 6h16M4 12h16M4 18h10", "naming": "M4 20h4L19 9l-4-4L4 16zM14 6l4 4", "project-memory": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5zM12 7V5M12 19v-2M7 12H5M19 12h-2", "project-extras": "M4 19h16M7 15v-4M12 15V7M17 15v-6", "bring-work": "M12 3v12M7 10l5 5 5-5M4 17v3h16v-3", "automations": "M13 2L4 14h7l-1 8 9-12h-7z", "minis": "M8 8h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM12 4v4M9.5 13h.01M14.5 13h.01M9.5 16h5", "pods": "M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7", "brains": "M6 4h4v16H6zM12 4h4v16h-4zM17.5 5l3 .8-3.2 14.4-3-.8", "think-tank": "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 14h9", "studio": "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4", "boards": "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z", "ai-apps": "M3 5h18v11H3zM8 20h8M12 16v4M7 9l2 2-2 2M11 13h4", "api-keys": "M15 7a4 4 0 1 1-3.9 4.8L4 19v2h3v-2h2v-2h2l1.2-1.2A4 4 0 0 1 15 7zM16 9.5h.01", "local-ai": "M12 21c-4-2-7-5.5-7-10a7 7 0 0 1 14 0c0 4.5-3 8-7 10zM12 21V11M12 14l3-3M12 12l-3-2", "which-ai": "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 12h.01", "usage": "M4 20h16M6 16v-4M10 16V8M14 16v-6M18 16V5", "hardware": "M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4", "workers": "M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.4 2.4-2.6-.4-.4-2.6z", "phone": "M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2", "relay": "M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M12 12m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "crew": "M7 11l3-3a2.5 2.5 0 0 1 3.5 0L18 12.5M3 11l4 4M21 11l-4 4M10 14l2 2a1.5 1.5 0 0 0 2-2l-1-1M8 16l2 2a1.5 1.5 0 0 0 2-2", "computers": "M3 5h13v9H3zM6 18h7M9.5 14v4M18 8h3v11h-3z", "look": "M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5h2A4.5 4.5 0 0 0 21 11 8.5 8 0 0 0 12 3zM7.5 11h.01M9.5 7h.01M14.5 7h.01", "permissions": "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2", "guardrails": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4", "computer-control": "M6 3l12 9-5.5 1L15 19l-2.5 1-2.5-5.5L6 18z", "connectors": "M9 2v5M15 2v5M7 7h10v4a5 5 0 0 1-10 0zM12 16v6", "updates": "M12 19V5M5 12l7-7 7 7", "backups": "M4 12a8 8 0 1 1 2.3 5.7M4 18v-6h6M12 8v4l3 2", "data": "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3", "admin": "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", "fix-mic": "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 11.5 5.4M12 18v3M3 3l18 18", "fix-signin": "M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M10 17l5-5-5-5M15 12H3", "fix-slow": "M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 13l3-3M10 2h4", "fix-orb": "M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M3 3l18 18", "fix-stuck": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"};
 const HCOL = ['#5CFFE0', '#B48CFF', '#FFC46B', '#4CC9F0', '#FF7A9A', '#7CFF6B', '#FF9A5C', '#6B8CFF', '#FFE45C', '#5CE1FF'];
 function helpIcon(id, i, big) { const c = HCOL[i % HCOL.length]; return `<span class="hic${big ? ' big' : ''}" style="--hc:${c}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${HICON[id] || HICON['what-is-milo']}"/></svg></span>`; }
 function helpLib() { return (window.MILO_HELP ? window.MILO_HELP(sysName()) : []); }
@@ -3622,6 +3696,9 @@ document.addEventListener('submit', async (ev) => {
     if (kind === 'conn-custom') {
       const r = await api('/api/connections', { method: 'POST', body: v });
       toast(r.warn ? 'Connected, with problems: ' + r.warn : 'Connected to your AIs.'); render(true); return;
+    } else if (kind === 'tt-think') {
+      const text = `Let's think this through together before it goes to my Think Tank (a panel of AIs that will pressure-test it). Be a sharp thinking partner: ask me the most important questions one or two at a time, push back where it's weak, point out what I haven't thought of, and help me shape it into something clear. Keep each reply short and plain.\n\nWhat I'm thinking about:\n${v.idea}`;
+      const r = await api('/api/chats', { method: 'POST', body: { engine: v.engine, text } }); toast('When you’re ready, press “Send to Think Tank” at the top of the chat.', 7000); location.hash = '/chats/' + r.id; return;
     } else if (kind === 'tt-deploy') {
       const mode = ev.submitter ? ev.submitter.value : 'send';
       const answers = [...f.querySelectorAll('[data-q]')].map((el) => [el.dataset.q, el.value]);
@@ -4002,6 +4079,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'cp-file') { sideMenuClose(); pickFile(); }
     else if (a === 'files-x') { S.files = null; render(true); }
     else if (a === 'tt-panel') { sideMenuClose(); ttPanel(d.id || ''); }
+    else if (a === 'tt-panel-now') { const t = document.querySelector('[data-form=tt-think] textarea'); S.ttIdea = t ? t.value : ''; ttPanel(''); }
     else if (a === 'dev-add') { await devMark(d.id, d.k); if (d.k === 'brand') go(`project/${d.id}/brand`); else render(true); }
     else if (a === 'dev-make') { try { if (d.k === 'logo') { await devMark(d.id, 'brand'); await devMark(d.id, 'logo'); go(`project/${d.id}/brand`); return; } await api(`/api/projects/${d.id}/brand/make`, { method: 'POST', body: { what: d.k } }); await devMark(d.id, d.k); await devMark(d.id, 'brand'); toast('Writing it now. Milo taps you when it’s ready. It’s saved in the Brand & marketing tab.'); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'dev-mini' || (a === 'dev-sched' && d.k !== 's-run')) { try { await devMini(d.id, d.k); } catch (e) { toast(e.message); } }

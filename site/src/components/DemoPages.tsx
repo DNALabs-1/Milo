@@ -140,7 +140,7 @@ function Workflow({ go }: { go: Go }) {
   );
 }
 
-function ThinkTank() {
+function ThinkPanel() {
   const panel = [
     { n: "Claude", sc: 8.5, v: "Strong", tone: "done", r1: "Roofers lose hours on quotes. A 60-second quote from photos is a clear win.", r2: "Grok is right about blurry photos. The app should guide 3 angles before quoting." },
     { n: "ChatGPT", sc: 7.8, v: "Promising", tone: "done", r1: "$49 a month is easy to justify if it wins 1 extra job.", r2: "Agrees with Gemini: start with repair quotes, not full roofs." },
@@ -766,6 +766,70 @@ function Workflows() {
   );
 }
 
+function ThinkTank() {
+  const [sent, setSent] = useState(false);
+  useEffect(() => { if (sent) return; const id = setTimeout(() => setSent(true), 7000); return () => clearTimeout(id); }, [sent]);
+  if (sent) return <ThinkPanel />;
+  const msgs: [string, string][] = [
+    ["you", "I want to sell a roof-quote app to roofers. Snap photos, get a quote in a minute."],
+    ["ai", "Good problem. Two questions first: who checks the quote before it goes out, and what do roofers use today?"],
+    ["you", "They do it by hand at night. The owner checks it."],
+    ["ai", "Then the win is time, not accuracy. Start with repair quotes, keep the owner's OK step. Ready to pressure-test it?"],
+  ];
+  return (
+    <div className={s.col}>
+      <div className={s.head}><h3>Think Tank</h3></div>
+      <div className={s.convo}>
+        <div className={s.msgs}>{msgs.map(([w, t], i) => <div key={i} className={w === "you" ? s.you : s.ai}>{t}</div>)}</div>
+        <div className={s.compose}><span>Thinking it through with Claude</span><button type="button" className={s.tab} onClick={() => setSent(true)}>Send to Think Tank →</button></div>
+      </div>
+      <small style={{ opacity: 0.7 }}>Pick your panel (2 or more AIs). Small local AIs come with a warning.</small>
+    </div>
+  );
+}
+
+function Hardware() {
+  const devs = [
+    { n: "PC (this one)", cpu: 94, mem: 71, gpu: 97, warn: true, d: "RTX 5070 · 63 GB · Ryzen 9" },
+    { n: "Mac mini 1", cpu: 12, mem: 38, gpu: 5, warn: false, d: "M4 Pro · 48 GB" },
+    { n: "Mac mini 2", cpu: 64, mem: 55, gpu: 40, warn: false, d: "M4 · 24 GB · running “Rig it” for you" },
+    { n: "MacBook", cpu: 8, mem: 30, gpu: 3, warn: false, d: "M3 · 18 GB" },
+    { n: "Office PC (Crew)", cpu: 0, mem: 0, gpu: 0, warn: false, d: "Shared by Anthony · available" },
+  ];
+  const [sel, setSel] = useState(0); const d = devs[sel];
+  const Bar = ({ v }: { v: number }) => <span style={{ display: "block", height: 6, borderRadius: 9, background: "rgba(255,255,255,.08)" }}><i style={{ display: "block", height: 6, width: `${v}%`, borderRadius: 9, background: v >= 90 ? "#FFC46B" : "var(--acc, #5CFFE0)" }} /></span>;
+  return (
+    <div className={s.col}>
+      <div className={s.head}><h3>Hardware</h3></div>
+      <div className={s.tabs}>{devs.map((x, i) => <button type="button" key={x.n} className={i === sel ? `${s.tab} ${s.on}` : s.tab} onClick={() => setSel(i)}>{x.warn ? "⚠ " : ""}{x.n}</button>)}</div>
+      {d.warn && <div className={s.chatItem} style={{ borderColor: "#FFC46B" }}><b>Close to its limits</b><small>Processor {d.cpu}% · Graphics {d.gpu}%. Send a step to Mac mini 1, or pause a workflow.</small></div>}
+      {sel === 4 ? <div className={s.chatItem}><b>Available</b><small>Anthony shares this computer with your Crew. You see if it's free, not what it's doing.</small></div> : (
+        <div className={s.col}>
+          <small>{d.d}</small>
+          <small>Processor {d.cpu}%</small><Bar v={d.cpu} />
+          <small>Memory {d.mem}%</small><Bar v={d.mem} />
+          <small>Graphics {d.gpu}%</small><Bar v={d.gpu} />
+        </div>)}
+    </div>
+  );
+}
+
+function Minis() {
+  const minis = [["Quote writer", "#34E3C4", "Runs its workflow every weekday 8:00"], ["Instagram helper", "#FF6FB5", "Writes a week of posts"], ["Market watcher", "#FFCC3D", "Taps you when gold moves"]];
+  return (
+    <div className={s.col}>
+      <div className={s.head}><h3>Milo Minis</h3></div>
+      <div className={s.tabs}>{["My Minis · 3", "Presets"].map((x, i) => <span key={x} className={i === 0 ? `${s.tab} ${s.on}` : s.tab}>{x}</span>)}</div>
+      {minis.map(([n, c, m]) => (
+        <div key={n} className={s.chatItem} style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <i style={{ width: 26, height: 26, borderRadius: 9, background: c, display: "inline-block", boxShadow: `0 0 12px ${c}` }} />
+          <span><b>{n}</b><br /><small>{m}</small></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DemoPage({ page, go }: { page: string; go: Go }) {
   return (
     <div className={s.page} key={page}>
@@ -775,6 +839,8 @@ export function DemoPage({ page, go }: { page: string; go: Go }) {
       {page === "Workflows" && <Workflows />}
       {page === "Think Tank" && <ThinkTank />}
       {page === "Workers" && <Workers />}
+      {page === "Hardware" && <Hardware />}
+      {page === "Minis" && <Minis />}
       {page === "Reports" && <Reports />}
       {page === "Usage" && <Usage />}
       {page === "Playbook" && <Playbook />}

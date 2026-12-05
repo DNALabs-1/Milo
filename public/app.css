@@ -1593,3 +1593,7 @@ html.classic #guidex .gcard{background:var(--bg)}
 .wfkind[open]{padding-bottom:14px}
 .xtag{display:inline-block;vertical-align:1px;margin-left:6px;font-family:"JetBrains Mono",monospace;font-size:9px;letter-spacing:.06em;line-height:1;padding:3px 6px;border-radius:99px;color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent);border:1px solid color-mix(in srgb,var(--a) 30%,transparent)}
 .wf-pz{color:#FFC46B;align-self:center}.wf-cont{box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 25%,transparent)}
+.pgload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:46vh;animation:pgin .2s ease}@keyframes pgin{from{opacity:0}to{opacity:1}}
+.navwarn,.hwwarn{display:inline-flex;color:#FFC46B;margin-left:auto}.navwarn svg,.hwwarn svg{width:15px;height:15px}.hwwarn{margin:0}
+.hwtabs{flex-wrap:wrap}.hwdot{width:8px;height:8px;border-radius:50%;background:var(--mut);opacity:.5}.hwdot.on{background:var(--a);opacity:1;box-shadow:0 0 6px var(--a)}
+.hwlimit{border-color:color-mix(in srgb,#FFC46B 50%,transparent)!important}.hwlimit .lb svg{width:13px;height:13px;vertical-align:-2px}

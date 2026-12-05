@@ -675,5 +675,12 @@
     "▶ Continue checks the whole board and sends out your changes. A step you moved to another computer while paused picks up there where it left off.",
     "✓ Configure (when it isn’t paused) does the same for edits made while it runs: new branches start, moved steps go to their new computer.",
     "Stopping a step now stops everything its AI started too."
+  ],
+  "1.46.0": [
+    "Snappy: the page you click shows at once; if it needs a moment, a little orb spins on it until it’s ready.",
+    "Think Tank starts as a chat: pick an AI and press Think it through. Send it to the Think Tank when you’re ready, with a panel of 2 or more AIs. Small local AIs come with a warning.",
+    "Automations and Milo Minis have My … and Presets tabs.",
+    "Hardware: a tab for each of your computers, and a ⚠ next to Hardware (and on the computer’s tab) when one is close to its limits, with what’s close and what to do.",
+    "Website and homepage demo: Workflows, Minis, Think Tank and Hardware screens."
   ]
 }
