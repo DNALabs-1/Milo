@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('orb', {
   locate: (goal, history) => ipcRenderer.invoke('locate', { goal, history }),
   markHide: () => ipcRenderer.invoke('mark-hide'),
   pointDone: () => ipcRenderer.invoke('point-done'),
+  tuck: (on) => ipcRenderer.invoke('tuck', !!on),
   isChar: (on) => ipcRenderer.invoke('is-char', on),
   watchStart: () => ipcRenderer.invoke('watch-start'),
   watchStop: () => ipcRenderer.invoke('watch-stop'),

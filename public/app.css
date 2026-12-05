@@ -1513,10 +1513,34 @@ html.classic #guidex .gcard{background:var(--bg)}
 .bst{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);opacity:.5;transition:opacity .4s,border-color .4s}
 .bst.done{opacity:1;border-color:color-mix(in srgb,var(--a) 45%,transparent)}
 .bst .bsv{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bsprog{flex-basis:100%;display:flex;flex-direction:column;gap:6px}
+.bsprog{flex:1 1 100%;width:100%;min-width:0;max-width:100%;display:flex;flex-direction:column;gap:6px}
 .bsbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden;position:relative}
 .bsbar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,color-mix(in srgb,var(--a) 60%,transparent),var(--a));border-radius:99px;transition:width .6s ease}
 .bsbar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);animation:bshine 1.4s linear infinite}
 @keyframes bshine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
-.bswhere{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bswhere{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.su-radar{min-width:0;overflow:hidden}
+.bradar .rping small{opacity:0;transition:opacity .3s}.bradar .rping.lab small,.bradar .rping:hover small{opacity:1}
 @media (prefers-reduced-motion:reduce){.rping em::after,.bsbar i::after{animation:none}}
+/* a real radar: its own dark screen and green phosphor, whatever the theme */
+.bradar.big{background:radial-gradient(circle,#0b2a22 0%,#061a16 55%,#03110e 100%);border:2px solid #1f6f57;box-shadow:0 0 0 4px rgba(31,111,87,.18),inset 0 0 30px rgba(57,255,156,.12)}
+.bradar.big b{border-color:rgba(57,255,156,.28)}
+.bradar.big b:nth-of-type(3){background:transparent}
+.bradar.big .rgrid{position:absolute;inset:0;border-radius:50%;background:linear-gradient(rgba(57,255,156,.22),rgba(57,255,156,.22)) center/1px 100% no-repeat,linear-gradient(90deg,rgba(57,255,156,.22),rgba(57,255,156,.22)) center/100% 1px no-repeat}
+.bradar.big i{background:conic-gradient(from 0deg,rgba(57,255,156,.55),rgba(57,255,156,.12) 40deg,transparent 80deg)}
+.bradar.big .rcore{background:#39FF9C;box-shadow:0 0 14px #39FF9C}
+.bradarwrap{display:flex;flex-direction:column;align-items:center;gap:10px;flex:none;max-width:260px}
+.bfinds{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.bfind{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink);animation:rpop .4s ease-out}
+.bfind::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--kc);box-shadow:0 0 6px var(--kc)}
+.k-gpu{--kc:#B48CFF}.k-mem{--kc:#4CC9F0}.k-disk{--kc:#FFC46B}.k-cpu{--kc:#FF8A5C}.k-ai{--kc:#39FF9C}
+.bradar .rping em{background:var(--kc,#39FF9C);box-shadow:0 0 10px var(--kc,#39FF9C)}
+.bradar .rping em::after{border-color:var(--kc,#39FF9C)}
+.bradar .rping small{background:rgba(3,17,14,.85);color:#E8FFF6}
+#bs-gpu{--kc:#B48CFF}#bs-mem{--kc:#4CC9F0}#bs-disk{--kc:#FFC46B}#bs-cpu{--kc:#FF8A5C}#bs-ais{--kc:#39FF9C}
+.bst.done{border-left:3px solid var(--kc)}
+.bst .lb{color:var(--kc)}
+.hic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;flex:none;background:linear-gradient(145deg,color-mix(in srgb,var(--hc) 30%,transparent),color-mix(in srgb,var(--hc) 10%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hc) 45%,transparent)}
+.hic svg{width:14px;height:14px;fill:none;stroke:var(--hc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--hc) 55%,transparent))}
+.hic.big{width:40px;height:40px;border-radius:12px}.hic.big svg{width:22px;height:22px;stroke-width:1.8}
+.ha-head .hic.big{width:54px;height:54px;border-radius:16px}.ha-head .hic.big svg{width:30px;height:30px}

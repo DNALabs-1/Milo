@@ -607,5 +607,12 @@
   "1.37.0": [
     "Milo’s brain step shows the scan as it happens: a spinning radar that drops a ping for each thing it finds, tiles that fill in your graphics card, memory, disk space, processor and the AI apps already on your computer, and a progress bar with what it’s checking right now and how many folders it has looked through.",
     "Setup can’t be skipped any more, except the Accounts and Phone steps (they need other accounts). The brain step needs a brain picked before you continue."
+  ],
+  "1.38.0": [
+    "The brain step’s radar looks like a real radar (dark screen, green sweep, crosshairs). Each find gets a colour (graphics card, memory, disk, processor, AI apps) on the radar, in a list underneath, and on its stat tile. The progress bar stays inside its box.",
+    "Desktop orb: suggestions are small grey links, a fresh three from about 100 every time you open the chat. New eye button hides the orb into the edge of the screen; click the sliver to bring it back.",
+    "A Home button next to back and forward at the top of the window.",
+    "The globe button asks how you like to browse the first time: Milo’s built-in browser with Google, Bing, DuckDuckGo or Brave, or your usual browser. Change it in Settings › Appearance.",
+    "Help uses Milo’s own colourful icons instead of emoji."
   ]
 }

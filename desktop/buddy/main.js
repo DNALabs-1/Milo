@@ -305,6 +305,20 @@ function pointDone() {
     if (k >= 1) { clearInterval(R.fly); R.fly = null; savePos(); } }, 16);
 }
 ipcMain.handle('point-done', () => pointDone());
+// Hide: the orb tucks into the edge of the screen, just a sliver showing. Click the sliver to bring it back.
+ipcMain.handle('tuck', (_e, on) => {
+  if (!win) return false;
+  if (on && !R.tucked) {
+    if (big) setBig(false);
+    const b = win.getBounds(); R.tucked = { x: b.x, y: b.y }; R.held = Infinity; clearInterval(R.fly);
+    const wa = screen.getDisplayMatching(b).workArea; const tx = wa.x + wa.width - Math.round(ORB * 0.22), ty = Math.max(wa.y, Math.min(wa.y + wa.height - ORB, b.y));
+    win.setBounds({ x: tx, y: ty, width: ORB, height: ORB }); try { win.setOpacity(0.7); } catch {}
+  } else if (!on && R.tucked) {
+    const to = R.tucked; R.tucked = null; R.held = Date.now() + 15000; try { win.setOpacity(1); } catch {}
+    win.setBounds(clamp({ x: to.x, y: to.y, width: ORB, height: ORB }));
+  }
+  return !!R.tucked;
+});
 ipcMain.handle('is-char', (_e, on) => { R.isChar = !!on; });
 function pointAt(p, opts = {}) {
   if (!win) return; if (big) { setBig(false); win.webContents.send('closed-for-point'); } // the open chat tucks away so the orb can fly over and point const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;

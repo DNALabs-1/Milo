@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   theme: (t) => { if (inTab && t && typeof t === 'object') ipcRenderer.send('desk:theme', { bg: String(t.bg || ''), side: String(t.side || ''), fg: String(t.fg || ''), mut: String(t.mut || ''), a: String(t.a || '') }); },
   // a web browser tab inside Milo, and the page you asked Milo about
   browser: (url) => ipcRenderer.send('tab:web', typeof url === 'string' ? url.slice(0, 2000) : ''),
+  webEngine: (k) => ipcRenderer.send('web:engine', String(k || '')),
   webClip: () => ipcRenderer.invoke('desk:clip'),
   relaunch: () => ipcRenderer.send('desk:relaunch')
 });

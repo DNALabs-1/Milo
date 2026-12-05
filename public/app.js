@@ -851,6 +851,23 @@ function miniBringParse(t) {
   const all = 'NAME|ICON|INSTRUCTIONS|KNOWLEDGE|STARTERS';
   return { name: grab('NAME', all).split('\n')[0].slice(0, 40), icon: (grab('ICON', all).match(/\p{Extended_Pictographic}/u) || ['✨'])[0], instructions: grab('INSTRUCTIONS', all), notes: grab('KNOWLEDGE', all), starters: grab('STARTERS', all).split('\n').map((x) => x.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 4).join('\n') };
 }
+// The globe button: the first time, ask where web pages should open and which search to use; remember it.
+function openBrowser() {
+  const D = window.miloDesktop; const pr = (S.user && S.user.prefs) || {};
+  if (!pr.webMode) {
+    const mac = /Mac/i.test(navigator.platform || navigator.userAgent);
+    modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">How do you like to browse?</h2></div>
+      <p class="small" style="margin:0">Milo has its own browser built in (the same engine as Chrome, kept separate from your other browsers), or it can open your usual browser${mac ? ' (Safari, Chrome…)' : ' (Chrome, Edge…)'} with your bookmarks and sign-ins.</p>
+      <div class="col" style="gap:8px"><b class="small">Use Milo’s browser, searching with:</b><div class="row" style="gap:8px;flex-wrap:wrap">${[['google', 'Google'], ['bing', 'Bing'], ['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search']].map(([k, l]) => `<button class="${k === 'google' ? 'btn' : 'btn2'} sm" data-act="web-pref" data-v="milo:${k}">${l}</button>`).join('')}</div>
+      <span class="muted small">Milo’s browser can read a page for you (Ask Milo about this page) or take over a job (Let Milo do it).</span></div>
+      <div class="col" style="gap:8px"><b class="small">Or use your own browser:</b><div><button class="btn2 sm" data-act="web-pref" data-v="system:google">Open my usual browser</button></div><span class="muted small">Opens your computer’s default browser. Milo can’t read those pages for you.</span></div>
+      <span class="muted small">Change this any time in Settings › Appearance.</span>`);
+    return;
+  }
+  if (pr.webMode === 'system') { window.open('https://www.' + (pr.webSearch === 'bing' ? 'bing.com' : pr.webSearch === 'duckduckgo' ? 'duckduckgo.com' : pr.webSearch === 'brave' ? 'search.brave.com' : 'google.com') + '/', '_blank'); return; }
+  if (D && D.webEngine) D.webEngine(pr.webSearch || 'google');
+  if (D && D.browser) D.browser('');
+}
 function keyHowModal(k) {
   if (k === 'google') return geminiKeyModal();
   const x = KEY_HOW[k]; if (!x) return;
@@ -885,7 +902,7 @@ async function cgOpen(k, cli) {
 async function suBrainHtml() {
   if (REMOTE) return '<span class="muted">Set this up on the computer.</span>';
   if (!ST.bs) brainScanStart();
-  const radar = `<div class="bradar big" id="bsRadar" aria-hidden="true"><i></i><b></b><b></b><b></b><span class="rcore"></span></div>`;
+  const radar = `<div class="bradarwrap"><div class="bradar big" id="bsRadar" aria-hidden="true"><span class="rgrid"></span><i></i><b></b><b></b><b></b><span class="rcore"></span></div><div class="bfinds" id="bsFinds" aria-label="Found so far"></div></div>`;
   const tiles = `<div class="bstats" id="bsStats">${['gpu', 'mem', 'disk', 'cpu', 'ais'].map((k) => `<div class="bst" id="bs-${k}"><span class="lb">${{ gpu: 'GRAPHICS CARD', mem: 'MEMORY', disk: 'DISK SPACE', cpu: 'PROCESSOR', ais: 'AI APPS FOUND' }[k]}</span><b class="bsv">…</b><span class="muted small bss">Checking</span></div>`).join('')}</div>`;
   const prog = `<div class="bsprog"><div class="bsbar"><i id="bsFill"></i></div><span class="mono small bswhere" id="bsWhere">Starting…</span></div>`;
   setTimeout(brainScanPaint, 0);
@@ -899,20 +916,20 @@ async function suBrainHtml() {
 // background. Each thing it finds pops up as a ping on the radar and fills a stat tile.
 function brainScanStart() {
   const B = ST.bs = { t0: Date.now(), pings: [], hw: null, job: null, stage: 'hw' };
-  const ping = (label) => { if (!B.pings.includes(label)) B.pings.push(label); };
+  const ping = (label, kind) => { if (!B.pings.some((x) => x.label === label)) B.pings.push({ label, kind }); };
   (async () => {
     try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {}
     try { B.hw = await api('/api/hardware'); } catch {}
     const hw = B.hw || {};
-    if (hw.gpu && hw.gpu.name) ping(hw.gpu.name.replace(/NVIDIA |GeForce |\(R\)|\(TM\)/g, '').trim());
-    if (hw.memory) ping(Math.round(hw.memory.totalGB) + ' GB memory');
-    if (hw.disk) ping(Math.round(hw.disk.freeGB) + ' GB free');
-    if (hw.cpu && hw.cpu.name) ping(hw.cpu.cores + ' cores');
+    if (hw.gpu && hw.gpu.name) ping(hw.gpu.name.replace(/NVIDIA |GeForce |\(R\)|\(TM\)/g, '').trim(), 'gpu'); else ping('Built-in graphics', 'gpu');
+    if (hw.memory) ping(Math.round(hw.memory.totalGB) + ' GB memory', 'mem');
+    if (hw.disk) ping(Math.round(hw.disk.freeGB) + ' GB free', 'disk');
+    if (hw.cpu && hw.cpu.name) ping(hw.cpu.cores + ' cores', 'cpu');
     try { await api('/api/agents/scan', { method: 'POST', body: {} }); } catch {}
     B.stage = 'ais';
     const poll = async () => {
       if (!ST.bs || ST.bs !== B) return;
-      try { const r = await api('/api/agents/scan'); B.job = r.job; for (const f of (r.job && r.job.found) || []) ping(f.name); } catch {}
+      try { const r = await api('/api/agents/scan'); B.job = r.job; for (const f of (r.job && r.job.found) || []) ping(f.name, 'ai'); } catch {}
       if (!ST.scanShown && Date.now() - B.t0 > 5200 && B.hw) { ST.scanShown = true; if (route()[1] === 'brain') render(true); }
       brainScanPaint();
       if (!B.job || B.job.status === 'running') setTimeout(poll, 700); else { B.stage = 'done'; brainScanPaint(); }
@@ -933,7 +950,8 @@ function brainScanPaint() {
   if (el > 4) set('ais', String(found.length), j && j.status === 'running' ? 'Still looking…' : found.length ? found.slice(0, 3).map((f) => f.name).join(', ') : 'None yet');
   // pings appear as their stat is found
   const r = document.getElementById('bsRadar');
-  if (r) { const shown = Math.min(B.pings.length, Math.floor(el / 0.8)); for (let i = 0; i < shown; i++) { const lab = B.pings[i]; if (r.querySelector(`[data-p="${CSS.escape(lab)}"]`)) continue; let hsh = 0; for (const c of lab) hsh = (hsh * 31 + c.charCodeAt(0)) >>> 0; const ang = (hsh % 360) * Math.PI / 180, rad = 22 + (hsh % 23); const p = document.createElement('span'); p.className = 'rping'; p.dataset.p = lab; p.style.left = (50 + Math.cos(ang) * rad) + '%'; p.style.top = (50 + Math.sin(ang) * rad) + '%'; p.innerHTML = '<em></em><small></small>'; p.querySelector('small').textContent = lab; r.appendChild(p); } }
+  if (r) { const shown = Math.min(B.pings.length, Math.floor(el / 0.8)); for (let i = 0; i < shown; i++) { const lab = B.pings[i].label, kind = B.pings[i].kind; if (r.querySelector(`[data-p="${CSS.escape(lab)}"]`)) continue; const ang = (i * 137.5 - 60) * Math.PI / 180, rad = 18 + (i % 3) * 11; /* spread out evenly */ const p = document.createElement('span'); p.className = 'rping k-' + kind; p.dataset.p = lab; p.style.left = (50 + Math.cos(ang) * rad) + '%'; p.style.top = (50 + Math.sin(ang) * rad) + '%'; p.innerHTML = '<em></em><small></small>'; p.querySelector('small').textContent = lab; r.appendChild(p); } const all = r.querySelectorAll('.rping'); all.forEach((x, k) => x.classList.toggle('lab', k >= all.length - 3)); } /* the newest few keep their labels */
+  const lg = document.getElementById('bsFinds'); if (lg) { const shownN = Math.min(B.pings.length, Math.floor(el / 0.8)); if (lg.childElementCount !== shownN) { lg.innerHTML = ''; for (const x of B.pings.slice(0, shownN)) { const d = document.createElement('span'); d.className = 'bfind k-' + x.kind; d.textContent = x.label; lg.appendChild(d); } } }
   const fill = document.getElementById('bsFill'), wh = document.getElementById('bsWhere'), head = document.getElementById('bsHead');
   const pct = B.stage === 'done' ? Math.min(100, el / 4.5 * 100) : Math.min(96, el < 4.5 ? el / 4.5 * 60 : 60 + Math.min(36, ((j && j.dirs) || 0) / 400));
   if (fill) fill.style.width = pct + '%';
@@ -3044,6 +3062,8 @@ async function vSettings(tab, bodyOnly) {
       ${lookCard('classic', 'Classic', 'Clean and simple, like ChatGPT and Claude. Day or night.', '<span style="display:flex;height:78px;border-radius:10px;overflow:hidden;border:1px solid #e5e5e5"><span style="width:30%;background:#f4f4f4"></span><span style="flex:1;background:#fff;display:flex;flex-direction:column;gap:6px;padding:10px"><i style="height:8px;width:70%;border-radius:4px;background:#e9e9e9"></i><i style="height:8px;width:50%;border-radius:4px;background:#e9e9e9;align-self:flex-end"></i><i style="margin-top:auto;height:14px;border-radius:8px;border:1px solid #e5e5e5"></i></span></span>')}</div>
       ${look === 'classic' ? `<span class="lb" style="margin-top:6px">MODE</span><div class="tabs">${[['day', '☀ Day'], ['night', '☾ Night'], ['auto', 'Match my computer']].map(([k, l]) => `<button class="chip${mode === k ? ' on' : ''}" data-act="look-mode" data-v="${k}">${l}</button>`).join('')}</div>` : ''}</section>
     <section class="pn col"><span class="lb">COLOR THEME</span><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${Object.entries(THEMES).map(([k, t]) => `<button class="card" data-act="theme" data-v="${k}" aria-pressed="${cur === k}" style="text-align:left;color:var(--ink);${cur === k ? 'border:2px solid ' + t[1] : ''}"><span style="display:flex;gap:6px"><span style="width:26px;height:26px;border-radius:50%;background:${t[1]};box-shadow:0 0 12px ${t[1]}"></span><span style="width:26px;height:26px;border-radius:50%;background:${t[2]}"></span></span><span>${t[0]}</span></button>`).join('')}</div></section>`;
+    if (window.miloDesktop && window.miloDesktop.browser) { const wm = (S.user.prefs || {}).webMode, ws = (S.user.prefs || {}).webSearch || 'google';
+      body += `<section class="pn col" style="gap:8px;max-width:860px"><span class="lb okc">WEB BROWSER</span><div class="spread" style="gap:10px;flex-wrap:wrap"><span class="small">${wm === 'system' ? 'The globe button opens your usual browser.' : wm === 'milo' ? `Milo’s built-in browser, searching with ${h({ google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', brave: 'Brave Search' }[ws] || ws)}.` : 'Not chosen yet: Milo asks the first time you press the globe.'}</span><button class="btn2 sm" data-act="web-pref-reset">Change</button></div></section>`; }
   } else if (tab === 'guard') {
     const s = await api('/api/settings');
     const g = s.guard;
@@ -3309,13 +3329,17 @@ async function vPhone() {
 
 // ---------- help ----------
 // ---------- Help: every feature, in depth (content in help-docs.js) ----------
+// Help icons: our own drawings, each in its own color.
+const HICON = {"what-is-milo": "M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z", "setup": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM15.5 8.5l-2 5-5 2 2-5z", "walkthroughs": "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15", "free-ai": "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z", "milo-folder": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "home": "M4 11l8-7 8 7M6 9.5V20h4.5v-6h3v6H18V9.5", "chats": "M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z", "orb": "M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M12 3v2M12 19v2M3 12h2M19 12h2", "screen-help": "M3 4h18v12H3zM8 20h8M12 16v4M11 8l4 4-2 .5L14 15l-1 .5-1-2.5-1.5 1.5z", "talk": "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3", "voice": "M4 10v4h4l5 4V6L8 10zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12", "memory": "M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0", "search": "M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-4-4", "projects": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 13h8M8 16h5", "tasks": "M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1", "handbook": "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7M8 11h5", "teams": "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6", "github-drive": "M7 18a5 5 0 0 1-.5-9.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 12v6M9.5 14.5L12 12l2.5 2.5", "project-extras": "M4 19h16M7 15v-4M12 15V7M17 15v-6", "bring-work": "M12 3v12M7 10l5 5 5-5M4 17v3h16v-3", "automations": "M13 2L4 14h7l-1 8 9-12h-7z", "minis": "M8 8h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM12 4v4M9.5 13h.01M14.5 13h.01M9.5 16h5", "pods": "M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7", "brains": "M6 4h4v16H6zM12 4h4v16h-4zM17.5 5l3 .8-3.2 14.4-3-.8", "think-tank": "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 14h9", "studio": "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4", "boards": "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z", "ai-apps": "M3 5h18v11H3zM8 20h8M12 16v4M7 9l2 2-2 2M11 13h4", "api-keys": "M15 7a4 4 0 1 1-3.9 4.8L4 19v2h3v-2h2v-2h2l1.2-1.2A4 4 0 0 1 15 7zM16 9.5h.01", "local-ai": "M12 21c-4-2-7-5.5-7-10a7 7 0 0 1 14 0c0 4.5-3 8-7 10zM12 21V11M12 14l3-3M12 12l-3-2", "which-ai": "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 12h.01", "usage": "M4 20h16M6 16v-4M10 16V8M14 16v-6M18 16V5", "hardware": "M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4", "workers": "M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.4 2.4-2.6-.4-.4-2.6z", "phone": "M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2", "relay": "M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M12 12m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "crew": "M7 11l3-3a2.5 2.5 0 0 1 3.5 0L18 12.5M3 11l4 4M21 11l-4 4M10 14l2 2a1.5 1.5 0 0 0 2-2l-1-1M8 16l2 2a1.5 1.5 0 0 0 2-2", "computers": "M3 5h13v9H3zM6 18h7M9.5 14v4M18 8h3v11h-3z", "look": "M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5h2A4.5 4.5 0 0 0 21 11 8.5 8 0 0 0 12 3zM7.5 11h.01M9.5 7h.01M14.5 7h.01", "permissions": "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2", "guardrails": "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4", "computer-control": "M6 3l12 9-5.5 1L15 19l-2.5 1-2.5-5.5L6 18z", "connectors": "M9 2v5M15 2v5M7 7h10v4a5 5 0 0 1-10 0zM12 16v6", "updates": "M12 19V5M5 12l7-7 7 7", "backups": "M4 12a8 8 0 1 1 2.3 5.7M4 18v-6h6M12 8v4l3 2", "data": "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3", "admin": "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", "fix-mic": "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 11.5 5.4M12 18v3M3 3l18 18", "fix-signin": "M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M10 17l5-5-5-5M15 12H3", "fix-slow": "M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 13l3-3M10 2h4", "fix-orb": "M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M3 3l18 18", "fix-stuck": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"};
+const HCOL = ['#5CFFE0', '#B48CFF', '#FFC46B', '#4CC9F0', '#FF7A9A', '#7CFF6B', '#FF9A5C', '#6B8CFF', '#FFE45C', '#5CE1FF'];
+function helpIcon(id, i, big) { const c = HCOL[i % HCOL.length]; return `<span class="hic${big ? ' big' : ''}" style="--hc:${c}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${HICON[id] || HICON['what-is-milo']}"/></svg></span>`; }
 function helpLib() { return (window.MILO_HELP ? window.MILO_HELP(sysName()) : []); }
 function helpFlat() { return helpLib().flatMap((s) => s.items.map((x) => ({ ...x, sec: s.sec }))); }
 function helpMatch(x, q) { return !q || [x.t, x.short, x.what, x.why, ...(x.can || []), ...(x.examples || []), ...(x.how || []), x.tips || ''].join(' ').toLowerCase().includes(q); }
 function vHelp() {
   const n = sysName(); const q = (S.helpQ || '').toLowerCase().trim(); const id = route()[1] || '';
   const lib = helpLib(); const flat = helpFlat(); const x = flat.find((y) => y.id === id);
-  const nav = `<nav class="hlpside" aria-label="Help topics">${lib.map((s) => { const it = s.items.filter((y) => helpMatch(y, q)); return it.length ? `<div class="hs-sec"><span class="lb">${h(s.sec)}</span>${it.map((y) => `<a href="#/help/${y.id}" class="hs-link${y.id === id ? ' on' : ''}"><span aria-hidden="true">${y.ic || '•'}</span>${h(y.t)}</a>`).join('')}</div>` : ''; }).join('') || '<span class="muted small">No match.</span>'}</nav>`;
+  const nav = `<nav class="hlpside" aria-label="Help topics">${lib.map((s) => { const it = s.items.filter((y) => helpMatch(y, q)); return it.length ? `<div class="hs-sec"><span class="lb">${h(s.sec)}</span>${it.map((y) => `<a href="#/help/${y.id}" class="hs-link${y.id === id ? ' on' : ''}">${helpIcon(y.id, flat.indexOf(flat.find((z) => z.id === y.id)))}${h(y.t)}</a>`).join('')}</div>` : ''; }).join('') || '<span class="muted small">No match.</span>'}</nav>`;
   const top = `<div class="spread" style="flex-wrap:wrap;gap:10px"><div><h1 class="h1">How to use ${h(n)}</h1><span class="muted small">Every feature: what it is, what you can do with it, why it matters, and real examples.</span></div><span class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2" data-act="tour-start">Replay the tour</button><button class="btn2" data-act="tour-settings">Tour of Settings</button></span></div>
     <div class="hlpsearch">${svg(ICON.search)}<input id="helpQ" class="inp" type="search" placeholder="Search: Pods, microphone, phone, free AI, API key…" value="${h(S.helpQ || '')}" aria-label="Search help"></div>`;
   let body;
@@ -3324,7 +3348,7 @@ function vHelp() {
     const blk = (title, inner) => inner ? `<section class="ha-blk"><h3>${title}</h3>${inner}</section>` : '';
     const list = (a, ol) => (a || []).length ? `<${ol ? 'ol' : 'ul'}>${a.map((t) => `<li>${h(t)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
     body = `<article class="pn hart"><a href="#/help" class="small muted" style="text-decoration:none">‹ All features</a>
-      <div class="ha-head"><span class="ha-ic" aria-hidden="true">${x.ic || ''}</span><div><span class="lb okc">${h(x.sec.toUpperCase())}</span><h2 class="h2" style="margin:2px 0 0">${h(x.t)}</h2><span class="muted">${h(x.short || '')}</span></div></div>
+      <div class="ha-head">${helpIcon(x.id, flat.indexOf(x), true)}<div><span class="lb okc">${h(x.sec.toUpperCase())}</span><h2 class="h2" style="margin:2px 0 0">${h(x.t)}</h2><span class="muted">${h(x.short || '')}</span></div></div>
       ${blk('What it is', `<p>${h(x.what)}</p>`)}${blk('What you can do with it', list(x.can))}${blk('Why it matters', x.why ? `<p>${h(x.why)}</p>` : '')}
       ${blk('Examples', (x.examples || []).length ? `<div class="ha-ex">${x.examples.map((e) => `<div class="ha-exi">${h(e)}</div>`).join('')}</div>` : '')}
       ${blk('How to use it', list(x.how, true))}${x.tips ? `<p class="hlptip"><b>Tip:</b> ${h(x.tips)}</p>` : ''}
@@ -3332,7 +3356,7 @@ function vHelp() {
       <div class="spread ha-pn">${prev ? `<a href="#/help/${prev.id}" class="small">‹ ${h(prev.t)}</a>` : '<span></span>'}${next ? `<a href="#/help/${next.id}" class="small">${h(next.t)} ›</a>` : '<span></span>'}</div></article>`;
   } else {
     const secs = lib.map((s) => [s.sec, s.items.filter((y) => helpMatch(y, q))]).filter(([, it]) => it.length);
-    body = secs.length ? secs.map(([sec, it]) => `<section class="col" style="gap:8px"><span class="lb okc">${h(sec.toUpperCase())}</span><div class="hgrid">${it.map((y) => `<a href="#/help/${y.id}" class="hcard"><span class="hc-ic" aria-hidden="true">${y.ic || ''}</span><b>${h(y.t)}</b><span class="muted small">${h(y.short || '')}</span></a>`).join('')}</div></section>`).join('')
+    body = secs.length ? secs.map(([sec, it]) => `<section class="col" style="gap:8px"><span class="lb okc">${h(sec.toUpperCase())}</span><div class="hgrid">${it.map((y) => `<a href="#/help/${y.id}" class="hcard">${helpIcon(y.id, flat.findIndex((z) => z.id === y.id), true)}<b>${h(y.t)}</b><span class="muted small">${h(y.short || '')}</span></a>`).join('')}</div></section>`).join('')
       : `<div class="pn muted">Nothing matches “${h(S.helpQ)}”. Try another word, or ask the orb.</div>`;
   }
   return `${top}<div class="hlpwrap">${nav}<div class="col hlpmain" style="gap:16px">${body}</div></div>`;
@@ -3745,7 +3769,9 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'side-more') { SB.more = !document.querySelector('.nmorebtn.open'); LS.set('sbMore', SB.more); const keep = S.drawer; render(true); if (keep) { S.drawer = true; const sh = document.querySelector('.shell'); if (sh) sh.classList.add('drawer'); } }
     else if (a === 'search') searchOpen();
     else if (a === 'newtab') { if (window.miloDesktop && window.miloDesktop.newTab) window.miloDesktop.newTab(location.hash && location.hash.length > 2 ? location.hash : '#/home'); else window.open(location.href, '_blank', 'noopener'); }
-    else if (a === 'browser') { if (window.miloDesktop && window.miloDesktop.browser) window.miloDesktop.browser(''); }
+    else if (a === 'browser') openBrowser();
+    else if (a === 'web-pref-reset') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { webMode: '' } } }).catch(() => null); if (r) S.user = r.user; openBrowser(); }
+    else if (a === 'web-pref') { const [mode, eng] = String(d.v).split(':'); try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { webMode: mode, webSearch: eng || 'google' } } }); S.user = r.user; } catch {} closeModal(); openBrowser(); }
     else if (a === 'mini-for-project') { S.miniProject = d.id; S.miniStart = null; go('minis/new'); }
     else if (a === 'br-kit') { const f = document.querySelector('form[data-form=brand]'); const about = f ? f.about.value : ''; try { await api(`/api/projects/${d.id}/brand/make`, { method: 'POST', body: { what: 'kit', about } }); toast('Making your brand kit. Milo taps you when it’s ready.'); render(true); } catch (e) { toast(e.message); } }
     else if (a === 'br-logo') { const idea = await askText('Any ideas for the logo? Leave it empty and Milo decides.', ''); if (idea === null) return; try { await api(`/api/projects/${d.id}/brand/make`, { method: 'POST', body: { what: 'logo', idea } }); toast('Making a logo. Milo taps you when it’s ready.'); render(true); } catch (e) { toast(e.message); } }

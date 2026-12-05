@@ -257,14 +257,18 @@ ipcMain.on('desk:theme', (e, t) => { // only Milo's own screens may set it
 });
 ipcMain.on('tab:nav', (_e, d) => { // back / forward buttons in the title bar
   const wc = activeWC(); if (!wc) return; const hst = wc.navigationHistory;
-  try { if (d === 'back' && hst.canGoBack()) hst.goBack(); else if (d === 'fwd' && hst.canGoForward()) hst.goForward(); } catch {}
+  try { if (d === 'home') { wc.executeJavaScript("location.hash = '#/home'").catch(() => {}); return; } if (d === 'back' && hst.canGoBack()) hst.goBack(); else if (d === 'fwd' && hst.canGoForward()) hst.goForward(); } catch {}
 });
 
 // ---------- a web browser inside Milo ----------
 // Its own private browser profile (separate from Milo's), with no access to Milo itself. Milo only sees a
 // page when you press "Ask Milo about this page", or "Let Milo do it" to hand the job over.
 let webReady = false, CLIP = null;
-const START = 'https://duckduckgo.com/';
+// Search engine for the built-in browser: the person picks it the first time they open it (Google by default)
+const ENGINES = { google: ['https://www.google.com/', 'https://www.google.com/search?q='], bing: ['https://www.bing.com/', 'https://www.bing.com/search?q='], duckduckgo: ['https://duckduckgo.com/', 'https://duckduckgo.com/?q='], brave: ['https://search.brave.com/', 'https://search.brave.com/search?q='] };
+let SEARCH = 'google';
+const START = () => ENGINES[SEARCH][0];
+ipcMain.on('web:engine', (_e, k) => { if (ENGINES[k]) SEARCH = k; });
 function webSession() {
   const ses = session.fromPartition('persist:milo-web');
   if (!webReady) {
@@ -281,7 +285,7 @@ function webState(t) {
   return { url: t.url || '', title: t.title || '', back, fwd, loading: !!t.loading, theme: THEME };
 }
 function newWebTab(url, focus = true) {
-  const start = webUrl(url) || START;
+  const start = webUrl(url) || START();
   const view = new WebContentsView({ webPreferences: { session: webSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true } });
   const bar = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-webbar.js'), contextIsolation: true, nodeIntegration: false } });
   view.setBackgroundColor('#ffffff'); bar.setBackgroundColor(THEME.bg);
@@ -319,7 +323,7 @@ ipcMain.on('web:cmd', async (e, cmd, val) => {
     else if (cmd === 'go') {
       const q = String(val || '').trim().slice(0, 2000); if (!q) return;
       let u = webUrl(q) || (!/\s/.test(q) && /^[^/]+\.[a-z]{2,}(\/|$)/i.test(q) ? webUrl('https://' + q) : '');
-      if (!u) u = 'https://duckduckgo.com/?q=' + encodeURIComponent(q);
+      if (!u) u = ENGINES[SEARCH][1] + encodeURIComponent(q);
       wc.loadURL(u); wc.focus();
     }
     else if (cmd === 'external' && webUrl(t.url)) shell.openExternal(t.url);

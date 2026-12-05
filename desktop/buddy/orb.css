@@ -92,7 +92,9 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .m.think{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px}.m.think .tlab{color:var(--ink)}.m.think .tsec{font-size:11px;opacity:.75;font-family:ui-monospace,Consolas,monospace}
 .tdots{display:inline-flex;gap:3px}.tdots i{width:6px;height:6px;border-radius:50%;background:var(--a);animation:tdot 1.2s ease-in-out infinite}.tdots i:nth-child(2){animation-delay:.18s}.tdots i:nth-child(3){animation-delay:.36s}
 @keyframes tdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
-.orbsugg{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.orbsugg .go{margin:0;text-align:left}
+.orbsugg{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:2px}
+.orbsugg .go{margin:0;text-align:left;border:0;background:none;padding:3px 4px;border-radius:6px;font-size:12px;color:var(--mut);cursor:pointer}
+.orbsugg .go::after{content:' →';opacity:0;transition:opacity .15s}.orbsugg .go:hover{color:var(--ink);background:rgba(255,255,255,.05)}.orbsugg .go:hover::after{opacity:.7}
 .grow-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.grow-btns .go{margin:0}.m .go.gnext{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
 
 /* no square around the orb or any character: everything fades out before the edge of its little window */

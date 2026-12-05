@@ -31,7 +31,7 @@ body.mac .logo{display:none}
 @keyframes pulse{50%{opacity:.45}}
 </style></head>
 <body>
-<div class="bar" id="bar"><span class="logo"><span class="dot"></span>Milo</span><span class="navb"><button id="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><button id="fwd" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></span><div class="tabs" id="tabs"></div><button class="add" id="add" title="New tab (Ctrl+T)" aria-label="New tab">+</button></div>
+<div class="bar" id="bar"><span class="logo"><span class="dot"></span>Milo</span><span class="navb"><button id="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><button id="fwd" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button><button id="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h4.5v-6h3v6H18V9.5"/></svg></button></span><div class="tabs" id="tabs"></div><button class="add" id="add" title="New tab (Ctrl+T)" aria-label="New tab">+</button></div>
 <script>
 const $t = document.getElementById('tabs');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -49,6 +49,7 @@ $t.addEventListener('contextmenu', (e) => { const tab = e.target.closest('.tab')
 document.getElementById('add').onclick = () => window.tabsApi.newTab();
 document.getElementById('back').onclick = () => window.tabsApi.nav('back');
 document.getElementById('fwd').onclick = () => window.tabsApi.nav('fwd');
+document.getElementById('home').onclick = () => window.tabsApi.nav('home');
 document.getElementById('bar').addEventListener('dblclick', (e) => { if (!e.target.closest('.tab,.add,.navb')) window.tabsApi.max(); });
 </script>
 </body></html>
