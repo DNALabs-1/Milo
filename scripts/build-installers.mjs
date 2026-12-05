@@ -74,7 +74,9 @@ entries.push([appRoot + 'Info.plist', Buffer.from(fs.readFileSync(path.join(ROOT
 entries.push([appRoot + 'MacOS/Milo', fs.readFileSync(path.join(ROOT, 'installer', 'mac', 'Milo')), 0o100755]);
 entries.push([appRoot + 'PkgInfo', Buffer.from('APPL????'), 0o100644]);
 const icns = path.join(TMP, 'Milo.icns');
-py(`from PIL import Image; Image.open(${JSON.stringify(png)}).convert('RGBA').resize((1024,1024)).save(${JSON.stringify(icns)})`);
+// the Mac icon is laid out the way Apple's are (installer/brand/art.py makes it), so the Mac shows it like any other app
+const macPng = fs.existsSync(path.join(BRAND, 'icon-mac.png')) ? path.join(BRAND, 'icon-mac.png') : png;
+py(`from PIL import Image; Image.open(${JSON.stringify(macPng)}).convert('RGBA').resize((1024,1024)).save(${JSON.stringify(icns)})`);
 entries.push([appRoot + 'Resources/Milo.icns', fs.readFileSync(icns), 0o100644]);
 entries.push([appRoot + 'Resources/splash.js', fs.readFileSync(path.join(ROOT, 'installer', 'mac', 'splash.js')), 0o100644]);
 entries.push([appRoot + 'Resources/milo.png', fs.readFileSync(png), 0o100644]);

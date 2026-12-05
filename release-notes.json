@@ -695,5 +695,9 @@
     "A new check in Settings › Problems › Diagnose: Freezes. Milo notes any moment it stopped answering, and what it was doing, so it can be fixed.",
     "Think Tank explains the two buttons: Think it through (a one-on-one chat to shape the idea) and Send straight to the Think Tank (a panel of AIs tests it and agrees on a plan).",
     "Website: much smoother on every computer. Scrolling follows your trackpad exactly, animations off screen rest, the 3D meadow adjusts its quality to your computer (and shows as a still picture where there’s no graphics chip), and the orb and footer no longer make the page redraw itself all the time."
+  ],
+  "1.47.2": [
+    "Mac: a new install window you can read. The names under the icons (“Milo” and “Applications”) were black on dark; the window is now light, so they stand out.",
+    "Mac: Milo’s icon now has the same rounded shape and shadow as other Mac apps, in the install window, Applications, Launchpad and the Dock."
   ]
 }
