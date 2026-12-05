@@ -67,7 +67,9 @@ def dmg(scale):
     y = 210 * scale; x0, x1 = 262 * scale, 398 * scale
     for i in range(x0, x1, 14 * scale): d.line([(i, y), (min(i + 7 * scale, x1), y)], fill=TEAL_D, width=3 * scale)
     d.polygon([(x1 + 12 * scale, y), (x1 - 4 * scale, y - 10 * scale), (x1 - 4 * scale, y + 10 * scale)], fill=TEAL_D)
-    d.text((W // 2, 352 * scale), 'Then open Milo from Applications or Launchpad.', font=font(12 * scale), fill=SOFT, anchor='mm')
+    d.text((W // 2, 316 * scale), 'Then open Milo from Applications.', font=font(13 * scale, True), fill=DEEP, anchor='mm')
+    d.text((W // 2, 344 * scale), 'If your Mac says it can’t check Milo: press Done, then open System Settings ›', font=font(12 * scale), fill=SOFT, anchor='mm')
+    d.text((W // 2, 362 * scale), 'Privacy & Security, scroll down and press Open Anyway. Only the first time.', font=font(12 * scale), fill=SOFT, anchor='mm')
     return im.convert('RGB')
 
 # Mac app icon: Apple's layout (a rounded square 824 wide inside a 1024 canvas, with its soft shadow), so the Mac

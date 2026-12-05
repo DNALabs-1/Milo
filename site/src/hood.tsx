@@ -1,6 +1,7 @@
 import { StrictMode, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Footer } from "./components/Footer";
+import { AfterDownload } from "./components/AfterDownload";
 import { Hood } from "./components/Hood";
 import { startSmoothScroll } from "./lib/smoothScroll";
 import { startUi } from "./lib/ui";
@@ -15,6 +16,7 @@ function Page() {
     <>
       <Hood />
       <Footer ref={footer} />
+      <AfterDownload />
     </>
   );
 }

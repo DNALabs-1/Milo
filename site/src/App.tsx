@@ -10,6 +10,7 @@ import { startUi } from "./lib/ui";
 import { Pillars } from "./components/Pillars";
 import { Marquee } from "./components/Marquee";
 import { Features } from "./components/Features";
+import { AfterDownload } from "./components/AfterDownload";
 
 export function App() {
   const footer = useRef<HTMLElement>(null);
@@ -27,6 +28,7 @@ export function App() {
       <Faq />
       <Join footer={footer} />
       <Footer ref={footer} />
+      <AfterDownload />
     </>
   );
 }
