@@ -835,7 +835,7 @@ function suNeed(key) {
   if (!suFirstTime()) return '';
   if (key === 'welcome') { const v = (document.querySelector('[data-ob=name]') || {}).value; return String(v == null ? (S.ob && S.ob.name) || '' : v).trim() ? '' : 'Type your name first.'; }
   if (key === 'home') { const v = (document.querySelector('[data-ob=home]') || {}).value; return S.ob && S.ob.makeHome && String(v == null ? S.ob.home || '' : v).trim() ? '' : 'Milo needs its folder: tick “Make a Milo folder”.'; }
-  if (key === 'brain') return ST.ready || ST.job ? '' : 'Pick a brain and press its button first (it downloads in the background).';
+  if (key === 'brain') return ST.ready || ST.job || (ST.scan && ST.scan.noRoom) ? '' : 'Pick a brain and press its button first (it downloads in the background).';
   if (key === 'perms') return S.cache.webPerm && S.cache.webPerm !== 'off' ? '' : 'Pick “Ask me” or “On” for Internet first.';
   return '';
 }
@@ -1043,7 +1043,11 @@ function brainScanStart() {
     };
     poll();
   })();
-  const tick = () => { if (ST.bs !== B || route()[1] !== 'brain') return; brainScanPaint(); setTimeout(tick, 500); }; setTimeout(tick, 300);
+  // once the hardware is in (or 8 s have passed), show the brains to pick from. This used to wait on the AI search's
+  // polling, which stops when that search finishes early, so a fast scan left the step stuck with no brains to pick.
+  const tick = () => { if (ST.bs !== B || route()[1] !== 'brain') return;
+    if (!ST.scanShown && Date.now() - B.t0 > 5200 && (B.hw || Date.now() - B.t0 > 8000)) { ST.scanShown = true; render(true); }
+    brainScanPaint(); setTimeout(tick, 500); }; setTimeout(tick, 300);
 }
 function brainScanPaint() {
   suGate(); const B = ST.bs; if (!B) return; const hw = B.hw || {}; const set = (k, v, sub) => { const el = document.getElementById('bs-' + k); if (!el) return; el.querySelector('.bsv').textContent = v; el.querySelector('.bss').textContent = sub; el.classList.add('done'); };
@@ -2201,8 +2205,9 @@ const FIT = { great: ['Runs great', 'okc'], ok: ['Runs fine', 'okc'], slow: ['Wo
 function starterCard() {
   const j = ST.job; const busy = j && !j.done; const sc = ST.scan;
   const pick = sc ? sc.list.find((b) => b.id === ST.pick) || sc.list[0] : null;
-  const opt = (b) => `<button type="button" class="brain${b.id === ST.pick ? ' on' : ''}" data-act="starter-pick" data-v="${b.id}" ${b.fit === 'no' || busy ? 'disabled' : ''}><span class="spread"><b>${h(b.name)}</b>${b.id === sc.recommend ? '<span class="tag" style="color:var(--a)">BEST FOR YOU</span>' : ''}</span><span class="muted small">${h(b.good)}</span><span class="mono small"><span class="${FIT[b.fit][1]}" style="${FIT[b.fit][1] ? '' : 'color:var(--amber)'}">${FIT[b.fit][0]}</span> · ${b.gb} GB</span></button>`;
-  return `<div class="card starter" id="starterBox" style="gap:12px"><div><b>Milo’s own AI</b> <span class="tag" style="color:var(--a)">FREE</span><br><span class="muted small">A small AI that runs on this computer. Private, no account, works offline. Good for questions, chats and talk mode. Big project work goes better with a bigger AI like Claude or ChatGPT.</span></div>
+  const opt = (b) => `<button type="button" class="brain${b.id === ST.pick ? ' on' : ''}" data-act="starter-pick" data-v="${b.id}" ${b.fit === 'no' || b.space === false || busy ? 'disabled' : ''}><span class="spread"><b>${h(b.name)}</b>${b.id === sc.recommend ? '<span class="tag" style="color:var(--a)">BEST FOR YOU</span>' : ''}</span><span class="muted small">${h(b.good)}</span><span class="mono small"><span class="${FIT[b.fit][1]}" style="${FIT[b.fit][1] ? '' : 'color:var(--amber)'}">${FIT[b.fit][0]}</span> · ${b.gb} GB${b.space === false ? ' · <span style="color:var(--amber)">not enough free space</span>' : ''}</span></button>`;
+  const room = sc && sc.noRoom ? `<div class="su-warn small"><b>Only ${sc.freeGB} GB free on this computer.</b> Milo’s own AI needs at least ${sc.smallestGB + 1} GB. Free up some space (empty the Trash, delete big downloads), then press Check again. Or keep going: your other AIs work without it, and you can add Milo’s own AI any time in Settings › Local models.<div style="margin-top:8px"><button type="button" class="btn2 sm" data-act="starter-recheck">Check again</button></div></div>` : '';
+  return room + `<div class="card starter" id="starterBox" style="gap:12px"><div><b>Milo’s own AI</b> <span class="tag" style="color:var(--a)">FREE</span><br><span class="muted small">A small AI that runs on this computer. Private, no account, works offline. Good for questions, chats and talk mode. Big project work goes better with a bigger AI like Claude or ChatGPT.</span></div>
     ${sc ? `<span class="small"><span class="scan-ico">${svg('M4 5h16v11H4zM8 20h8M12 16v4')}</span> <b>Scanned:</b> ${h(sc.computer)}</span><div class="brains">${sc.list.map(opt).join('')}</div>` : ''}
     ${busy ? '' : `<div><button class="btn sm" data-act="starter-go">${j && j.error ? 'Try again' : `${ST.scan && ST.scan.installed ? 'Finish setting up' : 'Set up'} ${pick ? h(pick.name) + ' brain (' + pick.gb + ' GB)' : 'the starter brain'}`}</button></div>`}
     ${j ? `<div class="col" style="gap:6px"><span class="small ${j.error ? '' : 'okc'}" style="${j.error ? 'color:var(--amber)' : ''}" id="starterMsg">${h(j.msg || '')}</span>${busy && j.step === 'download' ? `<div class="pbar"><i id="starterBar" style="width:${j.pct || 0}%"></i></div>` : ''}</div>` : ''}</div>`;
@@ -4075,7 +4080,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'home-make') { const hp = document.getElementById('homePath'); try { const r = await api('/api/milo-folder', { method: 'POST', body: { path: hp ? hp.value : '' } }); toast('Milo folder ready at ' + r.home); S.user.prefs = { ...(S.user.prefs || {}), home: r.home }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'ob-back') { S.ob.step--; renderOnboarding(); }
     else if (a === 'ob-skip') { const k = SU_OB[S.ob.step]; if (!S.ob.skipped.includes(k)) S.ob.skipped.push(k); document.querySelector('[data-act=ob-next]').click(); return; }
-    else if (a === 'su-next' && b.closest('.su-foot').dataset.k === 'brain' && !(ST.ready || ST.job)) { toast('Pick a brain and press its button first. It downloads in the background while you carry on.', 7000); const c = document.querySelector('.su-main .starter [data-act="starter-go"], .su-main [data-act="starter-go"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    else if (a === 'su-next' && b.closest('.su-foot').dataset.k === 'brain' && !(ST.ready || ST.job || (ST.scan && ST.scan.noRoom))) { toast('Pick a brain and press its button first. It downloads in the background while you carry on.', 7000); const c = document.querySelector('.su-main .starter [data-act="starter-go"], .su-main [data-act="starter-go"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     else if ((a === 'su-next' || a === 'su-skip') && b.closest('.su-foot').dataset.k === 'ai' && !S.suNoAiOk) {
       // Leaving the AI step with no thinking AI connected: offer the free ones first (Milo's own AI alone is small)
       const e = S.cache.eng || await api('/api/engines').catch(() => ({ cli: {}, keys: [] }));
@@ -4200,6 +4205,7 @@ document.addEventListener('click', async (ev) => {
       toast('Continued here from the last checkpoint.'); go('project/' + r.id);
     }
     else if (a === 'orb-help') { const x = (S.orbHelp || {})[d.id]; if (!x) return; b.disabled = true; try { const r = await api('/api/orb/help', { method: 'POST', body: x }); toast(r.orb ? 'The orb is ready: press Start in its chat.' : 'Turn the desktop orb on first (Settings › Orb), then press this again.'); } catch (e) { toast(e.message); } b.disabled = false; }
+    else if (a === 'starter-recheck') { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = r.recommend; } catch {} render(true); }
     else if (a === 'pl-move') { APL.open = APL.open === d.m ? '' : d.m; await plRefresh(); }
     else if (a === 'pl-go') { const fr = document.getElementById('plDrive'), gp = document.getElementById('plGpu'), fo = document.getElementById('plFree'); b.disabled = true; await plMove(d.m, { driveRoot: fr ? fr.value : '', gpu: gp ? gp.value : 'all', freeOld: !!(fo && fo.checked) }); }
     else if (a === 'pl-do') { const t = ((APL.data || {}).suggestions || []).find((x) => x.id === d.id); if (!t || !t.act) return; const cur = (APL.data.models || []).find((m) => m.model === t.act.model) || {};

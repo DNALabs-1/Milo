@@ -707,5 +707,9 @@
   ],
   "1.48.1": [
     "A computer you add with a code skips what your Milo already knows: your name, language, look and voice come over, so its setup goes straight to this computer’s own steps (folder, brain, permissions, AIs, orb)."
+  ],
+  "1.48.2": [
+    "Setup: the Milo’s brain step no longer gets stuck after a fast scan. The brains to pick from now always show a few seconds after the scan.",
+    "Setup: Milo checks free disk space. Brains that won’t fit are marked “not enough free space”, and if none fit, Milo says how much to free up and lets you carry on without one (add it later in Settings › Local models)."
   ]
 }
