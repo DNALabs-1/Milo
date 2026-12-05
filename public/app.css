@@ -1560,3 +1560,22 @@ html.classic #guidex .gcard{background:var(--bg)}
 @media (prefers-reduced-motion:reduce){.bsbar i::before,.bsbar::after,.bsbar.full i{animation:none}}
 
 .orbhelp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--ink) 10%,transparent)}.orbhelp .btn2 svg{width:15px;height:15px;vertical-align:-3px;margin-right:4px}
+.su-why{margin-right:4px;max-width:340px;text-align:right}
+
+.miniav{display:inline-flex;align-items:center;justify-content:center;flex:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+.miniav.emo{border-radius:12px;background:color-mix(in srgb,var(--a) 12%,transparent);filter:none}
+.minicols{display:inline-grid;grid-template-columns:repeat(5,18px);gap:5px}
+.minicol{width:18px;height:18px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.minicol.on{border-color:var(--ink);transform:scale(1.12)}
+.ctxorb{margin-left:10px;flex:none;color:var(--a)}
+
+/* Studio workflows */
+.flowgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.flowcard{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);background:color-mix(in srgb,var(--ink) 3%,transparent);text-decoration:none;color:var(--ink);transition:border-color .15s,transform .15s}
+.flowcard:hover{border-color:color-mix(in srgb,var(--a) 50%,transparent);transform:translateY(-1px)}
+.flowmini{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;color:var(--mut)}
+.flowmini i{font-style:normal;padding:2px 7px;border-radius:99px;background:color-mix(in srgb,var(--a) 8%,transparent)}.flowmini em{font-style:normal;opacity:.5}
+.flowboard{display:flex;gap:8px;align-items:stretch;overflow-x:auto;padding:6px 2px 12px;background-image:radial-gradient(color-mix(in srgb,var(--ink) 10%,transparent) 1px,transparent 1px);background-size:18px 18px;border-radius:14px}
+.flowstep{flex:0 0 240px;width:240px;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:14px;background:var(--panel,#0e171b);border:1px solid color-mix(in srgb,var(--a) 22%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.flowstep .lb{margin-top:4px}.flowstep .inp.sm{width:100%;min-width:0;height:32px;font-size:12.5px;padding:0 8px}
+.flowarrow{align-self:center;color:var(--a);font-size:20px;opacity:.7;flex:none}

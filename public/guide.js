@@ -36,7 +36,7 @@
     ] },
     project: { title: 'Make a project', steps: [
       { route: 'projects/new', sel: 'form[data-form="new-project"] input[name="name"]', act: 'type', say: 'Give the project a name, like “Online store” or “Wedding plan”.' },
-      { sel: 'form[data-form="new-project"] select[name="parent"]', act: 'look', say: 'This is the folder it goes in. The Milo folder is fine.' },
+      { sel: 'form[data-form="new-project"] select[name="reach"]', act: 'look', say: 'Optional: if you work on more than one computer, pick GitHub or Google Drive here so you can open it anywhere. It’s saved in your Milo folder either way.' },
       { sel: 'form[data-form="new-project"] button.btn', act: 'click', say: 'Press Create project. You land on its board, where each card is a step done by an AI.' },
       { sel: ['#wf', '.phero'], act: 'look', say: 'This is your project. Add steps on the board, pick an AI for each, and press Run. Ask me about any part of it.' }
     ] },

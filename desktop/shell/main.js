@@ -207,6 +207,8 @@ const activeWC = () => active && !active.view.webContents.isDestroyed() ? active
 function reloadAll() { for (const t of tabs) try { t.view.webContents.reload(); } catch {} }
 ipcMain.handle('desk:zoom', (_e, d) => { zoom(d > 0 ? 1 : d < 0 ? -1 : 0); return ZOOM; });
 // New tabs only once setup has been finished (before that, a new tab would skip straight past setup).
+// A folder you pick yourself in the computer's own window (for a Mini's files, and the like).
+ipcMain.handle('desk:pick-folder', async () => { try { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] }); return r.canceled ? '' : (r.filePaths[0] || ''); } catch { return ''; } });
 ipcMain.on('desk:setup', (_e, on) => { on = !!on; if (on === SETUP) return; SETUP = on; paintStrip(); });
 ipcMain.on('tab:new', (_e, hash) => SETUP && newTab(typeof hash === 'string' && hash.startsWith('#/') ? hash : '#/home'));
 ipcMain.on('tab:select', (_e, id) => selectTab(Number(id)));

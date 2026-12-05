@@ -18,11 +18,11 @@ const T = { tabs: [], cur: '', last: '', side: null };
 const tid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const plain = (m) => ({ role: m.role, text: m.text, go: m.go || '' });
 function loadTabs() {
-  try { const j = JSON.parse(localStorage.getItem('orbTabs') || 'null'); if (j && Array.isArray(j.tabs)) { T.tabs = j.tabs.slice(0, MAX_TABS).map((t) => ({ id: t.id || tid(), msgs: (t.msgs || []).filter((m) => m && m.text).slice(-40).map(plain), chatId: t.chatId || '', at: t.at || Date.now(), fresh: !!t.fresh })); T.cur = j.cur; } } catch {}
+  try { const j = JSON.parse(localStorage.getItem('orbTabs') || 'null'); if (j && Array.isArray(j.tabs)) { T.tabs = j.tabs.slice(0, MAX_TABS + 1).map((t) => ({ id: t.id || tid(), msgs: (t.msgs || []).filter((m) => m && m.text).slice(-40).map(plain), chatId: t.chatId || '', at: t.at || Date.now(), fresh: !!t.fresh, topic: t.topic || '', sys: !!t.sys })); T.cur = j.cur; } } catch {}
   if (!T.tabs.length) T.tabs = [{ id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: false }];
   if (!T.tabs.some((t) => t.id === T.cur)) T.cur = T.tabs[0].id;
 }
-function saveTabs() { try { localStorage.setItem('orbTabs', JSON.stringify({ cur: chatTab().id, tabs: T.tabs.map((t) => ({ id: t.id, chatId: t.chatId, at: t.at, fresh: t.fresh, msgs: t.msgs.slice(-40).map(plain) })) })); } catch {} }
+function saveTabs() { try { localStorage.setItem('orbTabs', JSON.stringify({ cur: chatTab().id, tabs: T.tabs.map((t) => ({ id: t.id, chatId: t.chatId, at: t.at, fresh: t.fresh, topic: t.topic || '', sys: !!t.sys, msgs: t.msgs.slice(-40).map(plain) })) })); } catch {} }
 function chatTab() { return T.tabs.find((t) => t.id === (T.cur === 'side' ? T.last : T.cur)) || T.tabs[0]; } // where your own messages go
 function viewTab() { return T.cur === 'side' && T.side ? T.side : chatTab(); } // what's on screen
 function sideTab() { if (!T.side) T.side = { id: 'side', msgs: [], unread: 0, guide: null }; return T.side; }
@@ -31,21 +31,22 @@ function switchTab(id) {
   else { if (T.cur === 'side' && T.side && !T.side.guide && !T.side.help && !S.sg) T.side = null; T.cur = id; S.sugg = null; } // read the news, back to your chat: the news tab goes away
   saveTabs(); draw(); setTimeout(() => $('q').focus(), 30);
 }
-function newChat() { if (T.tabs.length >= MAX_TABS) return; const t = { id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: true }; T.tabs.push(t); switchTab(t.id); }
+const userTabs = () => T.tabs.filter((t) => !t.sys).length;
+function newChat() { if (userTabs() >= MAX_TABS) return; const t = { id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: true }; T.tabs.push(t); switchTab(t.id); }
 function closeTab(id) {
   T.tabs = T.tabs.filter((t) => t.id !== id); if (!T.tabs.length) T.tabs.push({ id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: true });
   if (T.cur === id || (T.cur === 'side' && T.last === id)) T.cur = T.tabs[T.tabs.length - 1].id;
   saveTabs(); draw();
 }
 function closeSide() { if (S.sg) { S.sg = null; S.pointing = false; window.orb.pointDone && window.orb.pointDone(); } if (T.side && T.side.guide) window.orb.api('POST', '/api/orb/guide/ctl', { do: 'stop' }).catch(() => {}); T.side = null; if (T.cur === 'side') T.cur = chatTab().id; saveTabs(); draw(); }
-function tabName(t, i) { const q = (t.msgs.find((m) => m.role === 'you') || {}).text; return q ? (q.length > 16 ? q.slice(0, 15) + '…' : q) : 'Chat ' + (i + 1); }
+function tabName(t, i) { const q = (t.msgs.find((m) => m.role === 'you') || {}).text; return t.topic && !q ? 'About: ' + t.topic : q ? (q.length > 16 ? q.slice(0, 15) + '…' : q) : 'Chat ' + (i + 1); }
 function drawTabs() {
   const box = $('tabs'); if (!box) return; box.innerHTML = ''; const v = viewTab();
   const mk = (cls, label, title, onclick, onx) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tab ' + cls; b.title = title; const l = document.createElement('span'); l.textContent = label; b.appendChild(l); b.onclick = onclick;
     if (onx) { const x = document.createElement('i'); x.className = 'tx'; x.textContent = '×'; x.title = 'Close'; x.onclick = (e) => { e.stopPropagation(); onx(); }; b.appendChild(x); } box.appendChild(b); return b; };
   T.tabs.forEach((t, i) => mk((v === t ? 'on' : '') + (S.pending && S.pendTab === t.id ? ' busy' : ''), tabName(t, i), 'Your chat ' + (i + 1) + (T.tabs.length > 1 ? ' (× closes it here; it stays in Milo › Chats)' : ''), () => switchTab(t.id), T.tabs.length > 1 ? () => closeTab(t.id) : null));
   if (T.side) mk('side' + (v === T.side ? ' on' : '') + (T.side.unread ? ' new' : ''), T.side.guide ? (T.side.guide.title || 'Walkthrough') : T.side.help ? 'Help: ' + T.side.help.goal : 'News' + (T.side.unread ? ' · ' + T.side.unread : ''), T.side.guide ? 'The walkthrough you’re doing. It closes by itself when it ends.' : 'Notifications. This tab goes away once you’ve read it.', () => switchTab('side'), closeSide);
-  if (T.tabs.length < MAX_TABS) { const p = document.createElement('button'); p.type = 'button'; p.className = 'tabplus'; p.textContent = '+'; p.title = 'New chat (up to ' + MAX_TABS + ')'; p.setAttribute('aria-label', 'New chat'); p.onclick = newChat; box.appendChild(p); }
+  if (userTabs() < MAX_TABS) { const p = document.createElement('button'); p.type = 'button'; p.className = 'tabplus'; p.textContent = '+'; p.title = 'New chat (up to ' + MAX_TABS + ')'; p.setAttribute('aria-label', 'New chat'); p.onclick = newChat; box.appendChild(p); }
 }
 loadTabs();
 
@@ -114,7 +115,7 @@ async function speak(text) {
 // ---- asking ----
 async function ask(question, images, mode, seconds) {
   const t = chatTab(); S.pendTab = t.id; set('thinking'); S.pending = true; draw();
-  try { await window.orb.api('POST', '/api/look', { question, images: images || [], mode: mode || 'look', seconds: seconds || 0, chatId: t.chatId || '', fresh: !t.chatId && !!t.fresh }); }
+  try { await window.orb.api('POST', '/api/look', { question, images: images || [], mode: mode || 'look', seconds: seconds || 0, chatId: t.chatId || '', fresh: !t.chatId && !!t.fresh, topic: t.topic || '' }); }
   catch (e) { S.pending = false; add('milo', e.message); set('idle'); }
 }
 // ---- "Where do I click?": looks at your screen and points at the next thing, step by step ----
@@ -202,6 +203,11 @@ window.orb.on('event', ({ type, data }) => {
   else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
   else if (type === 'relay-setup' && data) { if (data.error) { buzz('problem'); pop(data.error); } else if (data.done) { buzz('done'); pop('Your own relay is ready. Milo restarts now; then pair your phone again in Settings › Phone.'); speak('Your own relay is ready.'); } else if (data.step && data.step !== S.relayStep) { S.relayStep = data.step; add('milo', data.step); } }
   else if (type === 'orb-point') S.pointing = true;
+  else if (type === 'orb-about' && data && data.feature) { // "Talk to the orb about this" on a page in Milo: a chat about that feature
+    const f = data.feature; let t = T.tabs.find((x) => x.topic === f && !x.msgs.some((m) => m.role === 'you'));
+    if (!t) { const full = userTabs() >= MAX_TABS; if (full) T.tabs = T.tabs.filter((x) => !x.sys); t = { id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: true, topic: f, sys: full }; T.tabs.push(t);
+      t.msgs.push({ role: 'milo', text: `What about ${f} did you want to know? Or do you have an idea you want to make with it? Tell me what you’re after and I’ll suggest how to do it.` }); }
+    switchTab(t.id); seen(); open(true); }
   else if (type === 'orb-help' && data && data.goal) { // a chat handed this job to the orb: it offers to walk you through it on the website
     if (S.sg) sgStop(); const sd = sideTab(); sd.help = { goal: data.goal, url: data.url || '', notes: data.notes || '' }; sd.msgs = sd.msgs.filter((m) => !m.sgm && !m.hb);
     sd.msgs.push({ role: 'milo', text: `Let’s do it: ${data.goal}.\n${data.url ? 'Open the page, then press Start. ' : 'Open the website you’re setting this up on, then press Start. '}I’ll point at each thing to press, one step at a time. Click me any time to make me rest.`, hb: true });

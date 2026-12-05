@@ -59,6 +59,7 @@ import * as transfer from './lib/transfer.js';
 import * as integrity from './lib/integrity.js';
 import * as ai from './lib/ai.js';
 import * as memory from './lib/memory.js';
+import * as studioflows from './lib/studioflows.js';
 import * as minis from './lib/minis.js';
 import * as studio from './lib/studio.js';
 import * as watchers from './lib/watchers.js';
@@ -719,6 +720,9 @@ async function api(req, res, url, user, token, preBody) {
     const x = Math.round(+b.x), y = Math.round(+b.y); if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(res, 'Where?');
     events.emit(user.id, 'orb-point', { x, y, w: Math.max(0, Math.round(+b.w || 0)), h: Math.max(0, Math.round(+b.h || 0)), label: String(b.label || '').slice(0, 80) }); return ok(res, { orb: !!buddy.status().connected });
   }
+  if (p === '/api/studio/flows' && m === 'GET') return ok(res, studioflows.list(user.id));
+  if (p === '/api/studio/flows' && m === 'POST') { r = studioflows.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/orb/about' && m === 'POST') { events.emit(user.id, 'orb-about', { feature: String(b.feature || '').replace(/\s+/g, ' ').trim().slice(0, 60) }); return ok(res, { orb: !!buddy.status().connected }); } // "Talk to the orb about this" on any page
   if (p === '/api/orb/help' && m === 'POST') { // "Have the orb walk me through it": a job on another website, handed from a chat to the desktop orb
     const url = /^https?:\/\//i.test(String(b.url || '')) ? String(b.url).slice(0, 1000) : '';
     events.emit(user.id, 'orb-help', { goal: String(b.goal || '').replace(/\s+/g, ' ').trim().slice(0, 300), url, notes: String(b.notes || '').slice(0, 3000) }); return ok(res, { orb: !!buddy.status().connected });

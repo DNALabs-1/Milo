@@ -26,7 +26,8 @@ contextBridge.exposeInMainWorld('miloDesktop', {
   webEngine: (k) => ipcRenderer.send('web:engine', String(k || '')),
   webClip: () => ipcRenderer.invoke('desk:clip'),
   relaunch: () => ipcRenderer.send('desk:relaunch'),
-  setupDone: (on) => ipcRenderer.send('desk:setup', !!on)
+  setupDone: (on) => ipcRenderer.send('desk:setup', !!on),
+  pickFolder: () => ipcRenderer.invoke('desk:pick-folder')
 });
 ipcRenderer.on('desk:event', (_e, m) => { try { window.dispatchEvent(new CustomEvent('milo-desk', { detail: { type: String((m || {}).type || '') } })); } catch {} });
 window.addEventListener('DOMContentLoaded', () => {

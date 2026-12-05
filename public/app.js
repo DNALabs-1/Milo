@@ -525,6 +525,28 @@ const charPref = () => ((S.user || {}).prefs || {}).orbChar || { id: 'orb' };
 const ASK_SUGG = ['Write a friendly follow-up email to a customer who went quiet', 'Explain how compound interest works with a simple example', 'Plan my week: I have 3 big tasks and 2 meetings', 'Give me 10 name ideas for a small business', 'Turn these notes into a clear to-do list', 'What should I ask a contractor before hiring them?', 'Summarize the pros and cons of leasing vs buying a truck', 'Draft a short social post announcing a new service', 'Help me write a polite reply to a late invoice', 'Brainstorm 5 ways to get more customer reviews', 'Make a packing list for a 3-day work trip', 'Explain what an API key is, simply', 'Rewrite this so it sounds more professional', 'Give me a simple budget template for a small project', 'What are good questions for a first sales call?', 'Help me set up a weekly routine for my business', 'Write a job post for a part-time helper', 'Compare three ways to back up my computer'];
 // An answer that walks you through something on another website (GitHub, Google Cloud Console, getting an API key…):
 // one press hands it to the desktop orb, which opens the page and points at each thing to click.
+// "Reach it from other computers": GitHub (a new private repo, or one you have) or Google Drive.
+async function reachGitNew(pid, name) {
+  const g = await api(`/api/projects/${pid}/git`); const tl = g.tools || {};
+  if (!tl.gh || !tl.ghUser) throw new Error('Sign in to GitHub first (Settings › Connectors).');
+  await api(`/api/projects/${pid}/git/link`, { method: 'POST', body: { repo: `${tl.ghUser}/${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'milo-project'}`, create: true } });
+  toast('Made a private GitHub repo for it.');
+}
+async function reachHtml(p) {
+  let g = null, sy = null; try { [g, sy] = await Promise.all([api(`/api/projects/${p.id}/git`).catch(() => null), api('/api/sync').catch(() => null)]); } catch {}
+  const st = (g && g.status) || {}; const tl = (g && g.tools) || {};
+  const repo = st.repo && st.remote ? st.remote.replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '') : '';
+  const drive = !!(p.sync && p.sync.on);
+  const where = [repo && `GitHub (${h(repo)})`, drive && 'Google Drive'].filter(Boolean);
+  const opt = (k, title, sub, on, act) => `<div class="su-tile${on ? ' on' : ''}"><b>${title}</b><span class="muted small">${sub}</span><span class="su-tact">${on ? '<span class="tag okc">✓ ON</span>' : act}</span></div>`;
+  return `<section class="pn col" style="gap:10px"><div class="spread"><span><span class="lb okc">REACH IT FROM OTHER COMPUTERS</span><br><span class="muted small">${where.length ? 'Reachable from: ' + where.join(' and ') + '.' : 'Right now it’s only on this computer. Pick one if you also work on it at the office or at home.'}</span></span></div>
+    <div class="su-tiles">
+      ${opt('ghn', 'New GitHub repo', 'A new private repo, made for you', !!repo, tl.gh && tl.ghUser ? `<button class="btn2 sm" data-act="reach-gh-new" data-id="${p.id}" data-n="${h(p.name)}">Make it</button>` : '<a class="btn2 sm" href="#/settings/connectors" style="text-decoration:none;display:inline-flex;align-items:center">Sign in to GitHub</a>')}
+      ${opt('gh', 'GitHub repo you have', 'Link one you already made', !!repo, `<a class="btn2 sm" href="#/project/${p.id}/github" style="text-decoration:none;display:inline-flex;align-items:center">Link it</a>`)}
+      ${opt('dr', 'Google Drive', 'Saved to your Drive after every step', drive, sy && sy.root ? `<button class="btn2 sm" data-act="sync-proj" data-id="${p.id}" data-v="1">Turn on</button>` : '<a class="btn2 sm" href="#/settings/sync" style="text-decoration:none;display:inline-flex;align-items:center">Set up Drive</a>')}
+      ${opt('drx', 'A different Drive folder', 'Use another Drive folder for your projects', false, '<a class="btn2 sm" href="#/settings/sync" style="text-decoration:none;display:inline-flex;align-items:center">Pick folder</a>')}
+    </div><span class="muted small">GitHub is best for code (apps, sites, games). Drive is best for everything else (documents, images, research). The project memory goes along either way.</span></section>`;
+}
 function orbHelpBtn(chat, m) {
   if (REMOTE || !window.miloDesktop || m.error || m.role === 'you') return '';
   const ai = chat.messages.filter((x) => x.role !== 'you' && !x.pending); if (ai[ai.length - 1] !== m) return ''; // only the newest answer
@@ -591,7 +613,7 @@ function ctxHtml(view) {
       <button type="button" class="ctxproj" data-act="tt-from-project" data-id="${c.id}" title="Start a Think Tank session about this project">${svg(ICON.thinktank)}<span>Think Tank session</span></button></span>`;
   const PDESC = { home: 'Your base: what needs you, what’s running, and a box to ask anything.', chats: 'Talk to any of your AIs. Every chat is saved here.', projects: 'A folder on your computer with a board of steps, each done by an AI.', automations: 'A small team of AIs that does a job on its own: on a schedule, when a file arrives, or when you press Run.', pods: 'Describe a tool, game or dashboard, and an AI builds it to run right here.', cowork: 'Share projects, automations and Pods with people you work with.', brains: 'Libraries on your computer that your AIs can search: notes, files, sites, manuals.', minis: 'Little Milos for one job each, with their own instructions and files. They can run on a schedule.', studio: 'Bigger jobs: deep research, hand-off tasks, photo and video tools, meeting notes and more.', thinktank: 'Send an idea to several AIs at once; get where they agree, where they differ, and a plan.', workers: 'What every AI is doing right now, and everything it did.', run: 'One AI job, step by step.', reports: 'Finished work from your projects and automations.', usage: 'Which AI did the work, how much of each plan you’ve used, and time per project.', hardware: 'How hard this computer is working, and which of Milo’s own AIs are using it.', playbook: 'Which AI Milo picks for each kind of job, how each one is doing, and your connectors.', suggestions: 'Problems with a plain fix, and a place to send ideas.', settings: 'Everything about how Milo works for you. Changes save as you make them.', talk: 'Talk out loud with Milo, back and forth.', migrate: 'Move projects in from ChatGPT, Claude, Gemini or this computer.', help: 'How to use Milo.' };
   const nm = view === 'settings' ? 'Settings' : view === 'tab' ? ((S.boards || []).find((b) => b.id === route()[1]) || {}).name || 'Board' : NAV_NAMES[view] || h(sysName());
-  return `<span class="ctx"><span class="ctxico">${view === 'minis' ? orb(18, 'mini', true) : svg(ICON[view === 'project' ? 'projects' : view === 'run' ? 'workers' : view === 'tool' ? 'pods' : view] || ICON.home)}</span><b class="ctxname">${h(nm)}</b>${PDESC[view] ? `<span class="ctxdesc" title="${h(PDESC[view])}">${h(PDESC[view])}</span>` : ''}${c && c.sub ? `<span class="ctxsl">/</span><span class="ctxsub">${h(c.sub)}</span>` : ''}</span>`;
+  return `<span class="ctx"><span class="ctxico">${view === 'minis' ? orb(18, 'mini', true) : svg(ICON[view === 'project' ? 'projects' : view === 'run' ? 'workers' : view === 'tool' ? 'pods' : view] || ICON.home)}</span><b class="ctxname">${h(nm)}</b>${PDESC[view] ? `<span class="ctxdesc" title="${h(PDESC[view])}">${h(PDESC[view])}</span>` : ''}${c && c.sub ? `<span class="ctxsl">/</span><span class="ctxsub">${h(c.sub)}</span>` : ''}${view !== 'home' && view !== 'settings' && !REMOTE ? `<button type="button" class="ctxproj ctxorb" data-act="orb-about" data-v="${h(nm)}" title="Ask the orb about ${h(nm)}: how it works, or how to do your idea with it">${svg(ICON.orb || 'M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0')}<span>Talk to the orb about this</span></button>` : ''}</span>`;
 }
 function shell(view, inner) {
   const cur = view === 'tool' ? 'pods' : view === 'project' ? ((SB.projects.find((x) => x.id === route()[1]) || {}).kind === 'automation' ? 'automations' : 'projects') : view === 'run' ? 'workers' : view;
@@ -748,6 +770,18 @@ function suFrame(key, title, sub, body, foot) {
     <main class="su-main"><div class="su-head"><span class="lb okc">STEP ${i + 1} OF ${keys.length}</span><h1 class="h1">${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}${guideBtn('setup-' + key) ? `<div style="margin-top:12px">${guideBtn('setup-' + key)}</div>` : ''}</div>
     <div class="su-body col">${body}</div><div class="su-foot">${foot}</div></main></div>`;
 }
+// First time through setup, steps 1-4 have to be done before Continue works (the rest can be skipped by pressing
+// Continue). Someone who has finished setup before can move around freely.
+function suFirstTime() { return !(S.user && S.user.onboarded && (S.user.setup || {}).finished); }
+function suNeed(key) {
+  if (!suFirstTime()) return '';
+  if (key === 'welcome') { const v = (document.querySelector('[data-ob=name]') || {}).value; return String(v == null ? (S.ob && S.ob.name) || '' : v).trim() ? '' : 'Type your name first.'; }
+  if (key === 'home') { const v = (document.querySelector('[data-ob=home]') || {}).value; return S.ob && S.ob.makeHome && String(v == null ? S.ob.home || '' : v).trim() ? '' : 'Milo needs its folder: tick “Make a Milo folder”.'; }
+  if (key === 'brain') return ST.ready || ST.job ? '' : 'Pick a brain and press its button first (it downloads in the background).';
+  if (key === 'perms') return S.cache.webPerm && S.cache.webPerm !== 'off' ? '' : 'Pick “Ask me” or “On” for Internet first.';
+  return '';
+}
+function suGate() { const b = document.querySelector('.su-foot [data-act=su-next], .su-foot [data-act=ob-next]'); if (!b) return; const k = (document.querySelector('.su-foot') || {}).dataset ? document.querySelector('.su-foot').dataset.k : ''; const why = suNeed(k); b.disabled = !!why; b.title = why; let n = document.getElementById('suWhy'); if (why) { if (!n) { n = document.createElement('span'); n.id = 'suWhy'; n.className = 'muted small su-why'; b.parentNode.insertBefore(n, b); } n.textContent = why; } else if (n) n.remove(); }
 const suFoot = (back, skip, next, nextLabel) => `${back ? `<button class="btn2" data-act="${back}">Back</button>` : '<span></span>'}<span class="grow"></span>${skip ? `<button class="btn2 su-skip" data-act="${skip}">Not now</button>` : ''}<button class="btn" data-act="${next}">${nextLabel || 'Continue'}</button>`;
 
 async function deskPermsHtml() {
@@ -759,13 +793,13 @@ async function deskPermsHtml() {
   const row = (title, why, granted, btns) => `<div class="su-perm${granted ? ' on' : ''}"><span class="su-pi" aria-hidden="true">${granted ? '✓' : ''}</span><span class="su-pt"><b>${title}</b><span class="muted small">${why}</span></span><span class="su-pb">${granted ? '<span class="tag okc">ON</span>' : btns}</span></div>`;
   const real = S.cache.micReal; if (real === 'ok') mic = 'granted'; else if (real === 'blocked') mic = 'denied';
   let vo = null; if (!REMOTE) { try { vo = await api('/api/voice'); } catch {} }
-  let pr = null; try { pr = await api('/api/perms'); } catch {}
+  let pr = null; try { pr = await api('/api/perms'); } catch {} if (pr) S.cache.webPerm = pr.perms.web;
   const win = st ? st.platform === 'win32' : /Win/i.test(navigator.platform || navigator.userAgent);
   const vj = VO.job;
   const rows = [
     row('Microphone', 'So you can talk to Milo. It only listens when you press the mic or say “Hey Milo”.' + (mic === 'denied' ? `<br><span class="small" style="color:var(--amber)">Your computer is blocking it. ${win ? 'In the window that opens, turn on <b>Microphone access</b> and <b>Let desktop apps access your microphone</b>.' : mac ? 'In the window that opens, switch <b>Milo</b> on.' : 'Allow the microphone for this page (lock icon by the address).'} Then come back and press Allow again.</span>` : ''), on(mic) && real === 'ok', `${mic === 'denied' && D && st.panes.includes('mic') ? '<button class="btn2 sm" data-act="dp-pane" data-v="mic">Open computer settings</button>' : ''}<button class="btn sm" data-act="dp-mic">Allow</button>`),
     ...(vo ? [row('Milo’s voice and ears', 'A natural voice (with different voices and speeds to pick from) and the ears that understand you in this app. Free, about 100 MB, stays on this computer.' + (vj && !vj.done ? `<br><span class="small okc">${h(vj.msg || 'Getting it…')}</span>` : vj && vj.error ? `<br><span class="small" style="color:var(--amber)">${h(vj.msg)}</span>` : ''), vo.installed && !(vj && vj.error), vj && !vj.done ? '<span class="small muted">Downloading…</span>' : `<button class="btn sm" data-act="voice-install">${vj && vj.error ? 'Try again' : 'Get it'}</button>`)] : []),
-    ...(pr ? [`<div class="su-perm${pr.perms.web !== 'off' ? ' on' : ''}" style="flex-wrap:wrap"><span class="su-pi" aria-hidden="true">${pr.perms.web !== 'off' ? '✓' : ''}</span><span class="su-pt"><b>Internet for Milo’s own AI</b><span class="muted small">Lets Milo’s own AI (and API-key AIs) search the web and read public pages, so it can answer about today. It never signs in or fills in forms. Claude Code, Codex and Gemini use their own web settings.</span></span><span class="su-pb" style="gap:6px;flex-wrap:wrap">${[['on', 'Always'], ['ask', 'Ask me'], ['off', 'Off']].map(([v, l]) => `<button class="${pr.perms.web === v ? 'btn' : 'btn2'} sm" data-act="perm-web" data-v="${v}" aria-pressed="${pr.perms.web === v}">${l}</button>`).join('')}</span></div>`] : []),
+    ...(pr ? [`<div class="su-perm${pr.perms.web !== 'off' ? ' on' : ''}" style="flex-wrap:wrap"><span class="su-pi" aria-hidden="true">${pr.perms.web !== 'off' ? '✓' : ''}</span><span class="su-pt"><b>Internet for Milo’s own AI</b><span class="muted small">Lets Milo’s own AI (and API-key AIs) search the web and read public pages, so it can answer about today. It never signs in or fills in forms. Claude Code, Codex and Gemini use their own web settings.</span></span><span class="su-pb" style="gap:6px;flex-wrap:wrap">${[['on', 'Always'], ['ask', 'Ask me'], ['off', 'Off']].filter(([v]) => v !== 'off' || !(suFirstTime() && /^#\/setup/.test(location.hash)) || pr.perms.web === 'off').map(([v, l]) => `<button class="${pr.perms.web === v ? 'btn' : 'btn2'} sm" data-act="perm-web" data-v="${v}" aria-pressed="${pr.perms.web === v}">${l}</button>`).join('')}</span></div>`] : []),
     row('Notifications', 'So Milo can tell you when a job finishes or something needs you.', on(notif), notif === 'denied' ? (D && st.panes.includes('notifications') ? '<button class="btn2 sm" data-act="dp-pane" data-v="notifications">Open settings</button>' : '<span class="small muted">Turned off for Milo. Turn it on in your computer’s settings.</span>') : '<button class="btn sm" data-act="dp-notify">Allow</button>'),
   ];
   if (D && mac) {
@@ -954,7 +988,7 @@ function brainScanStart() {
   const tick = () => { if (ST.bs !== B || route()[1] !== 'brain') return; brainScanPaint(); setTimeout(tick, 500); }; setTimeout(tick, 300);
 }
 function brainScanPaint() {
-  const B = ST.bs; if (!B) return; const hw = B.hw || {}; const set = (k, v, sub) => { const el = document.getElementById('bs-' + k); if (!el) return; el.querySelector('.bsv').textContent = v; el.querySelector('.bss').textContent = sub; el.classList.add('done'); };
+  suGate(); const B = ST.bs; if (!B) return; const hw = B.hw || {}; const set = (k, v, sub) => { const el = document.getElementById('bs-' + k); if (!el) return; el.querySelector('.bsv').textContent = v; el.querySelector('.bss').textContent = sub; el.classList.add('done'); };
   const el = (Date.now() - B.t0) / 1000;
   if (B.hw && !hw.gpu && el > 0.8) set('gpu', 'Built-in graphics', 'No separate graphics card');
   if (hw.gpu && el > 0.8) set('gpu', hw.gpu.name || 'Graphics', hw.gpu.totalGB ? `${hw.gpu.totalGB} GB graphics memory` : hw.gpu.vramGB ? `${hw.gpu.vramGB} GB graphics memory` : hw.gpu.shared ? 'Shares the computer’s memory' : 'Found');
@@ -1093,14 +1127,14 @@ async function renderSetup(key) {
     try {
       if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
       if (key !== 'ai') S.suFound = '';
-      body = key === 'brain' ? await suBrainHtml() : key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : key === 'look' ? (await vSettings('look', true)) + String(await vSettings('orb', true)).split('<section class="pn col" style="gap:12px"><span class="lb">MAKE YOUR OWN')[0] : await vSettings(SU_INFO[key][2], true);
+      body = key === 'brain' ? await suBrainHtml() : key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : key === 'look' ? (await vSettings('look', true)) + String(await vSettings('orb', true)).split('<section class="pn col" style="gap:14px"><span class="lb">NOTIFICATION SOUND')[0] : await vSettings(SU_INFO[key][2], true);
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     // Setup is required; only the steps that need another account (Accounts, Your phone) can wait
     foot = suFoot(prev ? 'su-back' : '', ['accounts', 'phone'].includes(key) ? 'su-skip' : '', 'su-next');
   }
   const scroll = document.querySelector('.su-main') ? document.querySelector('.su-main').scrollTop : 0;
   $app.innerHTML = suFrame(key, h(title), h(sub), body, foot);
-  $app.querySelector('.su-foot').dataset.k = key;
+  $app.querySelector('.su-foot').dataset.k = key; suGate();
   const m = document.querySelector('.su-main'); if (m && S.suKey === key) m.scrollTop = scroll;
   // (the orb stays quiet on its own; it only talks you through a step when you press “Let the orb walk you through it”)
   S.suKey = key;
@@ -1120,14 +1154,15 @@ function renderOnboarding() {
   if (!OBL) langSelect('langSel', userLang()).then((x) => { OBL = x; if (S.ob && S.ob.step === 0) renderOnboarding(); });
   const o = S.ob;
   const titles = ['Welcome to ' + sysName(), 'Your Milo folder'];
-  const subs = ['Let’s get you set up. It takes about two minutes, and you can skip anything.', 'One folder where everything Milo makes is saved. Milo can only touch folders you give it.'];
+  const subs = ['Let’s get you set up. It takes a few minutes: the first four steps are needed, the rest you can skip.', 'One folder where everything Milo makes is saved. Milo can only touch folders you give it.'];
   let body = '';
   if (o.step === 0) body = `<div class="su-simple"><div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp su-big" data-ob="name" value="${h(o.name)}" placeholder="Your first name" autofocus></div>
     <div class="field"><label class="lb" for="langSel">LANGUAGE</label>${OBL || ''}</div></div>`;
   if (o.step === 1) body = `<div class="su-simple"><label class="su-choice${o.makeHome ? ' on' : ''}"><input type="checkbox" ${o.makeHome ? 'checked' : ''} data-act="ob-home"><span><b>Make a Milo folder</b> <span class="tag okc">RECOMMENDED</span><br><span class="muted small">Projects, research and anything Milo makes are saved here.</span></span></label>
     ${o.makeHome ? `<div class="field"><label class="lb" for="obh">WHERE</label><input id="obh" class="inp mono" data-ob="home" value="${h(o.home || '')}"></div>` : ''}</div>`;
   const k = SU_OB[o.step];
-  $app.innerHTML = suFrame(k, h(titles[o.step]), h(subs[o.step]), body, suFoot(o.step > 0 ? 'ob-back' : '', 'ob-skip', 'ob-next'));
+  $app.innerHTML = suFrame(k, h(titles[o.step]), h(subs[o.step]), body, suFoot(o.step > 0 ? 'ob-back' : '', '', 'ob-next'));
+  const ft = $app.querySelector('.su-foot'); if (ft) ft.dataset.k = k; suGate();
 }
 
 // ---------- tour ----------
@@ -1231,7 +1266,7 @@ async function vChats(id, sub) {
   if (chat.miniId && !(S.miniList || []).some((m) => m.id === chat.miniId)) { try { S.miniList = (await api('/api/minis')).minis; } catch {} }
   S.ctx = { k: 'chat', id: chat.id, title: chat.title, projectId: chat.projectId };
   const pending = chat.messages.find((m) => m.pending);
-  return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai">${thinkHtml(`${ENG[m.engine] || 'Your AI'} is thinking`, m.at, `<span class="typing" id="typing-${m.runId}"></span>`)}</div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}${orbHelpBtn(chat, m)}</div>`).join('') : `<div class="chatempty"><span class="muted small">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>${suggChips()}</div>`}</div>
+  return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai">${thinkHtml(`${ENG[m.engine] || 'Your AI'} is thinking`, m.at, `<span class="typing" id="typing-${m.runId}"></span>`)}</div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}${m.action && !(S.actDone || {})[m.action.id] ? `<div class="orbhelp"><button class="btn sm" data-act="chat-act" data-id="${h(m.action.id)}">${m.action.confirm ? 'Yes: ' : ''}${h(m.action.label)}</button></div>` : ''}${orbHelpBtn(chat, m)}</div>`).join('') : `<div class="chatempty"><span class="muted small">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>${suggChips()}</div>`}</div>
   ${composerHtml({ form: 'chat-send', id: chat.id, stopRun: pending ? pending.runId || '' : '', plus: true, tt: true, files: S.files, mini: chat.miniId ? (S.miniList || []).find((m) => m.id === chat.miniId) || { name: 'Mini' } : null, placeholder: `Message ${ENG[chat.engine] || chat.engine}`, engines: installed, engine: chat.engine, engChange: 'chat-engine', extraEng: installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`, disabled: !!pending, autofocus: true })}
   <div class="chatfoot"><button class="link small" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="link small" data-act="chat-del" data-id="${chat.id}">Delete chat</button></div></div>`;
 }
@@ -1253,6 +1288,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('input', (e) => {
   const t = e.target; if (!t.matches) return;
+  if (t.matches('[data-ob]')) suGate();
   if (t.matches('textarea.cbin')) { t.style.height = 'auto'; t.style.height = Math.min(260, t.scrollHeight) + 'px'; }
   if (t.id === 'helpQ') { S.helpQ = t.value; clearTimeout(S.hqT); S.hqT = setTimeout(async () => { await render(true); const i = document.getElementById('helpQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
   if (t.dataset && t.dataset.filter) { const q = t.value.trim().toLowerCase(); document.querySelectorAll('.' + t.dataset.filter).forEach((r) => { r.hidden = !!q && !r.dataset.q.includes(q); }); }
@@ -1412,7 +1448,7 @@ async function mgUpload(id, file) {
   } catch (e) { toast(e.message); }
   render(true);
 }
-document.addEventListener('change', (e) => { const f = e.target.closest && e.target.closest('[data-mg-file]'); if (f) mgUpload(f.dataset.mgFile, f.files[0]); });
+document.addEventListener('change', (e) => { if (e.target.id === 'mlc') miniLookPaint(); const f = e.target.closest && e.target.closest('[data-mg-file]'); if (f) mgUpload(f.dataset.mgFile, f.files[0]); });
 document.addEventListener('dragover', (e) => { const z = e.target.closest && e.target.closest('[data-mg-drop]'); if (z) { e.preventDefault(); z.classList.add('over'); } });
 document.addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('[data-mg-drop]'); if (z) z.classList.remove('over'); });
 document.addEventListener('drop', (e) => { const z = e.target.closest && e.target.closest('[data-mg-drop]'); if (!z) return; e.preventDefault(); z.classList.remove('over'); mgUpload(z.dataset.mgDrop, e.dataTransfer.files[0]); });
@@ -1495,11 +1531,12 @@ async function vNewProject() {
   <section class="pn col"><span class="lb okc">START FRESH</span>
   <form data-form="new-project" class="col" style="gap:12px">
   <div class="field"><label class="lb" for="npn">PROJECT NAME</label><input id="npn" name="name" class="inp" placeholder="e.g. City level, Online store, Shop app" required></div>
-  <div class="field"><label class="lb" for="npf">CREATE IT INSIDE</label><select id="npf" name="parent" class="inp">${(S.user.prefs && S.user.prefs.home ? [S.user.prefs.home + (S.meta.platform === 'win32' ? '\\' : '/') + 'Projects'] : []).map((x) => `<option value="${h(x)}">${h(x)} (your Milo folder)</option>`).join('')}${rw.map((f) => `<option value="${h(f.path)}">${h(f.path)}</option>`).join('')}</select></div>
-  <span class="muted small">${h(sysName())} makes a folder with this layout: 00_brief · 01_tasks · 02_handoffs · 03_research · 04_refs · 05_assets · 06_builds · 07_exports · 08_reports, plus CLAUDE.md and AGENTS.md so every engine follows the same rules.</span>
+  ${(S.user.prefs && S.user.prefs.home ? S.user.prefs.home + (S.meta.platform === 'win32' ? '\\' : '/') + 'Projects' : '') ? `<input type="hidden" name="parent" value="${h((S.user.prefs && S.user.prefs.home ? S.user.prefs.home + (S.meta.platform === 'win32' ? '\\' : '/') + 'Projects' : ''))}">` : `<div class="field"><label class="lb" for="npf">CREATE IT INSIDE</label><select id="npf" name="parent" class="inp">${(S.user.prefs && S.user.prefs.home ? [S.user.prefs.home + (S.meta.platform === 'win32' ? '\\' : '/') + 'Projects'] : []).map((x) => `<option value="${h(x)}">${h(x)} (your Milo folder)</option>`).join('')}${rw.map((f) => `<option value="${h(f.path)}">${h(f.path)}</option>`).join('')}</select></div>`}
+  ${(S.user.prefs && S.user.prefs.home) ? `<span class="muted small">It’s saved in your Milo folder, ready for any AI to work on.</span>` : `<span class="muted small">${h(sysName())} makes a folder with this layout: 00_brief · 01_tasks · 02_handoffs · 03_research · 04_refs · 05_assets · 06_builds · 07_exports · 08_reports, plus CLAUDE.md and AGENTS.md so every engine follows the same rules.</span>`}
+  <div class="field"><label class="lb" for="npr">REACH IT FROM OTHER COMPUTERS? (OPTIONAL)</label><select id="npr" name="reach" class="inp"><option value="">No, just this computer for now</option><option value="gh-new">Yes: make a new private GitHub repo for it</option><option value="drive">Yes: keep it in my Google Drive</option><option value="gh">Yes: link a GitHub repo I already have (next screen)</option></select><span class="muted small">How you open it on your office or home computer. You can do this later from the project too.</span></div>
   <div class="err" id="formErr"></div><div><button class="btn">Create project</button></div></form></section>
-  <section class="pn col"><span class="lb">USE A FOLDER YOU ALREADY HAVE</span><span class="muted small">For an existing app or game folder. ${h(sysName())} adds its layout and rules without touching your files, then you can ask an engine to write the project handbook.</span>
-  <form data-form="adopt-project" class="col" style="gap:12px"><div class="field"><label class="lb" for="adp">FOLDER PATH</label><input id="adp" name="path" class="inp mono" placeholder="${h(rw[0].path + sep)}my-app" required></div><div class="err" id="formErr2"></div><div><button class="btn2">Add as project</button></div></form></section>`;
+  <details class="pn col"><summary class="lb" style="cursor:pointer">ALREADY HAVE A FOLDER FOR THIS? (AN APP OR GAME YOU’RE BUILDING)</summary><span class="muted small">For an existing app or game folder. ${h(sysName())} adds its layout and rules without touching your files, then you can ask an engine to write the project handbook.</span>
+  <form data-form="adopt-project" class="col" style="gap:12px"><div class="field"><label class="lb" for="adp">FOLDER PATH</label><input id="adp" name="path" class="inp mono" placeholder="${h(rw[0].path + sep)}my-app" required></div><div class="err" id="formErr2"></div><div><button class="btn2">Add as project</button></div></form></details>`;
 }
 
 const canInstall = () => S.user && S.user.role === 'admin' && !REMOTE;
@@ -1611,8 +1648,9 @@ async function vProject(id, tab) {
     <div class="phero-stats"><span><b>${done}</b>/${p.tasks.length} steps done</span>${live ? `<span class="okc"><b>${live}</b> working</span>` : ''}${asks ? `<span style="color:var(--amber)"><b>${asks}</b> need${asks === 1 ? 's' : ''} you</span>` : ''}</div>
     <div class="phero-act"><button class="btn sm" data-act="cw-share" data-id="${p.id}">${svg(ICON.cowork)} Share</button><button class="btn2 sm" data-act="sm-rename" data-k="project" data-id="${p.id}">Rename</button>${REMOTE ? '' : `<button class="btn2 sm" data-act="open-folder" data-path="${h(p.dir)}">Open folder</button>`}<button class="btn2 sm" data-act="tt-from-project" data-id="${p.id}">${svg(ICON.thinktank)} Think Tank</button><button class="btn-danger" data-act="proj-archive" data-id="${p.id}" title="Remove from ${h(sysName())}">Remove</button></div>
   </section>
-  ${auto ? '' : `<section class="pn col" style="gap:8px"><div class="spread" style="gap:12px;flex-wrap:wrap"><span><span class="lb okc">PROJECT MEMORY</span><br><span class="muted small">00_brief/MEMORY.md: where things stand, how it’s built, decisions, and mistakes with how they were fixed. Every AI reads it before a step and updates it after; Milo adds what finished, what failed and what fixed it. It lives in the project folder, so it goes wherever the project goes (GitHub, Drive).</span></span>${REMOTE ? '' : `<button class="btn2 sm" data-act="open-file" data-path="${h(p.dir + (p.dir.includes('\\') ? '\\00_brief\\MEMORY.md' : '/00_brief/MEMORY.md'))}">Open it</button>`}</div>
+  ${auto || tab !== 'flow' ? '' : `<section class="pn col" style="gap:8px"><div class="spread" style="gap:12px;flex-wrap:wrap"><span><span class="lb okc">PROJECT MEMORY</span><br><span class="muted small">00_brief/MEMORY.md: where things stand, how it’s built, decisions, and mistakes with how they were fixed. Every AI reads it before a step and updates it after; Milo adds what finished, what failed and what fixed it. It lives in the project folder, so it goes wherever the project goes (GitHub, Drive).</span></span>${REMOTE ? '' : `<button class="btn2 sm" data-act="open-file" data-path="${h(p.dir + (p.dir.includes('\\') ? '\\00_brief\\MEMORY.md' : '/00_brief/MEMORY.md'))}">Open it</button>`}</div>
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="small">Out of usage, or want a different AI? Switch every step that isn’t done yet to</span><select class="inp" id="projEng" style="max-width:260px">${engOptions(installed, '')}</select><button class="btn2 sm" data-act="proj-engine" data-id="${p.id}">Switch</button></div><span class="muted small">The new AI reads the project memory, the handoffs and the files, and carries on from where the last one stopped.</span></section>`}
+  ${auto || REMOTE || tab !== 'flow' ? '' : await reachHtml(p)}
   ${auto ? triggerHtml(p) : ''}
   ${teamHtml(p, tm)}
   ${syncBanner(p)}
@@ -2467,14 +2505,41 @@ async function aiPick(name, need, value, label) {
   return `<div class="field" style="flex:1 1 220px"><label class="lb" for="ai-${name}">${label || 'AI'}</label><select id="ai-${name}" name="${name}" class="inp">${`<option value="auto" ${!value || value === 'auto' ? 'selected' : ''}>Best available${best ? ' (' + h(best.name) + ')' : ''}</option>`}${l.map((e) => `<option value="${h(e.id)}" ${value === e.id ? 'selected' : ''}>${h(e.name)}${e.free ? ' · free' : ''}</option>`).join('')}</select></div>`;
 }
 const stTag = (s) => s === 'running' || s === 'building' ? '<span class="tag" style="color:var(--b)">WORKING…</span>' : s === 'failed' ? '<span class="tag" style="color:var(--red)">DIDN’T FINISH</span>' : '<span class="tag okc">DONE</span>';
-const STUDIO = [['powers', 'Superpowers'], ['edit', 'Photo editor'], ['video', 'Video tools'], ['plug', 'Studio connectors'], ['research', 'Deep research'], ['tasks', 'Hand-off tasks'], ['photos', 'Photo finder'], ['meetings', 'Meeting notes'], ['listen', 'Listen'], ['tools', 'Make a tool'], ['watchers', 'Watchers']];
+// ---- Studio › Workflows: creative pipelines, step by step, each with its own tool, AI, effort and checks ----
+async function studioFlowsHtml(key) {
+  const fl = await api('/api/studio/flows'); const T = fl.tools || {};
+  const ready = Object.entries(T).filter(([k, t]) => t.ready && !['any', 'write'].includes(k));
+  const strip = `<section class="pn col" style="gap:8px"><div class="spread"><span class="lb okc">YOUR CREATIVE TOOLS</span><a class="small" href="#/studio/plug">Connect more →</a></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${ready.length ? ready.map(([, t]) => `<span class="tag okc">✓ ${h(t.name)}</span>`).join('') : '<span class="muted small">Only Milo’s own tools so far. Connect Higgsfield, Tripo 3D, Blender, Runway, ElevenLabs or Canva, or add an OpenAI or Google key for images.</span>'}${Object.entries(T).filter(([k, t]) => !t.ready && ['higgsfield', 'tripo', 'blender', 'openai_img'].includes(k)).map(([, t]) => `<a class="tag" href="#/studio/plug" style="text-decoration:none;opacity:.65">+ ${h(t.name)}</a>`).join('')}</div></section>`;
+  if (!key) {
+    const cats = [...new Set(fl.flows.map((f) => f.cat))];
+    return `${strip}<section class="pn col" style="gap:10px"><span class="lb okc">WORKFLOWS</span><span class="muted small">Pick a pipeline, then choose the tool and AI for each step, how hard it should try, and who checks the work. It becomes a project that runs step by step. Simple or as big as you like, and it can feed into another workflow (a character pipeline feeding your game build). Not sure? Press “Talk to the orb about this” at the top and describe what you want to make.</span>
+      ${cats.map((c) => `<span class="lb" style="margin-top:6px">${h(c.toUpperCase())}</span><div class="flowgrid">${fl.flows.filter((f) => f.cat === c).map((f) => `<a class="flowcard" href="#/studio/flows/${f.key}"><b>${h(f.name)}</b><span class="muted small">${h(f.blurb)}</span><span class="flowmini">${f.steps.map((s) => `<i>${h(s.t)}</i>`).join('<em>→</em>')}</span></a>`).join('')}</div>`).join('')}</section>`;
+  }
+  const f = fl.flows.find((x) => x.key === key); if (!f) return '<div class="pn err">That workflow wasn’t found.</div>';
+  const eng = fl.engines || []; const bestE = (eng.find((e) => e.agent) || eng[0] || {}).id || '';
+  const card = (s, i) => `<div class="flowstep"><span class="lb">STEP ${i + 1}</span><b>${h(s.t)}</b><span class="muted small">${h(s.goal.split('. ')[0])}.</span>
+    <label class="lb">TOOL</label><select class="inp sm" name="tool${i}">${s.tools.map((k) => `<option value="${k}">${h((T[k] || {}).name || k)}${T[k] && !T[k].ready ? ' (not connected yet)' : ''}</option>`).join('')}</select>
+    <label class="lb">AI DOING IT</label><select class="inp sm" name="engine${i}">${eng.map((e) => `<option value="${h(e.id)}" ${e.id === bestE ? 'selected' : ''}>${h(e.name)}</option>`).join('') || '<option value="">No AI connected</option>'}</select>
+    <label class="lb">EFFORT</label><select class="inp sm" name="effort${i}">${[['quick', 'Quick'], ['balanced', 'Balanced'], ['best', 'Best (takes longer)']].map(([v, l]) => `<option value="${v}" ${s.effort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="lb">CHECKED BY</label><select class="inp sm" name="audit${i}">${[['', 'Nobody, keep going'], ['ai', 'An AI checks and fixes it'], ['you', 'You check it'], ['both', 'An AI, then you']].map(([v, l]) => `<option value="${v}" ${(s.audit && s.you ? 'both' : s.audit || (s.you ? 'you' : '')) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
+  return `<a href="#/studio/flows" class="btn2 sm" style="display:inline-flex;text-decoration:none;align-self:flex-start">← Workflows</a>${strip}
+  <form data-form="studio-flow" data-k="${h(key)}" class="col" style="gap:12px"><section class="pn col" style="gap:10px"><span class="lb okc">${h(f.name.toUpperCase())}</span><span class="muted small">${h(f.blurb)} Every step’s tool, AI, effort and check can be changed here now, or later on the project’s board.</span>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:1 1 220px"><label class="lb" for="sfn">NAME</label><input id="sfn" name="name" class="inp" value="${h(f.name)}"></div>
+    <div class="field" style="flex:1 1 220px"><label class="lb" for="sfa">ADD IT TO</label><select id="sfa" name="attachTo" class="inp"><option value="">A new project</option>${SB.projects.filter((p) => p.kind !== 'automation').map((p) => `<option value="${p.id}">The end of “${h(p.name)}”</option>`).join('')}</select></div></div>
+    <div class="field"><label class="lb" for="sfb">WHAT YOU WANT (THE BRIEF)</label><textarea id="sfb" name="brief" class="inp" rows="3" placeholder="e.g. A cheerful robot mechanic for my racing game, low-poly, orange and grey, for Unreal Engine 5"></textarea></div></section>
+    <div class="flowboard">${f.steps.map(card).join('<span class="flowarrow" aria-hidden="true">→</span>')}</div>
+    <div class="err" id="formErr"></div><div class="row" style="gap:8px"><button class="btn">Make this workflow</button><span class="muted small">It’s saved in your Milo folder and runs step by step; press Run on the project when you’re ready.</span></div></form>`;
+}
+const STUDIO = [['flows', 'Workflows'], ['powers', 'Superpowers'], ['edit', 'Photo editor'], ['video', 'Video tools'], ['plug', 'Studio connectors'], ['research', 'Deep research'], ['tasks', 'Hand-off tasks'], ['photos', 'Photo finder'], ['meetings', 'Meeting notes'], ['listen', 'Listen'], ['tools', 'Make a tool'], ['watchers', 'Watchers']];
 async function vStudio(tab, id) {
-  if (!tab) tab = 'powers';
+  if (!tab) tab = 'flows';
   const st = await api('/api/studio');
   const pr = await api('/api/projects').catch(() => ({ projects: [] }));
   const projSel = (name, label) => `<div class="field" style="flex:1 1 200px"><label class="lb" for="ps-${name}">${label || 'SAVE TO PROJECT'}</label><select id="ps-${name}" name="${name}" class="inp"><option value="">${label ? 'None' : 'Milo/Research'}</option>${pr.projects.map((p) => `<option value="${p.id}">${h(p.name)}</option>`).join('')}</select></div>`;
   let body = '';
-  if (tab === 'edit') {
+  if (tab === 'flows') { body = await studioFlowsHtml(id); }
+  else if (tab === 'edit') {
     const pw = await api('/api/powers'); const can = pw.powers.find((x) => x.id === 'image');
     const ideas = ['Remove the background', 'Make it look professional for my website', 'Brighter, sharper and more colorful', 'Put it on a clean white background for a product listing', 'Turn it into a bold poster', 'Make it look like a magazine cover'];
     body = `<section class="pn col" style="gap:12px"><span class="lb okc">PHOTO EDITOR</span><span class="muted small">Pick a photo and say what to change. Milo edits it with OpenAI’s or Google’s image AI (your key) and saves the result in Milo/Research/Images. Your original isn’t changed.</span>
@@ -2748,19 +2813,46 @@ addEventListener('message', async (e) => {
 });
 
 // ---------- Milo Minis ----------
+// ---- Mini looks: 10 characters × 10 colours = 100 ways a Mini can look ----
+const MINI_CHARS = [
+  ['Orb', '<circle cx="24" cy="25" r="16" fill="currentColor"/><circle cx="18" cy="19" r="5" fill="#fff" opacity=".45"/>'],
+  ['Robot', '<path d="M24 4v6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="4" r="2.5" fill="currentColor"/><rect x="9" y="11" width="30" height="27" rx="8" fill="currentColor"/><rect x="14" y="18" width="20" height="10" rx="5" fill="#0b1418"/><circle cx="19" cy="23" r="2.4" fill="#fff"/><circle cx="29" cy="23" r="2.4" fill="#fff"/><rect x="18" y="32" width="12" height="2.5" rx="1.2" fill="#0b1418" opacity=".55"/>'],
+  ['Cat', '<path d="M10 14l4-10 8 8h4l8-8 4 10v16a14 12 0 0 1-28 0z" fill="currentColor"/><circle cx="18" cy="25" r="2.6" fill="#0b1418"/><circle cx="30" cy="25" r="2.6" fill="#0b1418"/><path d="M22 31l2 2 2-2" stroke="#0b1418" stroke-width="1.8" fill="none" stroke-linecap="round"/>'],
+  ['Owl', '<ellipse cx="24" cy="27" rx="15" ry="17" fill="currentColor"/><path d="M11 14l5 4M37 14l-5 4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="18" cy="23" r="6" fill="#fff"/><circle cx="30" cy="23" r="6" fill="#fff"/><circle cx="18" cy="23" r="2.8" fill="#0b1418"/><circle cx="30" cy="23" r="2.8" fill="#0b1418"/><path d="M22 29l2 3 2-3z" fill="#FFC64A"/>'],
+  ['Fox', '<path d="M6 8l10 8h16l10-8-2 16-16 18-16-18z" fill="currentColor"/><path d="M14 26l10 16 10-16-10 4z" fill="#fff" opacity=".9"/><circle cx="18" cy="22" r="2.4" fill="#0b1418"/><circle cx="30" cy="22" r="2.4" fill="#0b1418"/><circle cx="24" cy="33" r="2" fill="#0b1418"/>'],
+  ['Ghost', '<path d="M8 40V22a16 16 0 0 1 32 0v18l-5-4-5 4-6-4-6 4-5-4z" fill="currentColor"/><ellipse cx="18" cy="22" rx="2.6" ry="3.4" fill="#0b1418"/><ellipse cx="30" cy="22" rx="2.6" ry="3.4" fill="#0b1418"/>'],
+  ['Star', '<path d="M24 4l5.6 12.4L43 18l-10 9.4L35.6 41 24 34.4 12.4 41 15 27.4 5 18l13.4-1.6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="23" r="2.2" fill="#0b1418"/><circle cx="28" cy="23" r="2.2" fill="#0b1418"/><path d="M21 28q3 2.4 6 0" stroke="#0b1418" stroke-width="1.6" fill="none" stroke-linecap="round"/>'],
+  ['Blob', '<path d="M24 5c8 8 16 15 16 24a16 14 0 0 1-32 0c0-9 8-16 16-24z" fill="currentColor"/><circle cx="19" cy="29" r="2.6" fill="#0b1418"/><circle cx="29" cy="29" r="2.6" fill="#0b1418"/><circle cx="17" cy="21" r="3" fill="#fff" opacity=".4"/>'],
+  ['Bear', '<circle cx="12" cy="13" r="6" fill="currentColor"/><circle cx="36" cy="13" r="6" fill="currentColor"/><circle cx="24" cy="26" r="16" fill="currentColor"/><ellipse cx="24" cy="31" rx="7" ry="5.5" fill="#fff" opacity=".85"/><circle cx="18" cy="23" r="2.4" fill="#0b1418"/><circle cx="30" cy="23" r="2.4" fill="#0b1418"/><ellipse cx="24" cy="29.5" rx="2.4" ry="1.8" fill="#0b1418"/>'],
+  ['Penguin', '<ellipse cx="24" cy="26" rx="14" ry="18" fill="currentColor"/><ellipse cx="24" cy="30" rx="9" ry="12" fill="#fff" opacity=".9"/><circle cx="19" cy="17" r="2.4" fill="#fff"/><circle cx="29" cy="17" r="2.4" fill="#fff"/><circle cx="19" cy="17" r="1.2" fill="#0b1418"/><circle cx="29" cy="17" r="1.2" fill="#0b1418"/><path d="M21 22l3 3 3-3z" fill="#FFB03A"/>']
+];
+const MINI_COLORS = [['Teal', '#34E3C4'], ['Blue', '#4C8DF6'], ['Purple', '#9B6BFF'], ['Pink', '#FF6FB5'], ['Red', '#FF5A5A'], ['Orange', '#FF9A3C'], ['Gold', '#FFCC3D'], ['Green', '#3DD68C'], ['Lime', '#B6E84A'], ['Silver', '#B8C4CC']];
+function miniAvatar(m, size = 40) {
+  if (!m || !m.look) return `<span class="miniav emo" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.6)}px">${h((m && m.icon) || '✨')}</span>`;
+  const c = MINI_CHARS[m.look.c] || MINI_CHARS[0], col = (MINI_COLORS[m.look.col] || MINI_COLORS[0])[1];
+  return `<span class="miniav" style="width:${size}px;height:${size}px;color:${col}" title="${h(c[0])}"><svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">${c[1]}</svg></span>`;
+}
+function miniLookPicker(v) {
+  const lk = v.look || { c: 0, col: 0 };
+  return `<div class="field" style="flex:0 0 auto"><span class="lb">LOOK</span><div class="row" style="gap:8px;align-items:center">${miniAvatar({ look: lk }, 44).replace('class="miniav"', 'class="miniav" id="miniPrev"')}
+    <select class="inp" id="mlc" aria-label="Character" data-act="mini-look" style="width:120px">${MINI_CHARS.map((c, i) => `<option value="${i}" ${lk.c === i ? 'selected' : ''}>${c[0]}</option>`).join('')}</select>
+    <span class="minicols" role="radiogroup" aria-label="Colour">${MINI_COLORS.map(([n, hex], i) => `<button type="button" class="minicol${lk.col === i ? ' on' : ''}" data-act="mini-col" data-v="${i}" title="${n}" aria-label="${n}" style="background:${hex}"></button>`).join('')}</span>
+    <input type="hidden" name="look" id="mlook" value="${lk.c}:${lk.col}"></div></div>`;
+}
+function miniLookPaint() { const c = +(document.getElementById('mlc') || {}).value || 0; const col = +((document.querySelector('.minicol.on') || {}).dataset || {}).v || 0; const inp = document.getElementById('mlook'); if (inp) inp.value = c + ':' + col; const pv = document.getElementById('miniPrev'); if (pv) pv.outerHTML = miniAvatar({ look: { c, col } }, 44).replace('class="miniav"', 'class="miniav" id="miniPrev"'); }
 async function vMinis(id) {
   const { minis, starters } = await api('/api/minis');
   const m = id && id !== 'new' ? minis.find((x) => x.id === id) : null;
   if (id) {
     const s0 = !m && S.miniStart ? starters.find((x) => x.name === S.miniStart) : null; const v = m || s0 || {};
     return `<a href="#/minis" class="btn2 sm" style="display:inline-flex;text-decoration:none;align-self:flex-start">← Milo Minis</a><section class="pn col" style="gap:12px;max-width:860px"><span class="lb okc">${m ? 'EDIT MINI' : 'NEW MINI'}</span>
-    <form data-form="mini" data-id="${m ? m.id : ''}" class="col" style="gap:12px"><div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:0 0 90px"><label class="lb" for="mi">ICON</label><input id="mi" name="icon" class="inp" value="${h(v.icon || '✨')}" maxlength="4"></div><div class="field" style="flex:1 1 240px"><label class="lb" for="mn">NAME</label><input id="mn" name="name" class="inp" value="${h(v.name || '')}" placeholder="Flood quote writer" required></div>${await aiPick('engine', 'deep', v.engine, 'WHICH AI IT USES')}</div>
+    <form data-form="mini" data-id="${m ? m.id : ''}" class="col" style="gap:12px"><div class="row" style="gap:10px;align-items:flex-end">${miniLookPicker(v)}<div class="field" style="flex:1 1 240px"><label class="lb" for="mn">NAME</label><input id="mn" name="name" class="inp" value="${h(v.name || '')}" placeholder="Flood quote writer" required></div>${await aiPick('engine', 'deep', v.engine, 'WHICH AI IT USES')}</div>
     <div class="field"><label class="lb" for="mins">WHAT IT DOES</label><textarea id="mins" name="instructions" class="inp" rows="5" required placeholder="You write quotes for FloodGuard USA flood barriers…">${h(v.instructions || '')}</textarea></div>
     <div class="field"><label class="lb" for="mno">WHAT IT SHOULD KNOW (OPTIONAL)</label><textarea id="mno" name="notes" class="inp" rows="4" placeholder="Prices, products, your tone, anything it should always keep in mind">${h(v.notes || '')}</textarea></div>
     ${(() => { const pid = m ? m.projectId : S.miniProject; return `<div class="field"><label class="lb" for="mpj">PROJECT (OPTIONAL)</label><select id="mpj" name="projectId" class="inp"><option value="">Not in a project</option>${SB.projects.map((p) => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select><span class="muted small">Its chats use the project’s brief and files, and it shows on the project’s page.</span></div>`; })()}
-    <div class="field"><label class="lb" for="mf">ITS FILES (OPTIONAL FOLDER)</label><input id="mf" name="folder" class="inp mono" value="${h(v.folder || '')}" placeholder="A folder you’ve added, with price sheets, examples, docs"></div>
-    ${(() => { const sc = v.schedule || {}; const on = !!sc.on; const ev = sc.every || 'day'; const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      return `<section class="schedbox${on ? ' on' : ''}"><label class="spread" style="cursor:pointer"><span><span class="lb okc">RUNS ON ITS OWN</span><br><span class="muted small">Give it a job to do on a schedule. Each run shows up as a chat, and Milo taps you when it’s done.</span></span><input type="checkbox" class="su-switch" name="schedOn" value="on" ${on ? 'checked' : ''} data-act="sched-toggle" aria-label="Runs on its own"></label>
+    <div class="field"><label class="lb" for="mf">ITS FILES (OPTIONAL)</label><div class="row" style="gap:8px;flex-wrap:wrap">${window.miloDesktop && window.miloDesktop.pickFolder ? '<button type="button" class="btn2 sm" data-act="mini-pick">Pick a folder…</button>' : ''}<input id="mf" name="folder" class="inp mono" style="flex:1 1 260px" value="${h(v.folder || '')}" placeholder="A folder with price sheets, examples, docs"></div><span class="muted small">It can read what’s in this folder (it never changes your files).</span></div>
+    ${(() => { const sc = v.schedule || {}; const on = !!sc.on || !!S.miniSched; if (S.miniSched) { S.miniSched = false; setTimeout(() => { const x = document.querySelector('.schedbox'); if (x) x.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150); } const ev = sc.every || 'day'; const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      return `<section class="schedbox${on ? ' on' : ''}"><label class="spread" style="cursor:pointer"><span><span class="lb okc">RUNS ON ITS OWN</span><br><span class="muted small">Optional. Give it a job to do on a schedule. Each run shows up as a chat, and Milo taps you when it’s done. You can turn this on later too.</span></span><input type="checkbox" class="su-switch" name="schedOn" value="on" ${on ? 'checked' : ''} data-act="sched-toggle" aria-label="Runs on its own"></label>
       <div class="schedfields"><div class="field"><label class="lb" for="mjt">ITS JOB EACH TIME</label><textarea id="mjt" name="schedTask" class="inp" rows="2" placeholder="e.g. Check my quotes from the last 3 days that haven’t been answered and write a friendly follow-up for each">${h(sc.task || '')}</textarea></div>
       <div class="row" style="gap:10px;align-items:flex-end"><div class="field" style="flex:1 1 180px"><label class="lb" for="mje">HOW OFTEN</label><select id="mje" name="schedEvery" class="inp">${[['hour', 'Every hour'], ['day', 'Every day'], ['weekdays', 'Every weekday'], ['week', 'Once a week'], ['month', 'Once a month (the 1st)']].map(([k, l]) => `<option value="${k}" ${ev === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field" style="flex:1 1 160px"><label class="lb" for="mjd">ON</label><select id="mjd" name="schedDay" class="inp">${DAYS.map((d, i) => `<option value="${i}" ${(sc.day ?? 1) === i ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
@@ -2771,8 +2863,8 @@ async function vMinis(id) {
   }
   return `<div class="spread"><h1 class="h1">Milo Minis</h1><span class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2" data-act="mini-bring">Bring in a bot (Grok, ChatGPT, Gemini…)</button><a href="#/minis/new" class="btn" style="display:inline-flex;align-items:center;text-decoration:none" data-act="mini-new">New Mini</a></span></div>
   <section class="pn col" style="gap:6px"><span class="muted small">Little Milos you set up for one job, with their own instructions, knowledge and files. They use your best AI unless you pick one, and remember everything in Milo memory.</span></section>
-  ${minis.length ? `<div class="grid">${minis.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="hd" style="font-size:18px">${h(x.icon)} ${h(x.name)}</span><a class="small" href="#/minis/${x.id}">Edit</a></div>${x.schedule && x.schedule.on ? `<span class="tag okc" style="align-self:flex-start">⏰ ${({ hour: 'EVERY HOUR', day: 'EVERY DAY', weekdays: 'WEEKDAYS', week: 'WEEKLY', month: 'MONTHLY' })[x.schedule.every] || ''} · NEXT ${new Date(x.schedule.next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).toUpperCase()}</span><button class="btn2 sm" data-act="mini-run" data-id="${x.id}" style="align-self:flex-start">Run its job now</button>` : ''}<span class="muted small">${h(x.instructions.slice(0, 160))}</span>
-    <form data-form="mini-chat" data-id="${x.id}" class="row" style="gap:6px"><input name="text" class="inp" placeholder="Ask ${h(x.name)}…" style="flex:1"><button class="btn sm">Go</button></form>${(x.starters || []).length ? `<div class="tabs">${x.starters.slice(0, 3).map((q) => `<button class="chip" data-act="mini-ask" data-id="${x.id}" data-v="${h(q)}">${h(q)}</button>`).join('')}</div>` : ''}</section>`).join('')}</div>` : ''}
+  ${minis.length ? `<div class="grid">${minis.map((x) => `<section class="pn col" style="gap:8px"><div class="spread"><span class="hd" style="font-size:18px;display:flex;align-items:center;gap:10px">${miniAvatar(x, 34)} ${h(x.name)}</span><a class="small" href="#/minis/${x.id}">Edit</a></div>${x.schedule && x.schedule.on ? `<span class="tag okc" style="align-self:flex-start">⏰ ${({ hour: 'EVERY HOUR', day: 'EVERY DAY', weekdays: 'WEEKDAYS', week: 'WEEKLY', month: 'MONTHLY' })[x.schedule.every] || ''} · NEXT ${new Date(x.schedule.next).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).toUpperCase()}</span><button class="btn2 sm" data-act="mini-run" data-id="${x.id}" style="align-self:flex-start">Run its job now</button>` : ''}<span class="muted small">${h(x.instructions.slice(0, 160))}</span>
+    ${x.schedule && x.schedule.on ? '' : `<a class="small" href="#/minis/${x.id}" data-act="mini-sched" style="align-self:flex-start">Make it run on its own…</a>`}<form data-form="mini-chat" data-id="${x.id}" class="row" style="gap:6px"><input name="text" class="inp" placeholder="Ask ${h(x.name)}…" style="flex:1"><button class="btn sm">Go</button></form>${(x.starters || []).length ? `<div class="tabs">${x.starters.slice(0, 3).map((q) => `<button class="chip" data-act="mini-ask" data-id="${x.id}" data-v="${h(q)}">${h(q)}</button>`).join('')}</div>` : ''}</section>`).join('')}</div>` : ''}
   <section class="pn col" style="gap:10px"><span class="lb">START FROM ONE OF THESE</span><div class="grid">${starters.map((x) => `<button class="card" style="text-align:left;cursor:pointer" data-act="mini-start" data-v="${h(x.name)}"><b>${h(x.icon)} ${h(x.name)}</b><span class="muted small">${h(x.instructions.slice(0, 110))}…</span></button>`).join('')}</div></section>`;
 }
 
@@ -2932,7 +3024,7 @@ async function vSettings(tab, bodyOnly) {
     const orbAi = await orbAiHtml();
     const sp = sndPrefs(); const row = (id, name) => `<div class="snd${sp.id === id ? ' on' : ''}"><button class="snd-play" data-act="snd-try" data-v="${id}" aria-label="Play ${h(name)}">${svg('M8 5v14l11-7z')}</button><span class="grow">${h(name)}</span>${sp.id === id ? '<span class="tag okc">IN USE</span>' : `<button class="btn2 sm" data-act="snd-use" data-v="${id}">Use</button>`}</div>`;
     const cp = charPref(); const mine = (await api('/api/characters').catch(() => ({ characters: [] }))).characters;
-    const tile = (id, name, blurb, custom) => `<button type="button" class="chtile${cp.id === id ? ' on' : ''}" data-act="char-use" data-v="${id}" data-c="${custom ? 1 : ''}" aria-pressed="${cp.id === id}"><span class="chprev">${charHtml(74, { id, custom })}</span><b>${h(name)}</b><span class="muted small">${h(blurb)}</span>${custom ? `<span class="chdel" data-act="char-del" data-v="${id}" role="button" aria-label="Delete ${h(name)}" title="Delete">×</span><span class="chredo" data-act="char-redo" data-v="${id}" data-n="${h(name)}" role="button">Change it</span>` : ''}</button>`;
+    const tile = (id, name, blurb, custom) => `<button type="button" class="chtile${cp.id === id ? ' on' : ''}" data-act="char-use" data-v="${id}" data-c="${custom ? 1 : ''}" aria-pressed="${cp.id === id}"><span class="chprev">${charHtml(74, { id, custom })}</span><b>${h(name)}</b><span class="muted small">${h(blurb)}</span>${custom ? `<span class="chdel" data-act="char-del" data-v="${id}" role="button" aria-label="Delete ${h(name)}" title="Delete">×</span><span class="chredo" data-act="char-redo" data-v="${id}" data-n="${h(name)}" role="button">Modify it</span>` : ''}</button>`;
     body = (route()[0] === 'setup' ? '' : orbAi) + `<section class="pn col" style="gap:14px"><span class="lb">CHARACTER</span><span class="muted small">Pick how Milo looks on your screen. The corner orb in the app and the desktop orb both change. They all listen, think, talk and tap you the same way.</span>
       <div class="chgrid">${(window.MiloChars ? window.MiloChars.list : []).map((c) => tile(c.id, c.name, c.blurb)).join('')}${mine.map((c) => tile(c.id, c.name, 'Made by you', true)).join('')}</div>
       <div class="field"><span class="lb">WHERE IT HANGS OUT ON YOUR DESKTOP</span><div class="row" style="gap:6px;flex-wrap:wrap">${[['float', 'Stays where I put it'], ['walk', 'Walks along the bottom'], ['perch', 'Sits on my window']].map(([k, l]) => `<button type="button" class="chip${(((S.user || {}).prefs || {}).orbRoam || 'float') === k ? ' on' : ''}" data-act="char-roam" data-v="${k}">${l}</button>`).join('')}</div><span class="muted small">Walking: it strolls along the bottom of your screen and stops for a rest now and then. Sitting: it hops onto the top of the window you’re using, and walks the bottom when that window fills the screen. Drag it anywhere and it stays there for a moment.${navigator.platform && /mac/i.test(navigator.platform) ? ' On a Mac, sitting on windows needs Milo allowed under Privacy & Security › Accessibility.' : ''}</span></div></section>
@@ -3512,7 +3604,10 @@ document.addEventListener('submit', async (ev) => {
     } else if (kind === 'chat-send') {
       const att = filesText(); await api(`/api/chats/${f.dataset.id}/send`, { method: 'POST', body: { text: att ? att + '\n\n' + v.text : v.text } }); S.files = null; render(true);
     } else if (kind === 'new-project') {
-      const r = await api('/api/projects', { method: 'POST', body: { name: v.name, parent: v.parent } }); toast('Project created.'); go('project/' + r.id);
+      const r = await api('/api/projects', { method: 'POST', body: { name: v.name, parent: v.parent } }); toast('Project created.');
+      if (v.reach === 'gh-new') { try { await reachGitNew(r.id, v.name); } catch (e) { toast('Project made, but GitHub said: ' + e.message, 8000); } }
+      if (v.reach === 'drive') { try { await api(`/api/projects/${r.id}/sync`, { method: 'POST', body: { on: true } }); toast('Saving it to your Google Drive…'); } catch (e) { toast('Project made. ' + e.message, 8000); go('project/' + r.id + '/sync'); return; } }
+      go('project/' + r.id + (v.reach === 'gh' ? '/github' : ''));
     } else if (kind === 'adopt-project') {
       try { const r = await api('/api/projects', { method: 'POST', body: { adopt: true, path: v.path } }); toast('Folder added as a project.'); go('project/' + r.id); } catch (e) { document.getElementById('formErr2').textContent = e.message; }
     } else if (kind === 'add-task') {
@@ -3567,6 +3662,10 @@ document.addEventListener('submit', async (ev) => {
       await api('/api/repos/mine/user', { method: 'POST', body: { user: v.user } }); render(true);
     } else if (kind === 'custom-engine') {
       try { await api('/api/engines/custom', { method: 'POST', body: v }); S.cache.eng = null; toast(`${v.name} added. Pick it for any chat or task.`); render(true); } catch (e) { document.getElementById('formErr2').textContent = e.message; }
+    } else if (kind === 'studio-flow') {
+      const steps = []; for (let i = 0; i < 12; i++) { if (!(('tool' + i) in v)) break; steps.push({ tool: v['tool' + i], engine: v['engine' + i], effort: v['effort' + i], audit: v['audit' + i] }); }
+      const r = await api('/api/studio/flows', { method: 'POST', body: { key: f.dataset.k, name: v.name, brief: v.brief, attachTo: v.attachTo, steps } });
+      toast(r.attached ? `Added ${r.steps} steps to the end of that project.` : `Made it: ${r.steps} steps, saved in your Milo folder.`); go('project/' + r.id);
     } else if (kind === 'git-link') {
       await api(`/api/projects/${f.dataset.id}/git/link`, { method: 'POST', body: { repo: v.repo, create: !!v.create } }); toast('Linked to GitHub.'); render(true);
     } else if (kind === 'git-push') {
@@ -3724,7 +3823,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'char-use') { if (ev.target.closest('.chdel')) return; const pref = { id: d.v, custom: !!d.c }; const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: pref } } }); S.user = r.user; helperDraw(); render(true); toast('Milo’s look is changed. The desktop orb changes within a minute.'); }
     else if (a === 'home-tab') { S.homeTab = d.v; render(true); }
     else if (a === 'char-roam') { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbRoam: d.v } } }); S.user = r.user; render(true); toast('The desktop orb picks this up within half a minute.'); }
-    else if (a === 'char-redo') { modal(`<h2 class="h2" style="margin:0">Change ${h(d.n)}</h2><form data-form="char-redo" data-id="${h(d.v)}" class="col" style="gap:12px"><textarea name="change" class="inp" rows="4" required placeholder="What to change: e.g. make the wings bigger and flap, remove the face, make it glow brighter"></textarea><span class="muted small">Your AI redraws it from the current drawing. Wings flap on their own, and a face is optional.</span><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Redraw it</button></div></form>`); }
+    else if (a === 'char-redo') { modal(`<h2 class="h2" style="margin:0">Modify ${h(d.n)}</h2><form data-form="char-redo" data-id="${h(d.v)}" class="col" style="gap:12px"><textarea name="change" class="inp" rows="4" required placeholder="What to change: e.g. make the wings bigger and flap, remove the face, make it glow brighter"></textarea><span class="muted small">Your AI redraws it from the current drawing. Wings flap on their own, and a face is optional.</span><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Redraw it</button></div></form>`); }
     else if (a === 'char-del') { if (!await confirmBox('Delete this character?')) return; await api('/api/characters/' + d.v, { method: 'DELETE' }); if (charPref().id === d.v) { const r = await api('/api/profile', { method: 'POST', body: { prefs: { orbChar: { id: 'orb' } } } }); S.user = r.user; helperDraw(); } render(true); }
     else if (a === 'cw-share') { await cwShareModal(d.id); }
     else if (a === 'cw-join') { modal(`<h2 class="h2" style="margin:0">Join with a code</h2><form data-form="cw-joincode" class="col" style="gap:12px"><input name="code" class="inp mono" placeholder="Paste the share code (starts with cw1.)" required autocomplete="off" aria-label="Share code"><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="modal-close">Cancel</button><button class="btn">Open it</button></div></form>`); }
@@ -3793,7 +3892,7 @@ document.addEventListener('click', async (ev) => {
       let r;
       const skipped = S.ob.skipped.filter((x) => SU_OB.includes(x)), done = SU_OB.filter((x) => !skipped.includes(x));
       try { r = await api('/api/onboarding', { method: 'POST', body: { name: S.ob.name, uses: S.ob.uses, have: S.ob.have, prefs: S.ob.prefs, perms: S.ob.perms, home: S.ob.makeHome && !skipped.includes('home') ? S.ob.home : '', done, skipped } }); } catch (e) { toast(e.message); return; }
-      S.user = r.user; location.hash = REMOTE ? '/home' : '/setup/orb'; render();
+      S.user = r.user; location.hash = REMOTE ? '/home' : '/setup/brain'; render();
     }
     else if (a === 'tour-next') tourGo(S.tour + 1);
     else if (a === 'tour-back') tourGo(S.tour - 1);
@@ -3884,6 +3983,12 @@ document.addEventListener('click', async (ev) => {
       toast('Continued here from the last checkpoint.'); go('project/' + r.id);
     }
     else if (a === 'orb-help') { const x = (S.orbHelp || {})[d.id]; if (!x) return; b.disabled = true; try { const r = await api('/api/orb/help', { method: 'POST', body: x }); toast(r.orb ? 'The orb is ready: press Start in its chat.' : 'Turn the desktop orb on first (Settings › Orb), then press this again.'); } catch (e) { toast(e.message); } b.disabled = false; }
+    else if (a === 'orb-about') { let orbOn = false; try { orbOn = (await api('/api/orb/about', { method: 'POST', body: { feature: d.v } })).orb; } catch {} if (!orbOn) { HP.open = true; HP.hidden = false; helperDraw(); helperSend(`I'm on the ${d.v} page. What can I do with ${d.v}? I might have an idea I want to build with it.`, false); } }
+    else if (a === 'chat-act') { b.disabled = true; try { const r = await api('/api/orb/act', { method: 'POST', body: { id: d.id } }); S.actDone = { ...(S.actDone || {}), [d.id]: 1 }; toast(r.say || 'Done.'); if (r.open) location.hash = r.open.replace(/^#/, ''); else render(true); } catch (e) { toast(e.message); b.disabled = false; } }
+    else if (a === 'reach-gh-new') { b.disabled = true; try { await reachGitNew(d.id, d.n); } catch (e) { toast(e.message, 8000); } render(true); }
+    else if (a === 'mini-col') { document.querySelectorAll('.minicol').forEach((x) => x.classList.toggle('on', x === b)); miniLookPaint(); }
+    else if (a === 'mini-pick') { const f = await window.miloDesktop.pickFolder(); if (f) { try { await api('/api/folders', { method: 'POST', body: { path: f, access: 'r' } }); } catch (e) { if (!/already added/i.test(e.message)) { toast(e.message); return; } } const i = document.getElementById('mf'); if (i) i.value = f; } }
+    else if (a === 'mini-sched') { S.miniSched = true; }
     else if (a === 'proj-engine') { const v = (document.getElementById('projEng') || {}).value; if (!v) return; try { const r = await api('/api/projects/' + d.id + '/engine', { method: 'POST', body: { engine: v } }); toast(`Switched ${r.changed} step${r.changed === 1 ? '' : 's'}. The new AI picks up from the project memory.`); } catch (e) { toast(e.message); } render(true); }
     else if (a === 'open-file') { try { await api('/api/open', { method: 'POST', body: { path: d.path } }); } catch (e) { toast(e.message); } }
     else if (a === 'proj-auto') { await api('/api/projects/' + d.id, { method: 'PATCH', body: { auto: d.v === '1' } }); render(true); }

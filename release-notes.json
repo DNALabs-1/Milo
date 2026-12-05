@@ -636,5 +636,16 @@
     "Lightning loading bar.",
     "Hardware: the chip (Apple M chips with performance, efficiency and graphics cores), each memory stick, and every physical drive (SSD, NVMe, hard drive).",
     "The + (new tab) button stays hidden until setup is finished."
+  ],
+  "1.42.0": [
+    "Setup: the first four steps (name, Milo folder, brain, permissions) have to be done before Continue works; the rest can be skipped with Continue. Internet needs Ask me or Always during setup.",
+    "Fixed: after the Milo folder step, new users skipped straight to the orb step.",
+    "Make it yours: make your own orb character right in setup. “Change it” is now “Modify it”.",
+    "Everything saves into your Milo folder by itself: Projects, Brains, Pods, Minis and Studio each have their own folder. No more picking where to save.",
+    "Reach it from other computers: every project can go to a new or existing GitHub repo or your Google Drive, when you make it or later.",
+    "Milo Minis: 10 characters × 10 colours, a Pick a folder button, and “Make it run on its own” any time later.",
+    "Ask any chat to make a Mini, a Pod, an automation, a Brain or a project: it writes it up and makes it when you press Yes.",
+    "“Talk to the orb about this” on every page: the orb asks what you want to know or make, suggests a workflow, and tells you when a stronger AI would plan it better.",
+    "Studio › Workflows: ready pipelines (game character to rigged 3D, Instagram week, YouTube video, AI video ad, product photos, picture book, brand kit, 3D printing, podcast clips, music video). Pick the tool, AI, effort and checks for each step, and attach it to another workflow."
   ]
 }
