@@ -307,7 +307,7 @@ function pointDone() {
 ipcMain.handle('point-done', () => pointDone());
 ipcMain.handle('is-char', (_e, on) => { R.isChar = !!on; });
 function pointAt(p, opts = {}) {
-  if (!win) return; if (big && opts.guide) setBig(false); if (big) return; const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;
+  if (!win) return; if (big) { setBig(false); win.webContents.send('closed-for-point'); } // the open chat tucks away so the orb can fly over and point const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;
   // sit just below and to the right of the thing, pointing up at it (or above it if there's no room below)
   let tx = Math.round(p.x + Math.min(p.w || 0, 160) * 0.5 - 18), ty = Math.round(p.y + (p.h || 0) + 6), up = true;
   if (ty + ORB > wa.y + wa.height) { ty = Math.round(p.y - ORB - 6); up = false; }

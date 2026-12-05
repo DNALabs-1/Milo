@@ -1457,3 +1457,15 @@ html.classic #guidex .gcard{background:var(--bg)}
 .ctx .ctxname{flex:none}
 .gtop-btn{white-space:nowrap}
 .ctx{flex:1 1 auto}
+.podsugg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 14px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--a) 40%,transparent);background:color-mix(in srgb,var(--a) 6%,transparent);color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.podsugg:hover{border-style:solid;border-color:var(--a)}
+.podsugg .ps-l{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--a);flex:none}
+.podsugg .ps-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.podsugg .ps-t.in{animation:psin .35s ease-out}
+.podsugg .ps-go{flex:none;font-size:12px;color:var(--mut)}
+@keyframes psin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.chatempty{margin:auto;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;max-width:640px;width:100%}
+.suggs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;width:100%}
+.sugg{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent);color:var(--ink);font:inherit;font-size:13px;line-height:1.35;cursor:pointer;min-height:44px}
+.sugg:hover{border-color:color-mix(in srgb,var(--a) 50%,transparent);background:color-mix(in srgb,var(--a) 7%,transparent)}
+.homesugg{max-width:820px;width:100%;margin:0 auto}

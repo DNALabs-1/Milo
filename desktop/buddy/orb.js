@@ -2,6 +2,7 @@
 // Ctrl+Shift+Space (Cmd+Shift+Space on a Mac) from any app: talk. Press again to send.
 const $ = (id) => document.getElementById(id);
 const SEEN = new Set();
+const ORB_SUGG = ['What can Milo do for me?', 'How do I make a Pod?', 'Help me write a quick email', 'What’s a Milo Mini?', 'Plan my day', 'How do I connect my phone?', 'Explain this in simple words', 'Give me 5 ideas for a weekend project'];
 const S = { state: 'idle', open: false, msgs: [], rec: null, watching: false, pending: false, popTimer: 0 };
 const SCREEN = /\b(look|looking|see|seeing|screen|this|that|here|page|video|read|explain|error|window|picture|image|showing|open)\b/i;
 const WATCH = /\b(watch|keep an eye|follow along|watch this)\b/i;
@@ -14,7 +15,9 @@ function set(state) { const was = S.state; S.state = state; if ((was === 'thinki
 function add(role, text, go, action) { S.msgs.push({ role, text, go, action }); S.msgs = S.msgs.slice(-12); draw(); }
 function draw() {
   const box = $('msgs'); box.innerHTML = '';
-  if (!S.msgs.length) { const d = document.createElement('div'); d.className = 'm milo'; d.textContent = 'Hi! Ask me anything, or ask what’s on your screen. I can watch a video with you and explain how to do it.'; box.appendChild(d); }
+  if (!S.msgs.length) { const d = document.createElement('div'); d.className = 'm milo'; d.textContent = 'Hi. Ask me anything, or press Help with my screen and tell me what you need.'; box.appendChild(d);
+    const row = document.createElement('div'); row.className = 'orbsugg'; S.sugg = S.sugg || ORB_SUGG.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    for (const q of S.sugg) { const b = document.createElement('button'); b.className = 'go'; b.textContent = q; b.onclick = () => command(q); row.appendChild(b); } box.appendChild(row); }
   for (const m of S.msgs) { const d = document.createElement('div'); d.className = 'm ' + m.role; d.textContent = m.text;
     if (m.sg && m === S.msgs[S.msgs.length - 1] && S.sg) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of m.sg) { const b = document.createElement('button'); b.className = 'go' + (k === 'next' || k === 'again' ? ' gnext' : ''); b.textContent = l; b.onclick = () => (k === 'stop' ? sgStop() : sgStep()); row.appendChild(b); } d.appendChild(row); }
     if (m.guide && m === S.msgs[S.msgs.length - 1] && S.guide) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of [['back', 'Back'], ['next', S.guide.last ? 'Done' : 'Next ›'], ['stop', 'Stop']]) { if (k === 'back' && !S.guide.i) continue; const b = document.createElement('button'); b.className = 'go' + (k === 'next' ? ' gnext' : ''); b.textContent = l; b.onclick = () => window.orb.api('POST', '/api/orb/guide/ctl', { do: k }); row.appendChild(b); } d.appendChild(row); } if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } if (m.action && m.action.confirm && !m.action.done) { const b = document.createElement('button'); b.className = 'go yes'; b.textContent = 'Yes: ' + m.action.label; b.onclick = async () => { b.disabled = true; try { const r = await window.orb.api('POST', '/api/orb/act', { id: m.action.id }); m.action.done = true; add('milo', r.say || 'Done.', r.open); speak(r.say || 'Done.'); } catch (e) { add('milo', e.message); } }; d.appendChild(document.createElement('br')); d.appendChild(b); }
@@ -133,7 +136,8 @@ window.orb.on('event', ({ type, data }) => {
   else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
   else if (type === 'relay-setup' && data) { if (data.error) { buzz('problem'); pop(data.error); } else if (data.done) { buzz('done'); pop('Your own relay is ready. Milo restarts now; then pair your phone again in Settings › Phone.'); speak('Your own relay is ready.'); } else if (data.step && data.step !== S.relayStep) { S.relayStep = data.step; add('milo', data.step); } }
   else if (type === 'orb-guide' && data) { // a walkthrough in Milo: show the step here too, with a Next button
-    if (data.end) { S.guide = null; draw(); if (window.orb.pointDone) window.orb.pointDone(); } else { S.guide = { i: data.i, last: data.i >= data.n - 1 }; add('milo', `${data.title ? data.title + ' · ' : ''}${data.i + 1} of ${data.n}\n${data.text}`); S.msgs[S.msgs.length - 1].guide = true; draw(); if (!S.open) open(true); }
+    if (data.end) { S.guide = null; S.guideKey = ''; draw(); if (window.orb.pointDone) window.orb.pointDone(); } else { const key = data.i + '|' + data.text; if (S.guideKey === key) return; S.guideKey = key; // the same step only once
+      S.guide = { i: data.i, last: data.i >= data.n - 1 }; add('milo', `${data.title ? data.title + ' · ' : ''}${data.i + 1} of ${data.n}\n${data.text}`); S.msgs[S.msgs.length - 1].guide = true; draw(); } // the chat stays as it is: the orb points with its arm, the page shows the step
   }
   else if (type === 'orb-tip' && data.text && (String(data.step).startsWith('_') || !SEEN.has('tip' + data.step))) { SEEN.add('tip' + data.step); pop(data.text); speak(data.text); } // setup guide: one note per step
   else if (type === 'handoff' && data) { buzz(data.ask ? 'need' : 'done'); pop(data.ask ? `${data.project}: “${data.title}” is waiting for your OK.` : `${data.project}: “${data.title}” is done.`, data.projectId ? `#/project/${data.projectId}` : ''); }
@@ -165,6 +169,7 @@ window.orb.on('watching', (d) => { if (S.watching) $('state').textContent = `Wat
 window.orb.on('ptt', () => talk());
 window.orb.on('roam', (r) => { $('app').classList.toggle('walking', !!r.walking); $('app').classList.toggle('face-left', !!r.left); });
 window.orb.on('open', () => open(true));
+window.orb.on('closed-for-point', () => { S.open = false; $('bubble').hidden = true; });
 
 // ---- moving and clicking the orb ----
 let drag = null;

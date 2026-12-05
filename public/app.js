@@ -520,6 +520,9 @@ const CHAR = { svg: {}, loading: {} };
 const orbScale = () => { const v = Number(LS.get('orbScale')); return v >= 0.5 && v <= 2.5 ? v : 1; };
 const charPref = () => ((S.user || {}).prefs || {}).orbChar || { id: 'orb' };
 // "It's working": dots, what it's doing, and how long it's been, like Claude's own app. Ticks every second.
+// Suggested things to ask, like Claude and ChatGPT show in an empty chat. A new mix each time.
+const ASK_SUGG = ['Write a friendly follow-up email to a customer who went quiet', 'Explain how compound interest works with a simple example', 'Plan my week: I have 3 big tasks and 2 meetings', 'Give me 10 name ideas for a small business', 'Turn these notes into a clear to-do list', 'What should I ask a contractor before hiring them?', 'Summarize the pros and cons of leasing vs buying a truck', 'Draft a short social post announcing a new service', 'Help me write a polite reply to a late invoice', 'Brainstorm 5 ways to get more customer reviews', 'Make a packing list for a 3-day work trip', 'Explain what an API key is, simply', 'Rewrite this so it sounds more professional', 'Give me a simple budget template for a small project', 'What are good questions for a first sales call?', 'Help me set up a weekly routine for my business', 'Write a job post for a part-time helper', 'Compare three ways to back up my computer'];
+function suggChips(n = 4) { const pick = [...ASK_SUGG].sort(() => Math.random() - 0.5).slice(0, n); return `<div class="suggs">${pick.map((x) => `<button type="button" class="sugg" data-act="sugg-use" data-v="${h(x)}">${h(x)}</button>`).join('')}</div>`; }
 function thinkHtml(label, since, extra) {
   const t0 = since ? new Date(since).getTime() : Date.now();
   return `<div class="think"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tlab">${h(label)}</span><span class="tsec mono" data-since="${t0}">${thinkSecs(t0)}</span>${extra || ''}</div>`;
@@ -710,7 +713,7 @@ const SU_INFO = {
   brain: ['Milo’s brain', 'Milo is checking your computer to pick the AI that runs best on it. Free, private, works offline. You can change it later in Settings › Local models.', ''],
   look: ['Make it yours', 'Pick Milo’s look, colours and character. Change any of it later in Settings.', 'look'],
   how: ['How Milo works', 'Your AIs, working together. Here’s the idea in 30 seconds.', ''],
-  orb: ['First, meet your Milo orb', 'A small orb that floats over every app. Put it on now and it walks you through the rest of setup. Ask it anything, any time.', ''],
+  orb: ['Meet your Milo orb', 'A small orb that floats over every app. It already has a brain, so you can ask it anything right away.', ''],
   bring: ['Bring your work from other AIs', 'Projects you started in ChatGPT, Claude or Gemini can move into Milo. Optional.', '']
 };
 const suState = () => { const x = (S.user && S.user.setup) || {}; return { done: x.done || [], skipped: x.skipped || [], finished: !!x.finished }; };
@@ -769,6 +772,7 @@ const CG_HOW = {
   codex: { plan: 'your ChatGPT plan', steps: ['Your browser opens ChatGPT.', 'Sign in with the ChatGPT account you pay for and press <b>Continue</b>.', 'Come back here. Milo notices by itself.'] },
   gemini: { plan: 'your Google account (free)', steps: ['A black text window opens: that’s Gemini’s own screen. Nothing to worry about.', 'If it asks “Do you trust the files in this folder?”, press <b>1</b> then Enter.', 'Pick <b>Sign in with Google</b> with the arrow keys and press Enter. Your browser opens: pick your account and press <b>Allow</b>.', 'Come back here and close the black window. Milo notices by itself.'] },
   gh: { plan: 'your GitHub account', steps: ['Your browser opens GitHub.', 'Type in the code shown below (if it asks), sign in and press <b>Authorize</b>.', 'Come back here. Milo notices by itself.'] },
+  grok: { plan: 'your SuperGrok or X Premium+ plan', steps: ['A window opens and asks you to sign in.', 'Sign in with the X / Grok account that has SuperGrok or X Premium+ and press <b>Allow</b>.', 'Come back here and close the window. Milo checks it for you.'] },
   agy: { plan: 'your Google account (free)', steps: ['A window opens and asks you to sign in.', 'Sign in with your Google account in the browser.', 'Press <b>Allow</b>.', 'Come back here. Milo checks it for you.'] }
 };
 const CG = { k: '', phase: '', timer: 0, note: '', q: null };
@@ -808,11 +812,11 @@ async function cgLogin() { CG.q = null; try { const r = await api(`/api/install/
 // Gemini, the easy way: a free key from Google AI Studio, all in the browser and Milo. (Gemini CLI can only
 // sign in inside its own text window, which isn't friendly; it stays as the other option.)
 // Press an AI's name to see where its key comes from, whether it's free, and paste it right there.
-const BIGKEYS = [['openai', 'ChatGPT (OpenAI)', 'Pay per use'], ['anthropic', 'Claude (Anthropic)', 'Pay per use'], ['google', 'Gemini (Google)', 'Free key from Google'], ['xai', 'Grok (xAI)', 'Pay per use · only way to get Grok']];
+const BIGKEYS = [['openai', 'ChatGPT (OpenAI)', 'Pay per use'], ['anthropic', 'Claude (Anthropic)', 'Pay per use'], ['google', 'Gemini (Google)', 'Free key from Google'], ['xai', 'Grok (xAI)', 'Pay per use (SuperGrok? use Grok Build above)']];
 const KEY_HOW = {
   openai: ['ChatGPT (OpenAI)', 'https://platform.openai.com/api-keys', 'paid', 'A ChatGPT Plus subscription doesn’t include this: the key is billed separately, per use. (Have ChatGPT Plus? Connect <b>Codex</b> above instead: it uses your plan.)', 'sk-'],
   anthropic: ['Claude (Anthropic)', 'https://platform.claude.com/', 'paid', 'A Claude Pro or Max subscription doesn’t include this: the key is billed separately, per use. (Have Claude Pro or Max? Connect <b>Claude Code</b> above instead: it uses your plan.)', 'sk-ant-'],
-  xai: ['Grok (xAI)', 'https://console.x.ai', 'paid', 'Grok can only be connected with a key: the Grok app and website can’t be linked to other apps. A Grok or X Premium subscription doesn’t cover it, so add some credit on that page first; you pay a little per use. Want free instead? Gemini and Groq keys are free.', 'xai-'],
+  xai: ['Grok (xAI)', 'https://console.x.ai', 'paid', 'Have SuperGrok or X Premium+? Connect <b>Grok Build</b> in the list above instead: it uses your plan, no key needed. Otherwise this key is billed separately, per use, so add some credit on that page first. Want free instead? Gemini and Groq keys are free.', 'xai-'],
   perplexity: ['Perplexity', 'https://www.perplexity.ai/settings/api', 'paid', 'Billed per use; add credit on that page first.', 'pplx-'],
   deepseek: ['DeepSeek', 'https://platform.deepseek.com/api_keys', 'paid', 'Very cheap, billed per use; add a little credit first.', 'sk-'],
   mistral: ['Mistral', 'https://console.mistral.ai/api-keys', 'free', 'Has a free plan to start with (pick it when it asks).', ''],
@@ -901,16 +905,16 @@ async function suLocalHtml() {
 async function suAiHtml() {
   const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
   let inst = null; try { inst = await api('/api/install'); } catch {}
-  const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', gemini: 'Uses a Google AI plan or a Gemini key', agy: 'Free with a Google account · best free agent' };
+  const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', grok: 'Uses your SuperGrok or X Premium+ plan (beta)', gemini: 'Uses a Google AI plan or a Gemini key', agy: 'Free with a Google account · best free agent' };
   const tile = (k) => { const c = e.cli[k]; if (!c) return ''; const run = inst && inst.tools[k] && inst.tools[k].job && inst.tools[k].job.status === 'running';
     return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed && c.signedIn ? `<span class="tag okc">✓ CONNECTED</span>` : c.installed ? `<span class="tag okc">✓ ON THIS PC</span><button class="btn sm" data-act="cg-open" data-v="${k}">${c.signedIn === null ? 'Check sign-in' : 'Sign in'}</button>` : run ? '<span class="mono small" style="color:var(--b)">SETTING UP… SIGN-IN OPENS NEXT</span>' : (canInstall() ? `<button class="btn sm" data-act="cg-open" data-v="${k}">Connect</button>` : '')}</span></div>`; };
-  const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length + (e.extras || []).length;
+  const found = ['claude', 'codex', 'grok', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length + (e.extras || []).length;
   const KEYS = [['openai', 'ChatGPT (OpenAI)'], ['anthropic', 'Claude (Anthropic)'], ['google', 'Gemini (Google)'], ['xai', 'Grok (xAI)'], ['perplexity', 'Perplexity'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['moonshot', 'Kimi'], ['meta', 'Meta']];
   const have = new Set((e.keys || []).map((x) => x.provider));
   const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc" title="Found on this computer and ready to use">✓ CONNECTED</span></span></div>`).join('');
   return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
     ${REMOTE ? '' : `<div class="su-scan">${svg(ICON.search)}<span><b>Already have AIs installed?</b><br><span class="muted small">Milo can look around this computer once (read only, names only) and find Claude Code, Codex, GitHub Copilot, Gemini and more, wherever they are.</span></span><button class="btn2 sm" data-act="scan-open">Find my AIs</button></div>`}
-    ${(() => { const paid = ['claude', 'codex'].some((k) => e.cli[k] && e.cli[k].installed && e.cli[k].signedIn) || (e.keys || []).some((x) => ['openai', 'anthropic', 'xai'].includes(x.provider)); if (paid) return '';
+    ${(() => { const paid = ['claude', 'codex', 'grok'].some((k) => e.cli[k] && e.cli[k].installed && e.cli[k].signedIn) || (e.keys || []).some((x) => ['openai', 'anthropic', 'xai'].includes(x.provider)); if (paid) return '';
       const agyOn = e.cli.agy && e.cli.agy.installed && e.cli.agy.signedIn, gkey = (e.keys || []).some((x) => x.provider === 'google');
       return `<section class="pn col su-free" style="gap:10px"><span class="lb okc">NO PAID AI? START FREE: THE BEST FREE SETUP</span><span class="muted small">No ChatGPT, Claude or other paid plan? These two are free with any Google account, and they’re the strongest free AIs Milo can use. Do both; it takes about two minutes.</span>
         <div class="su-tiles"><div class="su-tile${agyOn ? ' on' : ''}"><b>1. Antigravity (Google)</b><span class="muted small">Google’s agent with its newest Gemini. Does real work in your projects, like Claude Code. Free weekly allowance.</span><span class="su-tact">${agyOn ? '<span class="tag okc">✓ CONNECTED</span>' : canInstall() ? '<button class="btn sm" data-act="cg-open" data-v="agy">Connect free</button>' : ''}</span></div>
@@ -918,7 +922,7 @@ async function suAiHtml() {
         <span class="muted small">Milo’s own AI (the brain step) is your backup: it never runs out and works offline.</span></section>`; })()}
     <span class="lb su-sec">AI APPS ON YOUR COMPUTER · USE THE PLAN YOU ALREADY PAY FOR</span>
     <span class="muted small su-secsub">These install on your computer and work inside Milo with your own sign-in. No extra cost.</span>
-    <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}${extra}</div>
+    <div class="su-tiles">${['claude', 'codex', 'grok', 'gemini', 'agy'].map(tile).join('')}${extra}</div>
     <span class="lb su-sec">BIG AIs BY API KEY · PAY AS YOU GO</span>
     <span class="muted small su-secsub">Press Connect: the sign-in page opens, make a key, paste it here. Separate from any subscription you have.</span>
     <div class="su-tiles">${BIGKEYS.map(([k, n, sub]) => `<div class="su-tile${have.has(k) ? ' on' : ''}"><b>${h(n)}</b><span class="muted small">${sub}</span><span class="su-tact">${have.has(k) ? '<span class="tag okc">✓ CONNECTED</span>' : `<button class="btn sm" data-act="key-go" data-v="${k}">Connect</button>`}</span></div>`).join('')}</div>
@@ -1104,6 +1108,7 @@ async function vHome() {
   ${suLeft ? `<div class="hsetup">${orb(26, 'mini')}<span><b>Finish setting up ${h(sysName())}</b> <span class="muted small">Pick up where you left off.</span></span><a href="#/setup/${h((su.skipped || [])[0] || 'ai')}" class="btn sm">Continue</a></div>` : ''}
   <div class="hhero">${orb(76, false, true)}<h1 class="hgreet">${greet}${d.name ? ', ' + h(d.name) : ''}</h1>${setupDone && sysName() === 'Milo' ? acroPill(['Multi-engine', 'Intelligence', 'Launchpad', 'Operator']) : ''}${briefOn && rest ? `<p class="hsay">${rest}</p>` : ''}</div>
   ${composerHtml({ form: 'cmd', placeholder: `Talk to ${sysName()}: ask anything, or start a chat`, engines: eng.list || [], engine: newEngine(eng), autofocus: true })}
+  <div class="homesugg">${suggChips(3)}</div>
   <div class="hchips">${chip('#/projects/new', svg(ICON.projects), 'New project')}${chip('#/studio', svg(ICON.studio), 'Studio')}${chip('#/thinktank', svg(ICON.thinktank), 'Think Tank')}${chip('#/minis', `<span class="navorb">${orb(16, 'mini', true)}</span>`, 'Milo Minis')}${next ? chip('#/' + next.where, svg('M5 12l4 4L19 6'), `Set up · ${doneN} of ${d.checklist.length}`) : ''}</div>
   ${boardsRow}
   ${free}
@@ -1127,7 +1132,7 @@ async function vChats(id, sub) {
     const pj = pid ? prj.projects.find((p) => p.id === pid) : null;
     return `<div class="newchatv"><div class="hhero">${orb(64, false, true)}<h1 class="hgreet">${pj ? 'New chat in ' + h(pj.name) : 'What can I help with?'}</h1></div>
       ${composerHtml({ form: 'newchat', placeholder: S.clip ? 'Ask about this page…' : `Message ${sysName()}`, engines: installed, engine: newEngine(eng), engChange: 'new-engine', projects: prj.projects.filter((x) => x.kind !== 'automation'), projectId: pid, clip: S.clip, autofocus: true, plus: true, tt: true, mini: S.newMini, files: S.files })}
-      <span class="muted small" style="text-align:center">Your chats are listed in the sidebar and under <a href="#/chats">Chats</a>.</span></div>`;
+      ${suggChips()}<span class="muted small" style="text-align:center">Your chats are listed in the sidebar and under <a href="#/chats">Chats</a>.</span></div>`;
   }
   let chat = null;
   if (id) { try { chat = (await api('/api/chats/' + id)).chat; } catch {} }
@@ -1146,7 +1151,7 @@ async function vChats(id, sub) {
   if (chat.miniId && !(S.miniList || []).some((m) => m.id === chat.miniId)) { try { S.miniList = (await api('/api/minis')).minis; } catch {} }
   S.ctx = { k: 'chat', id: chat.id, title: chat.title, projectId: chat.projectId };
   const pending = chat.messages.find((m) => m.pending);
-  return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai">${thinkHtml(`${ENG[m.engine] || 'Your AI'} is thinking`, m.at, `<span class="typing" id="typing-${m.runId}"></span>`)}</div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}</div>`).join('') : `<span class="muted small" style="text-align:center;margin:auto">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>`}</div>
+  return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai">${thinkHtml(`${ENG[m.engine] || 'Your AI'} is thinking`, m.at, `<span class="typing" id="typing-${m.runId}"></span>`)}</div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}</div>`).join('') : `<div class="chatempty"><span class="muted small">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>${suggChips()}</div>`}</div>
   ${composerHtml({ form: 'chat-send', id: chat.id, stopRun: pending ? pending.runId || '' : '', plus: true, tt: true, files: S.files, mini: chat.miniId ? (S.miniList || []).find((m) => m.id === chat.miniId) || { name: 'Mini' } : null, placeholder: `Message ${ENG[chat.engine] || chat.engine}`, engines: installed, engine: chat.engine, engChange: 'chat-engine', extraEng: installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`, disabled: !!pending, autofocus: true })}
   <div class="chatfoot"><button class="link small" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="link small" data-act="chat-del" data-id="${chat.id}">Delete chat</button></div></div>`;
 }
@@ -2186,7 +2191,7 @@ const PAY = { plan: ['YOUR PLAN', 'var(--b)'], free: ['FREE TIER', 'var(--a)'], 
 const payTag = (p) => { const t = PAY[p] || PAY.paid; return `<span class="tag" style="color:${t[1]}">${t[0]}</span>`; };
 // how each AI connects: an agent Milo installs and signs in, a key you paste, or a setup page
 const AI_HOW = { 'Gemini CLI': { cli: 'gemini' }, 'Antigravity CLI': { cli: 'agy' }, 'Claude Code': { cli: 'claude' }, Codex: { cli: 'codex' }, 'Google AI Studio key': { key: 'google' }, Groq: { key: 'groq' }, Cerebras: { key: 'cerebras' }, Mistral: { key: 'mistral' }, OpenRouter: { key: 'openrouter' }, 'Grok (xAI)': { key: 'xai' }, DeepSeek: { key: 'deepseek' }, 'Kimi (Moonshot)': { key: 'moonshot' }, 'Meta Muse': { key: 'meta' }, Perplexity: { key: 'perplexity' }, 'Together AI': { key: 'together' }, 'Local models': { go: 'settings/local' } };
-const MORE_AIS = [['Gemini CLI', 'free', 'Free with any Google account'], ['Antigravity CLI', 'free', 'Free with any Google account'], ['Google AI Studio key', 'free', 'Gemini models, free tier'], ['Groq', 'free', 'Very fast, free tier'], ['Cerebras', 'free', 'Very fast, free tier'], ['Mistral', 'free', 'Free tier'], ['OpenRouter', 'free', 'Hundreds of models, some free'], ['Local models', 'local', 'Free, private, no limits'], ['Claude Code', 'plan', 'Your Claude plan'], ['Codex', 'plan', 'Your ChatGPT plan'], ['Grok (xAI)', 'paid', 'Pay per use'], ['DeepSeek', 'paid', 'Very cheap per use'], ['Kimi (Moonshot)', 'paid', 'Pay per use'], ['Meta Muse', 'paid', 'Pay per use'], ['Perplexity', 'paid', 'Search answers'], ['Together AI', 'paid', 'Open models, pay per use']];
+const MORE_AIS = [['Antigravity CLI', 'free', 'Free with any Google account (best free agent)'], ['Gemini CLI', 'plan', 'Google AI plan or a Gemini key'], ['Google AI Studio key', 'free', 'Gemini models, free tier'], ['Groq', 'free', 'Very fast, free tier'], ['Cerebras', 'free', 'Very fast, free tier'], ['Mistral', 'free', 'Free tier'], ['OpenRouter', 'free', 'Hundreds of models, some free'], ['Local models', 'local', 'Free, private, no limits'], ['Claude Code', 'plan', 'Your Claude plan'], ['Codex', 'plan', 'Your ChatGPT plan'], ['Grok Build', 'plan', 'Your SuperGrok or X Premium+ plan (beta)'], ['Grok (xAI) key', 'paid', 'Pay per use'], ['DeepSeek', 'paid', 'Very cheap per use'], ['Kimi (Moonshot)', 'paid', 'Pay per use'], ['Meta Muse', 'paid', 'Pay per use'], ['Perplexity', 'paid', 'Search answers'], ['Together AI', 'paid', 'Open models, pay per use']];
 // ---------- Hardware: how hard this computer is working, and what's using it ----------
 const HW = { timer: 0 };
 function hwBar(pct, tone) { const p = Math.max(0, Math.min(100, Math.round(pct || 0))); return `<div class="hwbar${p > 85 ? ' hot' : p > 65 ? ' warm' : ''}"><i style="width:${p}%"></i></div>`; }
@@ -2475,18 +2480,20 @@ async function vStudio(tab, id) {
 // Describe a game, a tool, a calculator, a tracker or an interactive visual, and an AI builds it as one
 // page that runs right here, in a locked-down frame. Change it by saying what to change.
 const POD_KINDS = [['game', '🎮', 'Game'], ['tool', '🧰', 'Tool'], ['calc', '🧮', 'Calculator'], ['tracker', '✅', 'Tracker'], ['dash', '📊', 'Dashboard'], ['quiz', '❓', 'Quiz'], ['visual', '✨', 'Visual'], ['story', '📖', 'Story']];
+// Pods: one tile that cycles through real things a Pod can be. Press it to use the idea.
+const POD_SUGG = ['🎮 A neon space shooter with power-ups and a boss every 5 levels', '🧮 A mortgage calculator with extra payments and a payoff chart', '✅ A habit tracker with streaks and a monthly heatmap', '📊 A sales dashboard where I type my numbers and it charts the month', '🧰 A flood barrier quote builder: width, height, install, total', '❓ Flashcards to learn Spanish travel phrases', '⏱️ A pomodoro timer with a daily focus log', '🔁 A unit converter for inches, feet, meters and centimeters', '💸 A budget tracker that splits bills between roommates', '🧩 A daily word puzzle like Wordle', '📦 An inventory list with low-stock warnings', '🏋️ A workout log that shows my progress over time', '🍽️ A meal planner that builds my shopping list', '🧾 An invoice maker that totals line items and tax', '🐍 A classic snake game with a high score'];
 const POD_IDEAS = { game: 'A neon space shooter with power-ups and a boss every 5 levels', tool: 'A flood barrier quote builder: pick width and height, add install, show the total', calc: 'A mortgage calculator with extra payments and a payoff chart', tracker: 'A habit tracker with streaks and a monthly heatmap', dash: 'A sales dashboard where I type my numbers and it charts the month', quiz: 'Flashcards to learn Spanish travel phrases', visual: 'Calming particles that follow my mouse, with color themes', story: 'A choose-your-own-adventure heist story' };
 async function vPods() {
   const st = await api('/api/studio'); const pods = st.tools || [];
-  const k = S.podKind || 'game';
+  clearInterval(S.podSugT); let si = 0; S.podSugT = setInterval(() => { const el = document.getElementById('podSug'); if (!el) { clearInterval(S.podSugT); return; } si = (si + 1) % POD_SUGG.length; el.classList.remove('in'); void el.offsetWidth; el.textContent = POD_SUGG[si]; el.classList.add('in'); }, 3200);
   return `<div class="spread"><div><div class="titlerow"><h1 class="h1">Pods</h1>${acroPill(['Personal', 'On-Demand', 'Software'])}</div><span class="muted small">Describe it, and an AI builds it. Games, tools, calculators, trackers, dashboards. They run right here.</span></div></div>
   <section class="pn podnew"><form data-form="pod" class="col" style="gap:12px">
-    <div class="podkinds">${POD_KINDS.map(([id, ic, l]) => `<button type="button" class="chip${k === id ? ' on' : ''}" data-act="pod-kind" data-v="${id}">${ic} ${l}</button>`).join('')}</div>
-    <label class="sr" for="podIn">What should it be?</label><textarea id="podIn" name="description" class="inp" rows="3" placeholder="${h(POD_IDEAS[k])}" required></textarea>
+    <label class="sr" for="podIn">What should it be?</label><textarea id="podIn" name="description" class="inp" rows="3" placeholder="Describe what you want, in a sentence or two" required></textarea>
+    <button type="button" class="podsugg" data-act="pod-sugg" title="Use this idea"><span class="ps-l">Idea</span><span id="podSug" class="ps-t">${h(POD_SUGG[0])}</span><span class="ps-go">Use it ›</span></button>
     <div class="row" style="gap:10px;align-items:flex-end">${await aiPick('engine', 'deep', '', 'AI THAT BUILDS IT')}<button class="btn">${svg('M12 5v14M5 12h14')} Build it</button></div></form></section>
   ${pods.length ? `<section class="col" style="gap:10px"><span class="lb">YOUR PODS</span><div class="podgrid">${pods.map((t) => `<a href="#/tool/${t.id}" class="podcard">
     <div class="podthumb">${t.status === 'ready' && !REMOTE ? `<iframe tabindex="-1" loading="lazy" sandbox="allow-scripts" src="/api/studio/tools/${t.id}/page?v=${encodeURIComponent(t.updatedAt || '')}" title=""></iframe>` : `<span class="podph">${h(t.icon)}</span>`}</div>
-    <div class="podmeta"><b>${h(t.icon)} ${h(t.name)}</b><span class="muted small">${t.status === 'building' ? '<span class="spin"></span> Building…' : t.status === 'failed' ? 'Didn’t build. Open to try again.' : (t.engine ? 'Built by ' + h(t.engine) : 'Ready')}</span></div></a>`).join('')}</div></section>` : `<div class="empty"><span class="muted">Your Pods show up here. Pick a kind above and describe it in a sentence.</span></div>`}`;
+    <div class="podmeta"><b>${h(t.icon)} ${h(t.name)}</b><span class="muted small">${t.status === 'building' ? '<span class="spin"></span> Building…' : t.status === 'failed' ? 'Didn’t build. Open to try again.' : (t.engine ? 'Built by ' + h(t.engine) : 'Ready')}</span></div></a>`).join('')}</div></section>` : `<div class="empty"><span class="muted">Your Pods show up here. Describe one above, or use the idea.</span></div>`}`;
 }
 // ---------- Settings › Admin › Backups ----------
 // Things only a real computer or phone can prove. Tick each one as you try it; anything that doesn't work
@@ -2857,7 +2864,7 @@ async function vSettings(tab, bodyOnly) {
       const btn = on ? (cli ? `<button class="btn2 sm" data-act="tool-login" data-v="${how.cli}">Sign in again</button>` : '') : how.cli ? `<button class="btn sm" data-act="cg-open" data-v="${how.cli}">Connect</button>` : how.key ? `<button class="btn sm" data-act="key-connect" data-v="${how.key}" data-n="${h(n)}" data-u="${h((providers.find((p) => p.key === how.key || p.id === how.key) || {}).keyUrl || '')}">Connect</button>` : how.go ? `<a class="btn sm" href="#/${how.go}" style="display:inline-flex;align-items:center;text-decoration:none">Set up</a>` : '';
       return `<div class="aicard${on ? ' on' : ''}"><b>${h(n)}${on ? ' <span class="okc">✓</span>' : cli && cli.installed ? ' <span class="tag okc" style="font-size:9px">ON THIS PC</span>' : ''}</b><span class="muted small">${h(w)}</span><span class="aiact">${payTag(pay)}${btn}</span></div>`; }).join('')}</div></section>
     <section class="pn col"><span class="lb okc">AI AGENTS ON THIS COMPUTER</span><span class="muted small">They work inside your project folders on the plans you already pay for: read and edit files, run commands and, if you allow it, control the computer.</span>
-    <div class="grid">${['claude', 'codex', 'agy', 'gemini'].filter((k) => e.cli[k]).map(agentCard).join('')}</div></section>
+    <div class="grid">${['claude', 'codex', 'grok', 'agy', 'gemini'].filter((k) => e.cli[k]).map(agentCard).join('')}</div></section>
     <section class="pn col"><span class="lb okc">ANY OTHER COMMAND-LINE AI</span><span class="muted small">${h(sysName())} looks for Aider, OpenCode, GitHub Copilot CLI, Cursor Agent, Qwen Code, Goose, Amp and Crush. You can also add any tool that takes a prompt.</span>
     ${e.extras.length ? `<div class="col" style="gap:8px">${e.extras.map((x) => `<div class="spread card" style="flex-direction:row"><span><b>Found: ${h(x.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(x.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn sm" data-act="custom-add" data-n="${h(x.name)}" data-v="${h(x.template)}">Add as engine</button>` : ''}</div>`).join('')}</div>` : ''}
     ${e.custom.length ? e.custom.map((c) => `<div class="spread" style="padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--a) 7%,transparent)"><span><b>${h(c.name)}</b><br><span class="mono small" style="color:var(--mut)">${h(c.template)}</span></span>${S.user.role === 'admin' && !REMOTE ? `<button class="btn-danger" data-act="custom-del" data-id="${h(c.id)}">Remove</button>` : ''}</div>`).join('') : ''}
@@ -3260,7 +3267,7 @@ function vHelp() {
     ['Pilots', 'Tick "Pilot first" and the engine makes only 2 examples, then stops for your look. Run it again without the pilot box to do the rest.'],
     ['Project handbook', `On any project, press "Write the project handbook". The engine reads the folder and writes 00_brief/HANDBOOK.md: what it is, how it’s built, how to run and fix it. That file becomes ${n}’s memory for the project.`],
     ['Boards', `Make ${n} yours: press "New board" in the menu, then add numbers, graphs, daily reports, checklists, notes, links and project cards. Or describe what you want under "Build with AI" and an engine builds the board for you. Daily reports run on their own at the time you set, as long as ${n} is running.`],
-    ['Engines', `Settings, Engines shows every AI ${n} can use: Claude Code, Codex and Gemini CLI on this computer, any other command-line AI, free local models, and anything with an API key (Grok, Gemini, ChatGPT, Perplexity and more). You pick the engine for each chat and task.`],
+    ['Engines', `Settings, Engines shows every AI ${n} can use: Claude Code, Codex, Grok Build, Antigravity and Gemini CLI on this computer, any other command-line AI, free local models, and anything with an API key (Grok, Gemini, ChatGPT, Perplexity and more). You pick the engine for each chat and task.`],
     ['Chats', `Chats run on any engine. Attach a project to give the chat that project\u2019s files and rules.`],
     ['Computer control', `Admins can turn it on in Settings, Computer control. Then tick \u201cLet this task control the computer\u201d on a task, and Claude Code, Codex or Gemini CLI can use the screen, mouse and keyboard. A red banner with a Stop button shows the whole time.`],
     ['GitHub', `Open a project, then its GitHub tab. Link it to a repo and press \u201cSave & push\u201d whenever you want the work on GitHub.`],
@@ -3326,7 +3333,7 @@ document.addEventListener('submit', async (ev) => {
     if (kind === 'meet-proj') { const r = await api(`/api/studio/meetings/${f.dataset.id}/project`, { method: 'POST', body: v }); toast(`Added ${r.added} steps.`); return; }
     if (kind === 'tool') { await api('/api/studio/tools', { method: 'POST', body: { ...v, id: f.dataset.id || undefined } }); closeModal(); toast(f.dataset.id ? 'Changing it. It updates in a minute.' : 'Building your tool. It shows up in your tabs when it’s ready.'); SB.at = 0; if (!f.dataset.id) go('studio/tools'); return; }
     if (kind === 'watcher') { await api('/api/watchers', { method: 'POST', body: v }); f.reset(); toast('Watching.'); render(true); return; }
-    if (kind === 'pod' || kind === 'pod-change') { const body = { description: v.description, engine: v.engine, kind: S.podKind || 'game' }; if (kind === 'pod-change') body.id = f.dataset.id; try { const r = await api('/api/studio/tools', { method: 'POST', body }); toast(kind === 'pod' ? 'Building it. The orb taps you when it’s ready.' : 'Changing it…'); await sideRefresh(); go('tool/' + (r.id || f.dataset.id)); render(true); } catch (e) { toast(e.message); } return; }
+    if (kind === 'pod' || kind === 'pod-change') { const body = { description: v.description, engine: v.engine }; if (kind === 'pod-change') body.id = f.dataset.id; try { const r = await api('/api/studio/tools', { method: 'POST', body }); toast(kind === 'pod' ? 'Building it. The orb taps you when it’s ready.' : 'Changing it…'); await sideRefresh(); go('tool/' + (r.id || f.dataset.id)); render(true); } catch (e) { toast(e.message); } return; }
     if (kind === 'trigger') { try { await api(`/api/automations/${f.dataset.id}/trigger`, { method: 'POST', body: { type: v.type, every: v.every, day: Number(v.day), time: v.time, folder: v.folder } }); toast('Saved.'); render(true); } catch (e) { toast(e.message); } return; }
     if (kind === 'brand') { const colors = [0, 1, 2, 3, 4].map((i) => v['c' + i]).filter(Boolean); await api(`/api/projects/${f.dataset.id}/brand`, { method: 'POST', body: { name: v.name, tagline: v.tagline, about: v.about, audience: v.audience, voice: v.voice, heading: v.heading, body: v.body, colors } }); toast('Brand saved.'); await sideRefresh(); render(true); return; }
     if (kind === 'mini') { await api(f.dataset.id ? '/api/minis/' + f.dataset.id : '/api/minis', { method: f.dataset.id ? 'PATCH' : 'POST', body: v }); toast('Saved.'); const back = S.miniProject; S.miniProject = null; go(back && v.projectId === back ? 'project/' + back : 'minis'); return; }
@@ -3630,6 +3637,18 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'home-make') { const hp = document.getElementById('homePath'); try { const r = await api('/api/milo-folder', { method: 'POST', body: { path: hp ? hp.value : '' } }); toast('Milo folder ready at ' + r.home); S.user.prefs = { ...(S.user.prefs || {}), home: r.home }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'ob-back') { S.ob.step--; renderOnboarding(); }
     else if (a === 'ob-skip') { const k = SU_OB[S.ob.step]; if (!S.ob.skipped.includes(k)) S.ob.skipped.push(k); document.querySelector('[data-act=ob-next]').click(); return; }
+    else if ((a === 'su-next' || a === 'su-skip') && b.closest('.su-foot').dataset.k === 'ai' && !S.suNoAiOk) {
+      // Leaving the AI step with no thinking AI connected: offer the free ones first (Milo's own AI alone is small)
+      const e = S.cache.eng || await api('/api/engines').catch(() => ({ cli: {}, keys: [] }));
+      const any = Object.values(e.cli || {}).some((c) => c && c.installed && c.signedIn) || (e.keys || []).length || (e.extras || []).length;
+      if (!any) { modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect a free AI first?</h2></div>
+        <p class="small" style="margin:0">Milo’s own AI is great for quick questions, but it’s small. For real work, connect one of these. Both are free with a Google account and take about a minute.</p>
+        <div class="su-tiles"><div class="su-tile"><b>Antigravity (Google)</b><span class="muted small">Best free agent. Works in your projects like Claude Code.</span><span class="su-tact"><button class="btn sm" data-act="cg-open" data-v="agy">Connect free</button></span></div>
+        <div class="su-tile"><b>Gemini free key</b><span class="muted small">Fast for chats, the orb and your screen.</span><span class="su-tact"><button class="btn sm" data-act="key-go" data-v="google">Get free key</button></span></div></div>
+        <div class="row" style="justify-content:flex-end;gap:8px"><button class="link small" data-act="su-noai-ok">Continue without</button></div>`); return; }
+      b.disabled = true; await suMark('ai', a === 'su-next' ? 'done' : 'skip');
+    }
+    else if (a === 'su-noai-ok') { S.suNoAiOk = true; closeModal(); await suMark('ai', 'skip'); }
     else if (a === 'su-next' || a === 'su-skip') { b.disabled = true; await suMark(b.closest('.su-foot').dataset.k, a === 'su-next' ? 'done' : 'skip'); }
     else if (a === 'su-back') { const keys = suKeys(); const k = b.closest('.su-foot').dataset.k; go('setup/' + keys[Math.max(0, keys.indexOf(k) - 1)]); }
     else if (a === 'su-finish' || a === 'su-finish-skip') { await suMark('done', 'finish'); if (a === 'su-finish') setTimeout(() => tourStart('app'), 900); else api('/api/profile', { method: 'POST', body: { tourDone: true } }).catch(() => {}); }
@@ -3759,6 +3778,8 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'mic-test') micTest();
     else if (a === 'key-how') keyHowModal(d.v);
+    else if (a === 'sugg-use') { const t = document.getElementById('cbIn') || document.querySelector('textarea.cbin'); if (t) { t.value = d.v; t.focus(); t.dispatchEvent(new Event('input', { bubbles: true })); } }
+    else if (a === 'pod-sugg') { const t = document.getElementById('podIn'); const s2 = document.getElementById('podSug'); if (t && s2) { t.value = s2.textContent.replace(/^\S+\s/, ''); t.focus(); } }
     else if (a === 'page-refresh') { b.classList.add('spinning'); S.cache = {}; ST.scan = null; try { await render(true); } catch {} setTimeout(() => { const x = document.querySelector('[data-act="page-refresh"]'); if (x) x.classList.remove('spinning'); }, 500); toast('Refreshed.'); }
     else if (a === 'hw-unload') { b.disabled = true; const r = await api('/api/hardware/unload', { method: 'POST', body: { model: d.v } }).catch((e) => ({ error: e.message })); toast(r.error || 'Freed up. It loads again the next time you use it.'); render(true); }
     else if (a === 'dev-forget') { try { await api('/api/relay/device/forget', { method: 'POST', body: { id: d.v } }); } catch (e) { toast(e.message); } render(true); }
@@ -3793,7 +3814,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'key-del') { if (!await confirmBox('Disconnect this key? It will be deleted from this computer.')) return; await api('/api/vault/' + d.id, { method: 'DELETE' }); S.cache.eng = null; render(true); }
     else if (a === 'tool-install') { if (b.dataset.su) S.suConnect = d.v; const r = await api('/api/install/' + d.v, { method: 'POST' }); if (r.opened) toast('Opened the download page.'); else { toast('Installing\u2026 you can keep using ' + sysName() + '.'); pollInstall(); } render(true); }
     else if (a === 'cg-open-cli') { closeModal(); cgOpen(d.v, true); }
-    else if (a === 'tool-login') { if (['claude', 'codex', 'gemini', 'agy', 'gh'].includes(d.v)) { cgOpen(d.v); return; } const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
+    else if (a === 'tool-login') { if (['claude', 'codex', 'grok', 'gemini', 'agy', 'gh'].includes(d.v)) { cgOpen(d.v); return; } const r = await api(`/api/install/${d.v}/login`, { method: 'POST' }); toast(r.note || 'A sign-in window opened.'); }
     else if (a === 'repo-install') { b.disabled = true; await api('/api/repos/install', { method: 'POST', body: { full: d.v } }); toast('Downloading ' + d.v + '\u2026'); render(true); }
     else if (a === 'repo-remove') { if (!await confirmBox(`Remove ${d.v}? This deletes ${sysName()}\u2019s copy. It stays on your list so you can install it again.`)) return; await api('/api/repos/uninstall', { method: 'POST', body: { full: d.v } }); render(true); }
     else if (a === 'repo-forget') { if (!await confirmBox(`Take ${d.v} off your list${''}? Its downloaded copy is deleted too.`)) return; await api('/api/repos/forget', { method: 'POST', body: { full: d.v } }); render(true); }

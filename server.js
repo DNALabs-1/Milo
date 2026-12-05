@@ -127,7 +127,7 @@ async function engineSummary(userId, force) {
   const custom = engines.listCustom();
   const gKey = vault.list(userId).some((x) => x.provider === 'google'); // Gemini CLI runs on a Gemini key too
   const withSign = (k) => d[k] && d[k].installed ? { ...d[k], signedIn: signedCached(k, force) || (k === 'gemini' && gKey), viaKey: k === 'gemini' && gKey && !signedCached(k) } : d[k];
-  return { cli: { claude: withSign('claude'), codex: withSign('codex'), agy: withSign('agy'), gemini: withSign('gemini') }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(force), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
+  return { cli: { claude: withSign('claude'), codex: withSign('codex'), agy: withSign('agy'), gemini: withSign('gemini'), grok: withSign('grok') }, extras: d.extras.filter((x) => !custom.some((c) => c.template.split(' ')[0] === x.template.split(' ')[0])), custom, git: git.tools(force), control: { enabled: control.status().enabled, ready: control.status().ready }, checkedAt: d.checkedAt, keys: vault.list(userId), list: engines.available(userId) };
 }
 
 function setupChecklist(user) {

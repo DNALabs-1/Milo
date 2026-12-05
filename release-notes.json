@@ -584,5 +584,13 @@
   "1.33.1": [
     "No paid AI? Setup now shows the best free setup first: Antigravity (Google’s agent, free with a Google account) and a free Gemini key, with Milo’s own AI as the backup that never runs out.",
     "Gemini CLI is now labelled correctly: Google moved its free tier to Antigravity, so Gemini CLI needs a Google AI plan or a key."
+  ],
+  "1.34.0": [
+    "Grok Build: if you pay for SuperGrok or X Premium+, connect xAI’s Grok Build (beta) as an AI app on your computer. It uses your plan, no API key.",
+    "Corrected AI labels everywhere: Gemini CLI now needs a Google AI plan or a key (Google moved its free tier to Antigravity), and the Grok key says plainly it’s pay-per-use.",
+    "Leaving setup’s AI step with no AI connected now offers the two free ones (Antigravity and a Gemini key) first.",
+    "Walkthroughs with the desktop orb: the orb tucks its chat away and points with its arm, and each step shows once (no repeats).",
+    "Pods: one tile cycles through ideas a Pod can really be (games, calculators, trackers, dashboards, timers, converters…). Press it to use one. No more picking a type first.",
+    "Suggested things to ask in empty chats, on Home and in the desktop orb, like Claude and ChatGPT."
   ]
 }
