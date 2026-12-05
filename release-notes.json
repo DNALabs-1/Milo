@@ -559,5 +559,9 @@
     "The desktop orb’s chat opens and closes only when you click. News waits inside with a badge and a glow.",
     "You can always see Milo working: dots, what it’s doing, and a seconds counter, in chats, the corner orb and the desktop orb.",
     "A “Milo guide.md” file in your Milo folder explains every part of Milo, kept up to date, so any AI (and you) can read how Milo works."
+  ],
+  "1.31.1": [
+    "Milo’s own AI answers much faster: its hidden “thinking” is switched off for everyday answers, it stays loaded between questions instead of starting cold each time, and it uses less graphics memory so it runs fully on your graphics card.",
+    "Every AI in Milo now answers in a clear, plain tone like Claude or ChatGPT: no emoji, no hype."
   ]
 }
