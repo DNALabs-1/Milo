@@ -68,6 +68,7 @@ try {
     await step('memory tidy status', async () => 'on' in (await api('/api/memory')).tidy);
     await step('memory tidy runs', async () => { await api('/api/memory', 'POST', { text: 'Likes coffee' }); await api('/api/memory', 'POST', { text: 'likes  coffee!' }); const r = await api('/api/memory/tidy', 'POST', {}); return r.ok && (await api('/api/memory')).list.filter((x) => /coffee/i.test(x.text)).length === 1; });
     await step('memory tidy undo', async () => { await api('/api/memory/tidy/undo', 'POST', {}); return (await api('/api/memory')).list.filter((x) => /coffee/i.test(x.text)).length === 2; });
+    await step('add a computer: code shown', async () => { const x = await api('/api/pair', 'POST'); const ok = x.state === 'waiting' && /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(x.code); await api('/api/pair', 'DELETE'); return ok; });
     await step('AI placement list', async () => { const x = await api('/api/placement'); return Array.isArray(x.models) && Array.isArray(x.gpus) && Array.isArray(x.suggestions); });
     await step('AI placement: model files found by name', async () => { const pl = await import('../lib/placement.js'); return pl.manifestPath('/m', 'qwen3.5:4b').replace(/\\/g, '/').endsWith('manifests/registry.ollama.ai/library/qwen3.5/4b') && pl.manifestPath('/m', 'me/tool:7b').replace(/\\/g, '/').endsWith('registry.ollama.ai/me/tool/7b'); });
     await step('home page loads', async () => (await (await fetch(`http://127.0.0.1:${PORT}/`)).text()).includes('<'));

@@ -71,7 +71,13 @@ console.log('Built', path.relative(ROOT, exe), Math.round(fs.statSync(exe).size 
 const entries = []; // [name in zip, data, mode]
 const appRoot = 'Milo.app/Contents/';
 entries.push([appRoot + 'Info.plist', Buffer.from(fs.readFileSync(path.join(ROOT, 'installer', 'mac', 'Info.plist'), 'utf8').replace(/__VERSION__/g, version)), 0o100644]);
-entries.push([appRoot + 'MacOS/Milo', fs.readFileSync(path.join(ROOT, 'installer', 'mac', 'Milo')), 0o100755]);
+// The app's front door is a tiny native program (installer/mac/launcher, made from launcher.c on a Mac by the
+// "Mac disk image" workflow) that runs the start script; without it, the script itself is the front door (older way).
+const LAUNCHER = path.join(ROOT, 'installer', 'mac', 'launcher');
+if (fs.existsSync(LAUNCHER)) {
+  entries.push([appRoot + 'MacOS/Milo', fs.readFileSync(LAUNCHER), 0o100755]);
+  entries.push([appRoot + 'Resources/milo.sh', fs.readFileSync(path.join(ROOT, 'installer', 'mac', 'Milo')), 0o100755]);
+} else entries.push([appRoot + 'MacOS/Milo', fs.readFileSync(path.join(ROOT, 'installer', 'mac', 'Milo')), 0o100755]);
 entries.push([appRoot + 'PkgInfo', Buffer.from('APPL????'), 0o100644]);
 const icns = path.join(TMP, 'Milo.icns');
 // the Mac icon is laid out the way Apple's are (installer/brand/art.py makes it), so the Mac shows it like any other app

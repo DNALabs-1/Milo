@@ -699,5 +699,10 @@
   "1.47.2": [
     "Mac: a new install window you can read. The names under the icons (“Milo” and “Applications”) were black on dark; the window is now light, so they stand out.",
     "Mac: Milo’s icon now has the same rounded shape and shadow as other Mac apps, in the install window, Applications, Launchpad and the Dock."
+  ],
+  "1.48.0": [
+    "Add a computer with a code: on your main Milo, Settings › Sync & devices › Add a computer shows a code. On the new computer choose “I already have Milo: connect this computer”, type it, and press Allow on the main one. Your account and AI keys come over, then the new computer runs its own setup (its Milo folder, brain and hardware).",
+    "Mac: Milo is now a native app for Apple-silicon Macs. It used to run through Rosetta (the Intel translator), which made it slower and caused the “Support ending for Intel-based apps” warning. Opening the new version replaces the Intel parts automatically.",
+    "Website: the moment you download Milo, a guide shows the three steps to open it, with pictures of exactly what your Mac or PC will show and which button to press."
   ]
 }

@@ -1615,3 +1615,4 @@ html.is-working::before{content:"";position:fixed;left:0;top:0;height:2px;width:
 @keyframes wkbar{0%{transform:translateX(-100%)}100%{transform:translateX(430%)}}
 @media (prefers-reduced-motion:reduce){.working,html.is-working::before{animation:none}.working{box-shadow:0 0 0 2px color-mix(in srgb,var(--a) 45%,transparent)}}
 .tt-which{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.tt-which>div{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.paircode{font-size:clamp(26px,5vw,38px);letter-spacing:.14em;text-align:center;padding:14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--a) 50%,transparent);color:var(--a);user-select:all}

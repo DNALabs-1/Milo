@@ -21,6 +21,11 @@ jobs:
           node-version: 22
       - name: Tools
         run: python3 -m pip install --break-system-packages --quiet dmgbuild pillow || python3 -m pip install --quiet dmgbuild pillow
+      - name: Native front door (Apple silicon + Intel)
+        run: |
+          clang -O2 -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -o installer/mac/launcher installer/mac/launcher.c
+          codesign --force --sign - installer/mac/launcher
+          lipo -archs installer/mac/launcher
       - name: Milo.app
         run: node scripts/build-installers.mjs --mac-only
       - name: Seal the app
@@ -36,6 +41,6 @@ jobs:
           echo "{\"version\":\"$V\",\"built\":\"$(date -u +%FT%TZ)\"}" > installers/dmg.json
           git config user.name "Milo build"
           git config user.email "build@milo.local"
-          git add installers/Milo.dmg installers/dmg.json
+          git add installers/Milo.dmg installers/dmg.json installer/mac/launcher
           git commit -m "Mac disk image for Milo $V" || exit 0
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done

@@ -192,6 +192,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Always in the background", d: "Work for another computer runs at low priority. If someone sits down and starts something heavy, Milo pauses it, checks the computer is still busy without it, and carries on when it's quiet." },
       { t: "Only where you allow it", d: "A computer takes work only if you switched that on there, and only from the computers you trust. When one is flat out, Milo tells you which one is free, or sends the step there itself if you chose that." },
       { t: "Memory on all of them", d: "What one computer learns about you, the others know. Forget something on one and it's forgotten on all." },
+      { t: "Add a computer with a code", d: "Your main Milo shows a code; type it on the new computer and press Allow. Same account and AI keys come over, then the new computer sets up its own folder, brain and hardware." },
       { t: "Every drive, every graphics card", d: "Keep a small AI on your external SSD to save space, pin a big one to your strongest graphics card, or run one on the processor only. Moving copies the files first; the old copy goes only if you tick the box." },
       { t: "Ideas, never surprises", d: "Unreal busy on your main graphics card? Milo suggests running your AI on the second one. Drive nearly full? It suggests moving an AI you rarely use to the SSD. Press Do it, ask the orb why, or say Not now." },
       { t: "Share with your Crew", d: "Lend a spare computer to people in your Crew. They see whether it's free, never what it's doing.", soon: true },

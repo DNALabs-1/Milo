@@ -24,7 +24,13 @@ fetch() {
   done
   wait $cp
 }
-ARCH=$(uname -m); [ "$ARCH" = "x86_64" ] && ARCH=x64
+# The real chip, even if this script was started through Rosetta (uname then says x86_64 on an Apple-silicon Mac,
+# which made Milo fetch the Intel engine and window: slow, and macOS warns Intel apps will stop working).
+ARCH=$(uname -m); [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && ARCH=arm64; [ "$ARCH" = "x86_64" ] && ARCH=x64
+LARCH=$ARCH; [ "$LARCH" = "x64" ] && LARCH=x86_64
+# An engine or window fetched for the wrong chip by an older Milo is replaced (settings and chats are untouched).
+if [ -x "$RT/bin/node" ] && ! lipo -archs "$RT/bin/node" 2>/dev/null | grep -qw "$LARCH"; then rm -rf "$RT"; fi
+if [ -d "$WIN" ] && ! lipo -archs "$WIN/Contents/MacOS/Electron" 2>/dev/null | grep -qw "$LARCH"; then rm -f "$WIN/Contents/Resources/milo-shell.txt"; fi
 
 # 1. Milo's engine
 if [ ! -x "$RT/bin/node" ]; then

@@ -69,6 +69,7 @@ import * as push from './lib/push.js';
 import * as photos from './lib/photos.js';
 import * as powers from './lib/powers.js';
 import * as placement from './lib/placement.js';
+import * as pair from './lib/pair.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -171,6 +172,10 @@ async function api(req, res, url, user, token, preBody) {
     return ok(res, { version: VERSION, owner: feedback.isOwner(), hasUsers: db.users.length > 0, registration: db.users.length > 0 ? 'closed' : 'open', sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
   }
   // ---- bring a Milo over from another computer (only on a fresh, empty Milo) ----
+  // a new computer joining your Milo with a code (only while this Milo has no account yet, and only on the computer itself)
+  if (p === '/api/pair/join' && m === 'POST') { if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); r = pair.join(String(b.code || ''), String(b.os || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/pair/join' && m === 'GET') { if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); return ok(res, pair.joinStatus()); }
+  if (p === '/api/pair/join' && m === 'DELETE') { pair.leave(); return ok(res, { ok: true }); }
   if (p === '/api/transfer/bring' && m === 'POST') { if (req.remote) return send(res, 403, { error: 'Do this on the computer itself.' }); r = transfer.bring(b); if (r.error) return bad(res, r.error); store.log('', 'devices', `Brought this Milo over from ${r.from}`); return ok(res, r); }
   // ---- auth ----
   if (p === '/api/auth/register' && m === 'POST') {
@@ -598,6 +603,10 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/playbook' && m === 'GET') return ok(res, insights.playbook(user.id));
   if ((mm = p.match(/^\/api\/cloud\/([^/]+)\/stop$/)) && m === 'POST') { r = cloud.stop(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res); }
   // ---- your Milo on other computers ----
+  if (p === '/api/pair' && m === 'GET') { if (!needAdmin()) return; return ok(res, pair.status()); }
+  if (p === '/api/pair' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on your computer itself.'); r = pair.start(user.id); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/pair/answer' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on your computer itself.'); r = await pair.answer(!!b.allow); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/pair' && m === 'DELETE') { if (!needAdmin()) return; return ok(res, pair.stop()); }
   if (p === '/api/transfer/places' && m === 'GET') { if (!needAdmin()) return; return ok(res, { places: transfer.places() }); }
   if (p === '/api/transfer' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = transfer.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/transfer/remove' && m === 'POST') { if (!needAdmin()) return; if (req.remote) return bad(res, 'Do this on the computer itself.'); r = transfer.removeHere(b.confirm); if (r.error) return bad(res, r.error); return ok(res, r); }
