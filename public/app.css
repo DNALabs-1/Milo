@@ -1481,3 +1481,19 @@ html.classic #guidex .gcard{background:var(--bg)}
 .sbhelp:not(.sbquit){width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;border:1px solid var(--line);color:var(--mut)}
 .sbhelp:not(.sbquit):hover{color:var(--a);border-color:color-mix(in srgb,var(--a) 55%,transparent);background:color-mix(in srgb,var(--a) 8%,transparent)}
 .sbhelp:not(.sbquit) svg{width:17px;height:17px}
+/* Help: topics on the left, overview cards or an article on the right */
+.hlpwrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;align-items:start;margin-top:8px}
+.hlpside{position:sticky;top:12px;max-height:calc(100vh - 140px);overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:6px}
+.hs-sec{display:flex;flex-direction:column;gap:2px}.hs-sec .lb{margin:0 0 4px 8px}
+.hs-link{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:13.5px}
+.hs-link:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.hs-link.on{background:color-mix(in srgb,var(--a) 14%,transparent);color:var(--a)}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.hcard{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent);color:var(--ink);text-decoration:none;min-height:96px}
+.hcard:hover{border-color:color-mix(in srgb,var(--a) 50%,transparent);background:color-mix(in srgb,var(--a) 6%,transparent)}
+.hc-ic{font-size:20px}
+.hart{display:flex;flex-direction:column;gap:16px;line-height:1.6;max-width:820px}
+.ha-head{display:flex;gap:14px;align-items:center}.ha-ic{font-size:34px;line-height:1}
+.ha-blk h3{margin:0 0 6px;font-size:14px;letter-spacing:.02em;color:var(--a)}.ha-blk p{margin:0}.ha-blk ul,.ha-blk ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.ha-ex{display:grid;gap:8px}.ha-exi{padding:10px 12px;border-radius:10px;border-left:3px solid var(--a);background:color-mix(in srgb,var(--a) 6%,transparent);font-size:14px}
+.ha-pn{border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:820px){.hlpwrap{grid-template-columns:1fr}.hlpside{position:static;max-height:none;flex-direction:row;overflow-x:auto;gap:10px}.hs-sec{min-width:200px}}

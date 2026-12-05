@@ -600,5 +600,8 @@
   "1.35.0": [
     "The Help page is rebuilt: about 50 topics in 7 sections covering every part of Milo (setup, the orb, chats, projects, automations, Minis, Pods, Brains, Think Tank, Studio, your AIs, Hardware, phone, sharing, settings, safety and troubleshooting). Each has what it does, step-by-step how to use it, tips, an Open it button, and Walk me through it where there’s a walkthrough. Search it as you type.",
     "A cleaner ? help button."
+  ],
+  "1.36.0": [
+    "Help is now a full guide: 50 features in 7 sections, each with its own page: what it is, what you can do with it, why it matters, real examples, how to use it, and tips. Find any feature fast from the list on the left or by searching, then jump straight to it with Open or Walk me through it."
   ]
 }
