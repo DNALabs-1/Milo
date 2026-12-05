@@ -27,7 +27,7 @@ jobs:
         run: codesign --force --deep --sign - .installer-build/mac/Milo.app && codesign --verify --deep .installer-build/mac/Milo.app
       - name: Disk image
         run: |
-          python3 -m dmgbuild -s installer/mac/dmg-settings.py -D app=.installer-build/mac/Milo.app -D bg=installer/brand/dmg-bg.png -D icon=.installer-build/Milo.icns Milo installers/Milo.dmg
+          python3 -m dmgbuild -s installer/mac/dmg-settings.py -D app=.installer-build/mac/Milo.app -D bg=installer/brand/dmg-bg.png -D icon=.installer-build/Milo.icns "Install Milo" installers/Milo.dmg
           hdiutil verify installers/Milo.dmg
           hdiutil attach -nobrowse -readonly -mountpoint /tmp/milo-dmg installers/Milo.dmg && ls -la /tmp/milo-dmg && hdiutil detach /tmp/milo-dmg
       - name: Add it to the website
