@@ -622,5 +622,8 @@
     "Walkthroughs and notifications get their own small tab instead of landing in your chat. It closes by itself when the walkthrough ends or once you’ve read the news.",
     "Leaving the page a walkthrough is on ends it, in Milo and on the orb.",
     "An orb chat left alone for 4 hours starts fresh (the old one stays in Milo › Chats)."
+  ],
+  "1.40.0": [
+    "Milo tidies its memory in the background: it merges lines that say the same thing and removes ones a newer line has replaced. See what changed, tidy now, undo the last tidy, or turn it off in Settings › Memory."
   ]
 }

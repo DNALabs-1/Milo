@@ -63,6 +63,9 @@ try {
     await step('backups listed', async () => (await api('/api/backups')).backups.length >= 1);
     await step('engines', () => api('/api/engines'));
     await step('update status', () => api('/api/update'));
+    await step('memory tidy status', async () => 'on' in (await api('/api/memory')).tidy);
+    await step('memory tidy runs', async () => { await api('/api/memory', 'POST', { text: 'Likes coffee' }); await api('/api/memory', 'POST', { text: 'likes  coffee!' }); const r = await api('/api/memory/tidy', 'POST', {}); return r.ok && (await api('/api/memory')).list.filter((x) => /coffee/i.test(x.text)).length === 1; });
+    await step('memory tidy undo', async () => { await api('/api/memory/tidy/undo', 'POST', {}); return (await api('/api/memory')).list.filter((x) => /coffee/i.test(x.text)).length === 2; });
     await step('home page loads', async () => (await (await fetch(`http://127.0.0.1:${PORT}/`)).text()).includes('<'));
   }
 

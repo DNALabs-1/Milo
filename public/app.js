@@ -2755,8 +2755,18 @@ async function memoryHtml() {
   const mine = m.list.filter((x) => x.source !== 'learned').slice().reverse(), auto = m.list.filter((x) => x.source === 'learned').slice().reverse();
   return `${m.ask && m.ask.length ? `<section class="pn col" style="gap:10px;max-width:860px;border-color:color-mix(in srgb,#FFC46B 55%,transparent)"><span class="lb" style="color:#FFC46B">SHOULD I UPDATE MY MEMORY?</span>${m.ask.map((a) => `<div class="memask"><span class="small"><span class="muted">I have:</span> “${h(a.was)}”<br><span class="muted">You said something different. Change it to:</span> “<b>${h(a.next)}</b>”</span><span style="display:flex;gap:6px"><button class="btn sm" data-act="mem-ask" data-id="${a.id}" data-v="1">Update it</button><button class="btn2 sm" data-act="mem-ask" data-id="${a.id}" data-v="0">Keep the old one</button></span></div>`).join('')}</section>` : ''}
   ${HEAD}
+  ${memTidyHtml(m)}
   <section class="pn col" style="gap:2px;max-width:860px"><span class="lb" style="margin-bottom:6px">ADDED BY YOU · ${mine.length}</span>${mine.length ? mine.map(memRow).join('') : '<span class="muted small">Nothing yet. Add something above, or say “remember that…” in any chat.</span>'}</section>
   <section class="pn col" style="gap:2px;max-width:860px"><span class="lb" style="margin-bottom:6px">LEARNED BY MILO · ${auto.length}</span><span class="muted small" style="margin-bottom:6px">Things Milo picked up from your chats. When you correct Milo, it fixes these; when something clashes, it asks you first.</span>${auto.length ? auto.map(memRow).join('') : '<span class="muted small">Milo hasn’t learned anything yet. Just talk to it.</span>'}</section>`;
+}
+// Milo reviews its memory in the background: merges duplicates, removes lines a newer one replaced. Shown here, with undo.
+function memTidyHtml(m) {
+  const t = m.tidy || {}; const l = t.last;
+  const said = !l ? 'Hasn’t needed a tidy yet.' : l.undone ? `Last tidy ${ago(l.at)} was undone.` : (l.merged || l.dropped) ? `Last tidy ${ago(l.at)}: merged ${l.merged} duplicate${l.merged === 1 ? '' : 's'}, removed ${l.dropped} outdated line${l.dropped === 1 ? '' : 's'} (${l.before} → ${l.after}).` : `Last tidy ${ago(l.at)}: everything was already in order.`;
+  const ch = l && !l.undone && l.changes && l.changes.length ? `<details class="small"><summary class="muted" style="cursor:pointer">What changed</summary><div class="col" style="gap:6px;margin-top:6px">${l.changes.map((c) => `<div class="memtidy"><span class="lb" style="color:${c.kind === 'drop' ? '#FFC46B' : 'var(--a)'}">${c.kind === 'drop' ? 'REMOVED (OUT OF DATE)' : 'MERGED'}</span><span class="muted">${c.was.map((w) => '“' + h(w) + '”').join('<br>')}</span><span>${c.kind === 'drop' ? 'Replaced by' : 'Now'}: “${h(c.now)}”</span></div>`).join('')}</div></details>` : '';
+  return `<section class="pn col" style="gap:8px;max-width:860px"><div class="spread"><span><span class="lb okc">TIDIES ITSELF</span><br><span class="muted small">Milo reviews its memory in the background: it merges lines that say the same thing and removes ones a newer line has replaced. Nothing you added yourself is removed unless a newer line replaces it.</span></span>${sw(t.on, `data-act="mem-tidy-on" data-v="${t.on ? 0 : 1}" aria-label="Tidy memory in the background"`)}</div>
+  <span class="small">${t.running ? '<span class="okc">Tidying now…</span>' : said}</span>${ch}
+  <div class="row" style="gap:8px"><button class="btn2 sm" data-act="mem-tidy" ${t.running || m.list.length < 2 ? 'disabled' : ''}>Tidy now</button>${l && !l.undone && (l.merged || l.dropped) ? '<button class="btn2 sm" data-act="mem-tidy-undo">Undo last tidy</button>' : ''}</div></section>`;
 }
 async function alertsHtml() {
   const p = await api('/api/push'); const b = p.briefing || {};
@@ -3593,6 +3603,9 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'mini-del') { if (!await confirmBox('Delete this Mini? Its chats stay.')) return; await api('/api/minis/' + d.id, { method: 'DELETE' }); go('minis'); }
     else if (a === 'mini-ask') { const r = await api(`/api/minis/${d.id}/chat`, { method: 'POST', body: { text: d.v } }); go('chats/' + r.id); }
     else if (a === 'mem-on') { await api('/api/memory', { method: 'POST', body: { on: d.v === '1' } }); render(true); }
+    else if (a === 'mem-tidy-on') { await api('/api/memory/tidy', { method: 'POST', body: { on: d.v === '1' } }); render(true); }
+    else if (a === 'mem-tidy') { el.disabled = true; el.textContent = 'Tidying…'; try { const r = await api('/api/memory/tidy', { method: 'POST', body: {} }); toast(r.merged || r.dropped ? `Merged ${r.merged}, removed ${r.dropped}.` : 'Everything was already in order.'); } catch (e) { toast(e.message); } render(true); }
+    else if (a === 'mem-tidy-undo') { await api('/api/memory/tidy/undo', { method: 'POST', body: {} }); toast('Put back as it was.'); render(true); }
     else if (a === 'mem-del') { await api('/api/memory/' + d.id, { method: 'DELETE' }); render(true); }
     else if (a === 'mem-edit') { const t = await askText('Edit', d.v); if (!t || !t.trim()) return; await api('/api/memory/' + d.id, { method: 'PATCH', body: { text: t } }); render(true); }
     else if (a === 'mem-clear') { if (!await confirmBox('Forget everything in Milo memory? This can’t be undone.')) return; await api('/api/memory/clear', { method: 'POST' }); render(true); }

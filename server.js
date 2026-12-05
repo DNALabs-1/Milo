@@ -600,7 +600,9 @@ async function api(req, res, url, user, token, preBody) {
     return bad(res, 'Unknown setting.');
   }
   if (p === '/api/memory/ask' && m === 'POST') { r = memory.answer(user.id, String(b.id || ''), !!b.yes); if (r.error) return bad(res, r.error); return ok(res, r); }
-  if (p === '/api/memory' && m === 'GET') return ok(res, { on: memory.on(user.id), list: memory.list(user.id), ask: memory.pending(user.id) });
+  if (p === '/api/memory' && m === 'GET') return ok(res, { on: memory.on(user.id), list: memory.list(user.id), ask: memory.pending(user.id), tidy: memory.tidyStatus(user.id) });
+  if (p === '/api/memory/tidy' && m === 'POST') { if ('on' in b) { prof.prefs = { ...(prof.prefs || {}), memoryTidy: !!b.on }; store.save(); return ok(res); } r = await memory.tidy(user.id, ai, 'you'); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/memory/tidy/undo' && m === 'POST') { r = memory.undoTidy(user.id); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/memory' && m === 'POST') { if ('on' in b) { prof.prefs = { ...(prof.prefs || {}), memory: !!b.on }; store.save(); return ok(res); } r = memory.add(user.id, b.text, 'you'); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/memory/clear' && m === 'POST') return ok(res, memory.clear(user.id));
   if ((mm = p.match(/^\/api\/memory\/([^/]+)$/))) { if (m === 'DELETE') return ok(res, memory.remove(user.id, mm[1])); if (m === 'PATCH') { r = memory.update(user.id, mm[1], String(b.text || '')); if (r.error) return bad(res, r.error); return ok(res); } }
@@ -954,6 +956,7 @@ setInterval(async () => {
 function busyCount() { const db = store.get(); const fresh = (t, h) => Date.now() - Date.parse(t || 0) < h * 3600e3; return db.runs.filter((x) => (x.status === 'running' || x.status === 'queued') && fresh(x.createdAt, 6)).length + db.chats.filter((c) => (c.messages || []).some((m) => m.pending && fresh(m.at, 0.5))).length; }
 cloud.startIdleWatch();
 problems.start((id) => engines.readLog(id));
+memory.startTidy(ai);
 integrity.start();
 watchers.start(ai);
 minis.start();
