@@ -8,7 +8,9 @@ const WATCH = /\b(watch|keep an eye|follow along|watch this)\b/i;
 const STOPWATCH = /\b(stop watching|done|that'?s it|explain|what did (you|it) (see|show)|how do (i|you) do (this|that)|summari[sz]e)\b/i;
 const LABEL = { idle: 'Here if you need me', listening: 'Listening… press again to send', thinking: 'Thinking…', watching: 'Watching', speaking: 'Speaking', offline: 'Milo isn’t running' };
 
-function set(state) { S.state = state; setTimeout(sendPaint, 0); $('app').className = 's-' + state + ($('app').classList.contains('dragging') ? ' dragging' : ''); $('state').textContent = LABEL[state] || ''; $('watchBtn').classList.toggle('on', S.watching); $('watchBtn').textContent = S.watching ? 'Explain what you saw' : 'Watch this'; $('talkBtn').classList.toggle('on', !!S.rec); }
+function secs(t0) { const s = Math.max(0, Math.round((Date.now() - t0) / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; }
+setInterval(() => { const e = document.querySelector('.think .tsec'); if (e && S.thinkAt) e.textContent = secs(S.thinkAt); }, 1000);
+function set(state) { const was = S.state; S.state = state; if ((was === 'thinking') !== (state === 'thinking') && S.open) setTimeout(draw, 0); setTimeout(sendPaint, 0); $('app').className = 's-' + state + ($('app').classList.contains('dragging') ? ' dragging' : ''); $('state').textContent = LABEL[state] || ''; $('watchBtn').classList.toggle('on', S.watching); $('watchBtn').textContent = S.watching ? 'Explain what you saw' : 'Watch this'; $('talkBtn').classList.toggle('on', !!S.rec); }
 function add(role, text, go, action) { S.msgs.push({ role, text, go, action }); S.msgs = S.msgs.slice(-12); draw(); }
 function draw() {
   const box = $('msgs'); box.innerHTML = '';
@@ -17,6 +19,11 @@ function draw() {
     if (m.sg && m === S.msgs[S.msgs.length - 1] && S.sg) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of m.sg) { const b = document.createElement('button'); b.className = 'go' + (k === 'next' || k === 'again' ? ' gnext' : ''); b.textContent = l; b.onclick = () => (k === 'stop' ? sgStop() : sgStep()); row.appendChild(b); } d.appendChild(row); }
     if (m.guide && m === S.msgs[S.msgs.length - 1] && S.guide) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of [['back', 'Back'], ['next', S.guide.last ? 'Done' : 'Next ›'], ['stop', 'Stop']]) { if (k === 'back' && !S.guide.i) continue; const b = document.createElement('button'); b.className = 'go' + (k === 'next' ? ' gnext' : ''); b.textContent = l; b.onclick = () => window.orb.api('POST', '/api/orb/guide/ctl', { do: k }); row.appendChild(b); } d.appendChild(row); } if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } if (m.action && m.action.confirm && !m.action.done) { const b = document.createElement('button'); b.className = 'go yes'; b.textContent = 'Yes: ' + m.action.label; b.onclick = async () => { b.disabled = true; try { const r = await window.orb.api('POST', '/api/orb/act', { id: m.action.id }); m.action.done = true; add('milo', r.say || 'Done.', r.open); speak(r.say || 'Done.'); } catch (e) { add('milo', e.message); } }; d.appendChild(document.createElement('br')); d.appendChild(b); }
     box.appendChild(d); }
+  if (S.state === 'thinking' || S.pending || S.looking) { // working on it: dots, what it's doing, and the seconds going by
+    const d = document.createElement('div'); d.className = 'm milo think'; S.thinkAt = S.thinkAt || Date.now();
+    d.innerHTML = '<span class="tdots"><i></i><i></i><i></i></span><span class="tlab"></span><span class="tsec"></span>';
+    d.querySelector('.tlab').textContent = S.looking ? 'Looking at your screen' : 'Thinking'; d.querySelector('.tsec').textContent = secs(S.thinkAt); box.appendChild(d);
+  } else S.thinkAt = 0;
   if (S.chat) { const l = document.createElement('button'); l.className = 'go hist'; l.textContent = 'See this conversation in Milo'; l.onclick = () => window.orb.openMilo(S.chat); box.appendChild(l); }
   box.scrollTop = box.scrollHeight;
 }
@@ -57,9 +64,9 @@ async function sgStart(goal) { S.sg = { goal, history: [] }; await sgStep(); }
 function sgStop(msg) { S.sg = null; window.orb.markHide && window.orb.markHide(); if (msg) add('milo', msg); else draw(); }
 async function sgStep() {
   if (!S.sg) return; const sg = S.sg;
-  $('state').textContent = 'Looking at your screen…'; // the chat stays open; it turns see-through for the screenshot
+  $('state').textContent = 'Looking at your screen…'; S.looking = true; S.thinkAt = Date.now(); if (S.open) draw(); // the chat stays open; it turns see-through for the screenshot
   let r; try { r = await window.orb.locate(sg.goal, sg.history); } catch (e) { r = { error: e.message }; }
-  $('state').textContent = 'Here if you need me';
+  $('state').textContent = 'Here if you need me'; S.looking = false;
   if (S.sg !== sg) return;
   const say = (text, btns) => { S.msgs.push({ role: 'milo', text, sg: btns }); S.msgs = S.msgs.slice(-12); open(true); };
   if (!r || r.error) return say((r && r.error) || 'Something went wrong looking at your screen.', [['again', 'Try again'], ['stop', 'Stop']]);
@@ -81,7 +88,8 @@ async function command(text) {
     if (hm && !miloPage) return sgStart(hm[2] + (hm[3] || '')); }
   if (/walk me|show me how|guide me/i.test(t)) { const l = t.toLowerCase(); const g = /relay|supabase/.test(l) ? 'relay' : /phone|pair/.test(l) ? 'phone' : /\bai\b|engine|claude|chatgpt|gemini/.test(l) ? 'ai' : /automation/.test(l) ? 'automation' : /\bpod/.test(l) ? 'pod' : /cowork|share|friend|crew/.test(l) ? 'cowork' : /connect|gmail|notion|slack|stripe|calendar/.test(l) ? 'connector' : /project/.test(l) ? 'project' : ''; if (g) { window.orb.openMilo(); setTimeout(() => window.orb.api('POST', '/api/orb/guide/ctl', { do: 'start', name: g }), 1200); add('milo', 'Opening Milo. Follow the glowing outline and the pointing hand; press Next here or in Milo when you’re ready.'); return; } }
   let img = '';
-  if (SCREEN.test(t)) { try { img = await window.orb.shot(); } catch {} if (!img) add('milo', 'I couldn’t see your screen. On a Mac, allow Milo in System Settings › Privacy & Security › Screen Recording, then ask again.'); }
+  const wantShot = S.screenAsk || SCREEN.test(t); S.screenAsk = false;
+  if (wantShot) { try { img = await window.orb.shot(); } catch {} if (!img) add('milo', 'I couldn’t see your screen. On a Mac, allow Milo in System Settings › Privacy & Security › Screen Recording, then ask again.'); }
   ask(t, img ? [img] : []);
 }
 async function startWatch() { S.watching = true; await window.orb.watchStart(); set('watching'); add('milo', 'Yes, watching. Say or press “Explain” when you want the steps.'); speak('Yes, watching.'); }
@@ -121,7 +129,7 @@ window.orb.on('event', ({ type, data }) => {
   if (type === 'offline') { set('offline'); return; }
   if (S.state === 'offline') set('idle');
   if (type === 'look' && data.state === 'reply' && S.ignoreNext) { S.ignoreNext = false; return; }
-  if (type === 'look' && data.state === 'reply') { S.pending = false; S.chat = data.chat || S.chat; add('milo', data.text, '', data.action); if (!S.open) open(true); speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
+  if (type === 'look' && data.state === 'reply') { S.pending = false; S.chat = data.chat || S.chat; add('milo', data.text, '', data.action); if (!S.open) { $('badge').hidden = false; buzz('info'); } speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
   else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
   else if (type === 'relay-setup' && data) { if (data.error) { buzz('problem'); pop(data.error); } else if (data.done) { buzz('done'); pop('Your own relay is ready. Milo restarts now; then pair your phone again in Settings › Phone.'); speak('Your own relay is ready.'); } else if (data.step && data.step !== S.relayStep) { S.relayStep = data.step; add('milo', data.step); } }
   else if (type === 'orb-guide' && data) { // a walkthrough in Milo: show the step here too, with a Next button
@@ -147,11 +155,11 @@ function buzz(kind) {
   ding(); const cur = $('app').dataset.alert; if (!cur || RANK[kind] >= RANK[cur]) $('app').dataset.alert = kind; }
 function seen() { delete $('app').dataset.alert; }
 // Like the old desktop helpers: a short note pops up, then tucks itself away if you don't open it.
+// The chat opens and closes only when you click: news waits inside, and the orb shows a badge and glows until you look.
 function pop(text, go) {
   add('milo', text, go);
   if (S.open) return;
-  $('badge').hidden = false; open(true);
-  clearTimeout(S.popTimer); S.popTimer = setTimeout(() => { if (S.open && document.activeElement !== $('q') && !S.rec) open(false); $('badge').hidden = false; }, 9000);
+  $('badge').hidden = false;
 }
 window.orb.on('watching', (d) => { if (S.watching) $('state').textContent = `Watching · ${d.seconds}s · ${d.shots} shots`; });
 window.orb.on('ptt', () => talk());
@@ -194,7 +202,7 @@ $('ask').addEventListener('submit', (e) => { e.preventDefault(); if (busy() && !
 $('sendBtn').addEventListener('click', (e) => { if (busy()) { e.preventDefault(); stopAll(); } });
 document.querySelector('.quick').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.q === 'look') command('What’s on my screen?');
+  if (b.dataset.q === 'look') { S.screenAsk = true; add('milo', 'What do you need help with on your screen? Tell me, and I’ll take a look.'); setTimeout(() => $('q').focus(), 30); } // you say what you need; no tour of every little thing on the screen
   else if (b.dataset.q === 'watch') { if (S.watching) stopWatch(); else startWatch(); }
   else if (b.dataset.q === 'talk') talk();
 });

@@ -517,6 +517,13 @@ const acroPill = (words) => `<span class="acro-pill" aria-label="${h(words.join(
 const CHAR = { svg: {}, loading: {} };
 const orbScale = () => { const v = Number(LS.get('orbScale')); return v >= 0.5 && v <= 2.5 ? v : 1; };
 const charPref = () => ((S.user || {}).prefs || {}).orbChar || { id: 'orb' };
+// "It's working": dots, what it's doing, and how long it's been, like Claude's own app. Ticks every second.
+function thinkHtml(label, since, extra) {
+  const t0 = since ? new Date(since).getTime() : Date.now();
+  return `<div class="think"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tlab">${h(label)}</span><span class="tsec mono" data-since="${t0}">${thinkSecs(t0)}</span>${extra || ''}</div>`;
+}
+function thinkSecs(t0) { const s = Math.max(0, Math.round((Date.now() - t0) / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; }
+setInterval(() => { for (const el of document.querySelectorAll('.think [data-since]')) el.textContent = thinkSecs(Number(el.dataset.since)); }, 1000);
 function charHtml(size, pref) {
   const c = pref || charPref(); const M = window.MiloChars;
   if (!M || !c.id || c.id === 'orb') return orb(size, 'mini');
@@ -685,7 +692,9 @@ function permsForm(o, onboarding) {
 }
 let OBL = '';
 // ---------- guided setup: one branded walk-through, every step can be skipped ----------
-const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['look', 'Make it yours'], ['orb', 'Milo orb'], ['perms', 'Permissions'], ['voice', 'Voice'], ['ai', 'Connect an AI'], ['accounts', 'Accounts'], ['phone', 'Your phone'], ['done', 'All set']];
+// The order matters: a working Milo first (its own AI brain, then permissions, then your other AIs), then the orb, which
+// now has a brain to answer with; after that, making it yours.
+const SU = [['welcome', 'Welcome'], ['home', 'Milo folder'], ['brain', 'Milo’s brain'], ['perms', 'Permissions'], ['ai', 'Your other AIs'], ['orb', 'Milo orb'], ['look', 'Make it yours'], ['voice', 'Voice'], ['accounts', 'Accounts'], ['phone', 'Your phone'], ['done', 'All set']];
 const SU_OB = ['welcome', 'home']; // these two come before Milo saves your profile
 const SU_INFO = {
   ai: ['Connect an AI', 'Pick one you already use. You can add more any time.', 'engines'],
@@ -694,6 +703,7 @@ const SU_INFO = {
   accounts: ['Connect your accounts', 'The most popular ones. 100+ more are in Settings › Connectors.', 'connectors'],
   phone: ['Milo on your phone', 'Use Milo from your phone, anywhere. Optional.', 'phone'],
   voice: ['Milo’s voice', 'Pick how Milo sounds, how fast it talks and how much it says. Press Hear it to try. Test checks your mic.', 'voice'],
+  brain: ['Milo’s brain', 'Milo is checking your computer to pick the AI that runs best on it. Free, private, works offline. You can change it later in Settings › Local models.', ''],
   look: ['Make it yours', 'Pick Milo’s look, colours and character. Change any of it later in Settings.', 'look'],
   how: ['How Milo works', 'Your AIs, working together. Here’s the idea in 30 seconds.', ''],
   orb: ['First, meet your Milo orb', 'A small orb that floats over every app. Put it on now and it walks you through the rest of setup. Ask it anything, any time.', ''],
@@ -863,6 +873,22 @@ async function cgOpen(k, cli) {
   CG.timer = setInterval(() => cgCheck(true), 3000);
 }
 // Milo's own free AI, set up right here in setup: Milo checks this computer, recommends a size, and installs it.
+// Setup's brain step: a live scan of this computer (shown as a radar while it looks), then the AI that fits it best.
+async function suBrainHtml() {
+  if (REMOTE) return '<span class="muted">Set this up on the computer.</span>';
+  if (!ST.scanShown) {
+    if (!ST.scanning) {
+      ST.scanning = true; const t0 = Date.now();
+      (async () => { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {}
+        await new Promise((z) => setTimeout(z, Math.max(0, 3200 - (Date.now() - t0)))); ST.scanShown = true; ST.scanning = false; if (route()[1] === 'brain') render(true); })();
+    }
+    return `<section class="pn su-radar"><div class="radar" aria-hidden="true"><i></i><b></b><b></b><b></b><span class="rdot d1"></span><span class="rdot d2"></span><span class="rdot d3"></span></div>
+      <div class="col" style="gap:6px"><b>Scanning your computer…</b><span class="muted small rlines"><span>Graphics card</span><span>Memory</span><span>Disk space</span><span>AIs already installed</span></span><span class="muted small">Read only. Nothing leaves this computer.</span></div></section>`;
+  }
+  const ready = ST.ready || (ST.job && ST.job.done && !ST.job.error);
+  return `${ready ? '' : '<div class="su-good">Here’s what fits your computer best. Press the button to download it: it keeps going in the background while you continue setup.</div>'}${await suLocalHtml()}
+    <span class="muted small">Using Claude, ChatGPT or Gemini already? You’ll connect them two steps from now.</span>`;
+}
 async function suLocalHtml() {
   if (!ST.scan) { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {} }
   if (ST.ready || (ST.job && ST.job.done && !ST.job.error)) return `<div class="su-tiles"><div class="su-tile on"><b>Milo's own AI</b><span class="muted small">${ST.scan && ST.scan.models && ST.scan.models.length ? 'Found on this computer: ' + h(ST.scan.models.slice(0, 4).map((x) => x.replace(/:latest$/, '')).join(', ')) + (ST.scan.models.length > 4 ? '…' : '') : 'Free and private, on this computer.'}</span><span class="su-tact"><span class="tag okc">✓ CONNECTED</span></span></div></div>`;
@@ -889,8 +915,7 @@ async function suAiHtml() {
     <span class="lb su-sec">MORE AIs BY API KEY</span>
     <div class="su-keys">${KEYS.filter(([k]) => !BIGKEYS.some((x) => x[0] === k)).map(([k, n]) => `<button type="button" class="chip${have.has(k) ? ' on' : ''}" data-act="key-how" data-v="${k}" title="How to get a ${h(n)} key">${have.has(k) ? '✓ ' : ''}${h(n)}</button>`).join('')}</div>
     <form data-form="add-key" class="su-keyform"><label for="suk" class="sr">API key</label><input id="suk" name="key" type="password" class="inp mono" placeholder="Paste any API key: Milo works out which AI it's for" autocomplete="off"><button class="btn2">Add</button></form>
-    <span class="lb su-sec">FREE · RUNS ON THIS COMPUTER</span>
-    ${REMOTE ? '' : await suLocalHtml()}
+    ${REMOTE ? '' : `<span class="lb su-sec">FREE · RUNS ON THIS COMPUTER</span>${ST.ready || (ST.job && ST.job.done && !ST.job.error) ? '<div class="su-good">✓ Milo’s own AI is set up (from the brain step).</div>' : ST.job && !ST.job.done ? `<div class="su-good">Milo’s own AI is still downloading: ${h(ST.job.msg || '')}</div>` : await suLocalHtml()}`}
     ${REMOTE ? '' : await orbAiHtml()}
     <p class="muted small su-alt">Installed something just now? <button class="link small" data-act="eng-refresh">Check again</button>${REMOTE ? '' : ` · Have an AI Milo didn’t spot? <button class="link small" data-act="scan-open">Look around this computer</button>`}</p>`;
 }
@@ -975,7 +1000,7 @@ async function renderSetup(key) {
     try {
       if (key === 'ai' && S.suFound !== 'ai') { S.suFound = 'ai'; try { S.cache.eng = await api('/api/engines/refresh', { method: 'POST' }); S.cache.engAt = Date.now(); } catch {} } // look again for AIs already on this computer
       if (key !== 'ai') S.suFound = '';
-      body = key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : key === 'look' ? (await vSettings('look', true)) + String(await vSettings('orb', true)).split('<section class="pn col" style="gap:12px"><span class="lb">MAKE YOUR OWN')[0] : await vSettings(SU_INFO[key][2], true);
+      body = key === 'brain' ? await suBrainHtml() : key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : key === 'look' ? (await vSettings('look', true)) + String(await vSettings('orb', true)).split('<section class="pn col" style="gap:12px"><span class="lb">MAKE YOUR OWN')[0] : await vSettings(SU_INFO[key][2], true);
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
     foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
   }
@@ -1111,7 +1136,7 @@ async function vChats(id, sub) {
   if (chat.miniId && !(S.miniList || []).some((m) => m.id === chat.miniId)) { try { S.miniList = (await api('/api/minis')).minis; } catch {} }
   S.ctx = { k: 'chat', id: chat.id, title: chat.title, projectId: chat.projectId };
   const pending = chat.messages.find((m) => m.pending);
-  return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai"><span class="typing" id="typing-${m.runId}">${h(ENG[m.engine] || '')} is working…</span></div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}</div>`).join('') : `<span class="muted small" style="text-align:center;margin:auto">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>`}</div>
+  return `<div class="chatv"><div class="msgs">${chat.messages.length ? chat.messages.map((m) => m.pending ? `<div class="msg ai">${thinkHtml(`${ENG[m.engine] || 'Your AI'} is thinking`, m.at, `<span class="typing" id="typing-${m.runId}"></span>`)}</div>` : m.role === 'you' ? `<div class="msg you">${h(m.text)}</div>` : `<div class="msg ai mdx" ${m.error ? 'style="border-color:rgba(255,138,122,.5)"' : ''}>${md(m.text)}</div>`).join('') : `<span class="muted small" style="text-align:center;margin:auto">Say anything. ${h(sysName())} sends it to ${h(ENG[chat.engine] || chat.engine)} and shows the reply here.</span>`}</div>
   ${composerHtml({ form: 'chat-send', id: chat.id, stopRun: pending ? pending.runId || '' : '', plus: true, tt: true, files: S.files, mini: chat.miniId ? (S.miniList || []).find((m) => m.id === chat.miniId) || { name: 'Mini' } : null, placeholder: `Message ${ENG[chat.engine] || chat.engine}`, engines: installed, engine: chat.engine, engChange: 'chat-engine', extraEng: installed.some((e) => e.id === chat.engine) ? '' : `<option value="${h(chat.engine)}" selected>${h(ENG[chat.engine] || chat.engine)} (not connected)</option>`, disabled: !!pending, autofocus: true })}
   <div class="chatfoot"><button class="link small" data-act="chat-save" data-id="${chat.id}" data-v="${chat.saved ? 0 : 1}">${chat.saved ? '✓ Saved' : 'Save chat'}</button><button class="link small" data-act="chat-del" data-id="${chat.id}">Delete chat</button></div></div>`;
 }
@@ -1792,7 +1817,7 @@ function helperDraw() {
   const busy = HP.msgs.some((m) => m.pending);
   const sugg = pid ? ['Add a step that checks everything before I approve', 'What does this project do?'] : r[0] === 'settings' ? ['What should I set up first?'] : ['Start a project for me'];
   const msg = (m) => m.role === 'you' ? `<div class="mh-you">${m.target ? `<span class="mh-tgt sm">◎ ${h(tgtName(m.target))}</span>` : ''}${h(m.text)}</div>`
-    : `<div class="mh-milo${m.error ? ' err' : ''}${m.pre ? ' pre' : ''}">${m.pending ? '<span class="mh-dots"><i></i><i></i><i></i></span>' : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
+    : `<div class="mh-milo${m.error ? ' err' : ''}${m.pre ? ' pre' : ''}">${m.pending ? thinkHtml('Thinking', m.at) : h(m.text)}${m.actions && m.actions.length ? `<div class="mh-acts">${m.actions.map((x) => `<button class="btn2 sm" data-hp="go" data-v="${h(x.to)}">${h(x.label)}</button>`).join('')}</div>${m.actions.some((x) => x.to === 'starter') && ST.job && !ST.job.done ? `<span class="small okc" data-hp-starter>${h(ST.job.msg)}</span>` : ''}` : ''}${m.guide ? '<span class="mh-note">Built-in guide · works with no AI connected</span>' : ''}${m.proposal ? `<div class="mh-prop">${m.proposal.changes.length ? m.proposal.changes.map((c, i) => `<label class="mh-ch"><input type="checkbox" data-hp-skip="${i}" ${m.proposal.applied ? 'disabled' : 'checked'}><span>${h(c.label)}</span></label>`).join('') : '<span class="muted small">No changes needed.</span>'}
       ${m.proposal.applied ? `<span class="okc small">✓ Applied${m.proposal.result && m.proposal.result.errs.length ? ` · ${m.proposal.result.errs.length} couldn’t be done` : ''}</span>` : m.proposal.changes.length ? `<div style="display:flex;gap:8px"><button class="btn sm" data-hp="apply" data-id="${m.proposal.id}">Apply</button>${m.proposal.projectId !== pid ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/project/${m.proposal.projectId}">Open project</a>` : ''}</div>` : ''}</div>` : ''}</div>`;
   orbPlace(el);
   brandOrbPaint();
@@ -1823,7 +1848,7 @@ async function helperSend(text, change) {
   }
   const r = route(); const pid = r[0] === 'project' ? r[1] : '';
   const main = document.querySelector('main'); const pageText = main ? main.innerText.slice(0, 3500) : '';
-  HP.sending = true; helperDraw();
+  HP.sending = true; HP.msgs = [...HP.msgs, { role: 'you', text, local: true }, { role: 'milo', text: '', pending: true, local: true, at: new Date().toISOString() }]; helperDraw();
   const target = HP.target; HP.target = null;
   try { await api('/api/helper', { method: 'POST', body: { text, page: pageLabel(), pageText, projectId: pid, change: !!(pid && change), target } }); await helperLoad(); }
   catch (e) { toast(e.message); }

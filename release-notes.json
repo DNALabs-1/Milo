@@ -551,5 +551,13 @@
   ],
   "1.30.3": [
     "The desktop orb’s chat stays open after you send a message, until you close it. Questions like “how do I…” are answered in the chat, and when the orb does look at your screen, the chat stays open (it just turns see-through for the screenshot)."
+  ],
+  "1.31.0": [
+    "New setup order, so Milo works from the first minutes: Welcome › Milo folder › Milo’s brain › Permissions › your other AIs › Milo orb › Make it yours › Voice › Accounts › Phone. The orb you put on your desktop already has a brain to answer with.",
+    "Milo’s brain step: Milo scans your computer live (with a radar while it looks), then suggests the AI that fits. It downloads in the background while you carry on, and you can change it later in Settings › Local models.",
+    "“Help with my screen” on the desktop orb asks what you need first, then looks, instead of describing everything on your screen.",
+    "The desktop orb’s chat opens and closes only when you click. News waits inside with a badge and a glow.",
+    "You can always see Milo working: dots, what it’s doing, and a seconds counter, in chats, the corner orb and the desktop orb.",
+    "A “Milo guide.md” file in your Milo folder explains every part of Milo, kept up to date, so any AI (and you) can read how Milo works."
   ]
 }

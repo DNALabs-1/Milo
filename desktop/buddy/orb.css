@@ -89,6 +89,9 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .sizeh[hidden]{display:none}
 .resizing .orb{outline:1.5px dashed rgba(92,255,224,.75);outline-offset:-2px;border-radius:14px;animation:none!important}
 .airow{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);flex:none}.airow select{flex:1;min-width:0;height:26px;border-radius:8px;border:1px solid rgba(92,255,224,.25);background:rgba(0,0,0,.3);color:var(--ink);font:inherit;font-size:12px;padding:0 6px}.airow select:focus{outline:none;border-color:var(--a)}.airow option{background:#06121a;color:var(--ink)}
+.m.think{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px}.m.think .tlab{color:var(--ink)}.m.think .tsec{font-size:11px;opacity:.75;font-family:ui-monospace,Consolas,monospace}
+.tdots{display:inline-flex;gap:3px}.tdots i{width:6px;height:6px;border-radius:50%;background:var(--a);animation:tdot 1.2s ease-in-out infinite}.tdots i:nth-child(2){animation-delay:.18s}.tdots i:nth-child(3){animation-delay:.36s}
+@keyframes tdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 .grow-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.grow-btns .go{margin:0}.m .go.gnext{background:var(--a);color:#04130f;border-color:var(--a);font-weight:600}
 
 /* no square around the orb or any character: everything fades out before the edge of its little window */

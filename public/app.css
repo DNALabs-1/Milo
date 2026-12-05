@@ -1416,3 +1416,29 @@ html.classic #guidex .gcard{background:var(--bg)}
 .ss-dot{width:10px;height:10px;border-radius:2px;background:#FF7A85}
 .su-secsub{display:block;margin:-2px 0 8px}
 #tourx .tcard.moving{opacity:.6;pointer-events:none;transition:opacity .15s}
+/* setup: scanning the computer */
+.su-radar{display:flex;align-items:center;gap:28px;flex-wrap:wrap;padding:28px}
+.radar{position:relative;width:150px;height:150px;border-radius:50%;flex:none;background:radial-gradient(circle,color-mix(in srgb,var(--a) 10%,transparent),transparent 70%);border:1px solid color-mix(in srgb,var(--a) 40%,transparent);overflow:hidden}
+.radar b{position:absolute;border-radius:50%;border:1px solid color-mix(in srgb,var(--a) 22%,transparent)}
+.radar b:nth-of-type(1){inset:18%}.radar b:nth-of-type(2){inset:36%}.radar b:nth-of-type(3){inset:49%;background:var(--a)}
+.radar i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,color-mix(in srgb,var(--a) 55%,transparent),transparent 70deg);animation:rsweep 1.6s linear infinite}
+.rdot{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--a);box-shadow:0 0 8px var(--a);opacity:0;animation:rblip 1.6s ease-out infinite}
+.rdot.d1{left:28%;top:30%;animation-delay:.2s}.rdot.d2{left:66%;top:58%;animation-delay:.7s}.rdot.d3{left:38%;top:70%;animation-delay:1.1s}
+.rlines{display:flex;flex-direction:column;gap:2px}.rlines span{opacity:.35;animation:rline .3s .3s forwards}
+.rlines span:nth-child(2){animation-delay:1s}.rlines span:nth-child(3){animation-delay:1.7s}.rlines span:nth-child(4){animation-delay:2.4s}
+.rlines span::before{content:"● ";color:var(--a)}
+@keyframes rsweep{to{transform:rotate(360deg)}}
+@keyframes rblip{0%,100%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1)}}
+@keyframes rline{0%{opacity:.35}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.radar i,.rdot{animation:none}}
+/* working on it: dots, label, seconds, and the latest step underneath */
+.think{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--mut);font-size:13px}
+.think .tlab{color:var(--ink)}
+.think .tsec{font-size:12px;opacity:.75}
+.think .typing{flex-basis:100%;margin-left:30px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.think .typing:empty{display:none}
+.tdots{display:inline-flex;gap:3px}
+.tdots i{width:6px;height:6px;border-radius:50%;background:var(--a);animation:tdot 1.2s ease-in-out infinite}
+.tdots i:nth-child(2){animation-delay:.18s}.tdots i:nth-child(3){animation-delay:.36s}
+@keyframes tdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.tdots i{animation:none;opacity:.7}}
