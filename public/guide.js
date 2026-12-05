@@ -15,7 +15,7 @@
   const GUIDES = {
     ai: { title: 'Connect an AI', steps: [
       { route: 'settings/engines', sel: '[data-act="scan-open"]', act: 'look', say: 'If you already have an AI app on this computer (Claude Code, Codex, Gemini…), press this and Milo finds it for you. Otherwise press Next.' },
-      { sel: '[data-act="cg-open"][data-v="gemini"]', act: 'click', say: 'No AI yet? Gemini CLI is free with any Google account. Press Connect, then sign in with Google in the window that opens.' },
+      { sel: ['[data-act="cg-open"][data-v="agy"]', '[data-act="tool-login"][data-v="agy"]'], act: 'click', say: 'No paid AI? Antigravity is Google’s agent and it’s free with any Google account. Press Connect, then sign in with Google.' },
       { sel: '[data-act="cg-open"][data-v="claude"]', act: 'look', say: 'Already pay for Claude? Press Connect on Claude Code instead. Pay for ChatGPT? Use Codex. Each uses the plan you already have.' },
       { sel: 'form[data-form="add-key"] input[name="key"]', act: 'type', say: 'Have an API key from an AI company? Paste it here and press Connect. Milo works out which service it’s for.' },
       { sel: '.eng-ready, [data-act="eng-refresh"]', act: 'look', say: 'Once an AI shows under “Ready to work”, you’re set. Press Check again if it doesn’t show up straight away.' }
@@ -52,8 +52,8 @@
       { sel: ['[data-act="auto-run"]', '.phero'], act: 'look', say: 'Here it is. Check the steps, set when it runs by itself, and press Run now to try it.' }
     ] },
     pod: { title: 'Build a Pod', steps: [
-      { route: 'pods', sel: '[data-act="pod-kind"][data-v="tool"]', act: 'click', say: 'Pick what kind of thing you want: a game, a tool, a calculator…' },
-      { sel: 'form[data-form="pod"] textarea', act: 'type', say: 'Describe it in plain words, like “a tip calculator for my team”.' },
+      { route: 'pods', sel: 'form[data-form="pod"] textarea', act: 'type', say: 'Describe what you want in plain words, like “a tip calculator for my team” or “a snake game”. Any kind of thing: Milo works it out.' },
+      { sel: '[data-act="pod-sugg"]', act: 'look', say: 'Stuck? This tile cycles through ideas. Press it to use one, then change it however you like.' },
       { sel: 'form[data-form="pod"] .btn', act: 'click', say: 'Press Build it. An AI makes it in a minute or two and it shows up under Your Pods.' }
     ] },
     zapier: { title: 'Connect apps through Zapier', steps: [
@@ -92,7 +92,7 @@
     if (G.i >= G.steps.length) return end(true);
     const st = G.steps[G.i];
     if (st.route && hash() !== st.route) { location.hash = '/' + st.route; await new Promise((r) => setTimeout(r, 800)); if (stale()) return; }
-    let el = null; for (let k = 0; k < 20 && st.sel && !(el = pick(st.sel)); k++) { await new Promise((r) => setTimeout(r, 150)); if (stale()) return; }
+    let el = null; for (let k = 0; k < 10 && st.sel && !(el = pick(st.sel)); k++) { await new Promise((r) => setTimeout(r, 100)); if (stale()) return; } // not there within a second: show the step anyway
     if (stale()) return; if (st.when && !st.when()) { G.i++; return show(); }
     G.el = el;
     // a step inside a dialog is finished when the dialog closes (you pressed OK)
