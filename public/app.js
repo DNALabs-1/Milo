@@ -108,6 +108,7 @@ const ICON = {
   cowork: 'M9 12m-5.5 0a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0M15 12m-5.5 0a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0', brains: 'M9.5 3A3 3 0 0 0 6.6 5.3 3 3 0 0 0 4 8.2a3 3 0 0 0 .7 1.9A3 3 0 0 0 4 12a3 3 0 0 0 2 2.8V16a3 3 0 0 0 5.5 1.7V5.2A2.5 2.5 0 0 0 9.5 3zM14.5 3a3 3 0 0 1 2.9 2.3A3 3 0 0 1 20 8.2a3 3 0 0 1-.7 1.9A3 3 0 0 1 20 12a3 3 0 0 1-2 2.8V16a3 3 0 0 1-5.5 1.7',
   thinktank: 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9.6 9.6l1.4 5.5M14.4 9.6L13 15.1M11 7h2',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', chats: 'M4 5h16v11H9l-5 4z', projects: 'M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+  hardware: 'M5 6h14v10H5zM9 20h6M12 16v4M2 9h3M2 13h3M19 9h3M19 13h3',
   workers: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a3 3 0 0 0-2.5-3M16 4.2a3 3 0 0 1 0 5.6', reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', usage: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   playbook: 'M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5v3h7v-3c1-1 2.5-2.5 2.5-5a6 6 0 0 0-6-6zM9.5 21h5', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4',
   suggestions: 'M4 5h16v11h-7l-5 4v-4H4zM9 9h6M9 12h4',
@@ -407,6 +408,7 @@ async function render(soft) {
     else if (view === 'run') html = await vRun(r[1]);
     else if (view === 'reports') html = await vReports(r[1]);
     else if (view === 'usage') html = await vUsage();
+    else if (view === 'hardware') html = await vHardware();
     else if (view === 'playbook') html = await vPlaybook();
     else if (view === 'suggestions') html = await vSuggestions();
     else if (view === 'studio') html = await vStudio(r[1] || 'powers', r[2]);
@@ -548,8 +550,8 @@ const guideBtn = (name, label = 'Let the orb walk you through it') => window.Mil
 // Simple mode: new people see just the four things they need first. Everything else is one press away.
 const SIMPLE_NAV = ['home', 'chats', 'projects', 'automations'];
 const isSimple = () => !!(S.user && S.user.prefs && S.user.prefs.simple);
-const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];
-const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', pods: 'Pods', cowork: 'Cowork', brains: 'Brains', tool: 'Pods', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
+const NAV_MORE = () => [['workers', 'Workers'], ['reports', 'Reports'], ['usage', 'Usage'], ['hardware', 'Hardware'], ['playbook', 'Playbook'], ['suggestions', S.meta && S.meta.owner && S.user.role === 'admin' ? 'Suggestions inbox' : 'Suggestions']];
+const NAV_NAMES = { home: 'Home', chats: 'Chats', projects: 'Projects', automations: 'Automations', pods: 'Pods', cowork: 'Cowork', brains: 'Brains', tool: 'Pods', project: 'Projects', minis: 'Milo Minis', studio: 'Studio', thinktank: 'Think Tank', workers: 'Workers', run: 'Workers', reports: 'Reports', usage: 'Usage', hardware: 'Hardware', playbook: 'Playbook', suggestions: 'Suggestions', settings: 'Settings', help: 'How to use', tab: 'Board', talk: 'Talk mode', migrate: 'Bring your AI stuff' };
 ICON.pods = 'M12 2l8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 4.5 8-4.5M12 11v9';
 ICON.automations = 'M13 3L4 14h7l-1 7 9-11h-7z';
 ICON.search = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4';
@@ -2177,6 +2179,31 @@ const payTag = (p) => { const t = PAY[p] || PAY.paid; return `<span class="tag" 
 // how each AI connects: an agent Milo installs and signs in, a key you paste, or a setup page
 const AI_HOW = { 'Gemini CLI': { cli: 'gemini' }, 'Antigravity CLI': { cli: 'agy' }, 'Claude Code': { cli: 'claude' }, Codex: { cli: 'codex' }, 'Google AI Studio key': { key: 'google' }, Groq: { key: 'groq' }, Cerebras: { key: 'cerebras' }, Mistral: { key: 'mistral' }, OpenRouter: { key: 'openrouter' }, 'Grok (xAI)': { key: 'xai' }, DeepSeek: { key: 'deepseek' }, 'Kimi (Moonshot)': { key: 'moonshot' }, 'Meta Muse': { key: 'meta' }, Perplexity: { key: 'perplexity' }, 'Together AI': { key: 'together' }, 'Local models': { go: 'settings/local' } };
 const MORE_AIS = [['Gemini CLI', 'free', 'Free with any Google account'], ['Antigravity CLI', 'free', 'Free with any Google account'], ['Google AI Studio key', 'free', 'Gemini models, free tier'], ['Groq', 'free', 'Very fast, free tier'], ['Cerebras', 'free', 'Very fast, free tier'], ['Mistral', 'free', 'Free tier'], ['OpenRouter', 'free', 'Hundreds of models, some free'], ['Local models', 'local', 'Free, private, no limits'], ['Claude Code', 'plan', 'Your Claude plan'], ['Codex', 'plan', 'Your ChatGPT plan'], ['Grok (xAI)', 'paid', 'Pay per use'], ['DeepSeek', 'paid', 'Very cheap per use'], ['Kimi (Moonshot)', 'paid', 'Pay per use'], ['Meta Muse', 'paid', 'Pay per use'], ['Perplexity', 'paid', 'Search answers'], ['Together AI', 'paid', 'Open models, pay per use']];
+// ---------- Hardware: how hard this computer is working, and what's using it ----------
+const HW = { timer: 0 };
+function hwBar(pct, tone) { const p = Math.max(0, Math.min(100, Math.round(pct || 0))); return `<div class="hwbar${p > 85 ? ' hot' : p > 65 ? ' warm' : ''}"><i style="width:${p}%"></i></div>`; }
+function hwBody(x) {
+  const g = x.gpu; const mem = x.memory; const ai = x.ai;
+  const gpuPct = g && g.totalGB ? (g.usedGB / g.totalGB) * 100 : 0;
+  const aiRows = ai === null ? '<span class="muted small">Milo’s own AI isn’t running right now.</span>' : !ai.length ? '<span class="muted small">No AI is loaded right now. One loads when you ask it something, and lets go after 30 minutes of quiet.</span>'
+    : ai.map((m) => `<div class="spread small hwrow"><span><b>${h(m.model)}</b> <span class="muted">· ${m.gb} GB${m.gpuGB ? ` · ${m.gpuGB >= m.gb - 0.2 ? 'all on the graphics card (fast)' : `${m.gpuGB} GB on the graphics card, the rest in memory (slower)`}` : ' · in memory, not on the graphics card (slower)'}</span></span><button class="btn2 sm" data-act="hw-unload" data-v="${h(m.model)}">Free it up</button></div>`).join('');
+  return `<section class="hwgrid">
+    <div class="pn col hwcard"><span class="lb okc">PROCESSOR</span><span class="hwbig mono">${x.cpu.load}%</span>${hwBar(x.cpu.load)}<span class="muted small">${h(x.cpu.name)} · ${x.cpu.cores} cores</span></div>
+    <div class="pn col hwcard"><span class="lb okc">MEMORY</span><span class="hwbig mono">${mem.usedGB} <small>of ${mem.totalGB} GB</small></span>${hwBar(mem.usedGB / mem.totalGB * 100)}<span class="muted small">Milo itself: ${mem.miloGB} GB</span></div>
+    <div class="pn col hwcard"><span class="lb okc">GRAPHICS</span>${g ? (g.noLive ? `<span class="small"><b>${h(g.name)}</b>${g.vramGB ? ` · ${g.vramGB} GB` : ''}</span><span class="muted small">Live numbers need an NVIDIA card (or a Mac).</span>` : `<span class="hwbig mono">${g.util}%${g.tempC ? ` <small>${g.tempC}°C</small>` : ''}</span>${hwBar(g.util)}${g.totalGB ? `<span class="small">Graphics memory: ${g.usedGB} of ${g.totalGB} GB</span>${hwBar(gpuPct)}` : g.shared ? '<span class="muted small">Shares the computer’s memory.</span>' : ''}<span class="muted small">${h(g.name)}</span>`) : '<span class="muted small">No graphics card found.</span>'}</div>
+    ${x.disk ? `<div class="pn col hwcard"><span class="lb okc">DISK</span><span class="hwbig mono">${x.disk.freeGB} <small>GB free</small></span>${hwBar((1 - x.disk.freeGB / x.disk.totalGB) * 100)}<span class="muted small">of ${x.disk.totalGB} GB, where your Milo folder is</span></div>` : ''}
+  </section>
+  <section class="pn col" style="gap:8px"><span class="lb okc">MILO’S OWN AI IN MEMORY</span>${aiRows}<span class="muted small">Only AIs that are loaded use memory. Downloaded ones just take disk space until you use them.</span></section>
+  ${g && g.apps && g.apps.length ? `<section class="pn col" style="gap:6px"><span class="lb">USING THE GRAPHICS CARD</span>${g.apps.map((a) => `<div class="spread small"><span>${h(a.name)}</span><span class="mono" style="color:var(--mut)">${a.gb == null ? '' : a.gb + ' GB'}</span></div>`).join('')}</section>` : ''}`;
+}
+async function vHardware() {
+  if (REMOTE) { /* on the phone: shows the computer you're connected to */ }
+  let x; try { x = await api('/api/hardware'); } catch (e) { return `<div class="pn err">${h(e.message)}</div>`; }
+  clearInterval(HW.timer);
+  HW.timer = setInterval(async () => { if (route()[0] !== 'hardware') { clearInterval(HW.timer); return; } try { const y = await api('/api/hardware'); const el = document.getElementById('hwLive'); if (el) el.innerHTML = hwBody(y); } catch {} }, 3000);
+  return `<div class="spread"><div><h1 class="h1">Hardware</h1><span class="muted small">${h(x.computer)}, live. Updates every few seconds.${REMOTE ? ' This is the computer your phone is connected to; switch computers in Settings › Your Milos.' : ''}</span></div></div>
+    <div id="hwLive" class="col" style="gap:14px">${hwBody(x)}</div>`;
+}
 async function vUsage() {
   const u = await api('/api/usage');
   const maxP = Math.max(1, ...u.byProject.map((x) => x.minutes));
@@ -3723,6 +3750,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'pwa-install') { if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch {} PWA.prompt = null; render(true); } }
     else if (a === 'mic-test') micTest();
     else if (a === 'key-how') keyHowModal(d.v);
+    else if (a === 'hw-unload') { b.disabled = true; const r = await api('/api/hardware/unload', { method: 'POST', body: { model: d.v } }).catch((e) => ({ error: e.message })); toast(r.error || 'Freed up. It loads again the next time you use it.'); render(true); }
     else if (a === 'dev-forget') { try { await api('/api/relay/device/forget', { method: 'POST', body: { id: d.v } }); } catch (e) { toast(e.message); } render(true); }
     else if (a === 'key-go') { const u = d.v === 'google' ? 'https://aistudio.google.com/apikey' : (KEY_HOW[d.v] || [])[1]; keyHowModal(d.v); if (u) { try { window.open(u, '_blank', 'noopener'); } catch {} } }
     else if (a === 'mini-bring') miniBringModal();
@@ -3889,6 +3917,7 @@ const TOURS = {
     { sel: 'main .h1', route: 'workers', title: 'Workers', text: 'What every AI is doing right now, and everything it did. Stop a job here, or open one to see its whole log.' },
     { sel: 'main .h1', route: 'reports', title: 'Reports', text: 'Finished work from your projects and automations, all in one place.' },
     { sel: 'main .h1', route: 'usage', title: 'Usage', text: 'Which AI did the work, how much of each plan you’ve used and when it resets, and time spent on each project.' },
+    { sel: 'main .h1', route: 'hardware', title: 'Hardware', text: 'How hard this computer is working right now: processor, memory, graphics card and disk, and which of Milo’s own AIs are loaded. Free one up with a click.' },
     { sel: 'main .h1', route: 'playbook', title: 'Playbook', text: 'Which AI Milo picks for each kind of job, a report card for each AI, and your connectors and devices.' },
     { sel: 'main .h1', route: 'suggestions', title: 'Suggestions and problems', text: 'Anything that failed shows here with a plain fix. Send an idea or a bug straight to the people who make Milo.' },
     { sel: '.sbnew .sbchat', route: 'home', title: 'Back home', text: 'All of these are in the menu under More. Next: a few handy buttons at the top.' },

@@ -529,6 +529,13 @@ app.on('before-quit', async (e) => {
 // "Electron". So the Milo shortcuts get the ID (and keep everything else).
 function brandShortcuts() {
   if (!WIN) return;
+  // Windows also reads the app's name for notifications from this registry entry (no admin needed)
+  try {
+    const ico = path.join(path.dirname(path.dirname(process.execPath)), 'milo.ico');
+    const key = 'HKCU\\Software\\Classes\\AppUserModelId\\app.milo.desktop';
+    require('child_process').spawnSync('reg', ['add', key, '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'Milo', '/f'], { windowsHide: true });
+    if (fs.existsSync(ico)) require('child_process').spawnSync('reg', ['add', key, '/v', 'IconUri', '/t', 'REG_SZ', '/d', ico, '/f'], { windowsHide: true });
+  } catch {}
   try {
     const ico = path.join(path.dirname(path.dirname(process.execPath)), 'milo.ico');
     const lnks = [path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Milo', 'Milo.lnk'), path.join(app.getPath('desktop'), 'Milo.lnk')];

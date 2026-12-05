@@ -70,7 +70,7 @@ try {
   let pw = null; if (!process.argv.includes('--no-screens')) { try { pw = (await import('node:module')).createRequire(import.meta.url)('playwright'); } catch { try { pw = await import('playwright'); } catch {} } }
   if (up && pw) {
     const { chromium, devices } = pw.default || pw;
-    const routes = ['home', 'chats', 'projects', 'automations', 'pods', 'cowork', 'brains', 'minis', 'studio', 'workers', 'reports', 'usage', 'settings', 'settings/account', 'settings/look', 'settings/orb', 'settings/engines', 'settings/phone', 'settings/admin', 'setup/welcome'];
+    const routes = ['home', 'chats', 'projects', 'automations', 'pods', 'cowork', 'brains', 'minis', 'studio', 'workers', 'reports', 'usage', 'hardware', 'settings', 'settings/account', 'settings/look', 'settings/orb', 'settings/engines', 'settings/phone', 'settings/admin', 'setup/welcome'];
     const b = await chromium.launch();
     for (const [nm, o] of [['desktop', { viewport: { width: 1360, height: 900 } }], ['phone', devices['iPhone 13']]]) {
       const ctx = await b.newContext(o); const p = await ctx.newPage(); const errs = [];

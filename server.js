@@ -44,6 +44,7 @@ import * as updater from './lib/updater.js';
 import * as cloud from './lib/cloud.js';
 import * as web from './lib/web.js';
 import * as home from './lib/home.js';
+import * as hardware from './lib/hardware.js';
 import * as migrate from './lib/migrate.js';
 import * as look from './lib/look.js';
 import * as level from './lib/level.js';
@@ -454,6 +455,8 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/stt' && m === 'POST') { const buf = Buffer.from(String(b.pcm || ''), 'base64'); if (buf.length < 3200 || buf.length % 4) return bad(res, 'No sound came through.'); r = await tts.hear(new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), i18n.of(user.id)).catch((e) => ({ error: e.message })); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
   if (p === '/api/orb/act' && m === 'POST') { r = look.act(user.id, String(b.id || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/hardware' && m === 'GET') return ok(res, await hardware.read(user.id));
+  if (p === '/api/hardware/unload' && m === 'POST') return ok(res, await hardware.unload(String(b.model || '')));
   if (p === '/api/look' && m === 'GET') { await refreshLocal(); return ok(res, { engines: look.visionEngines(user.id), all: look.orbEngines(user.id), using: look.orbPick(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' }); }
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
   if (p === '/api/perms' && m === 'POST') { web.setPerms(user.id, b); return ok(res, { perms: web.perms(user.id) }); }
