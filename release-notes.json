@@ -580,5 +580,9 @@
     "One notification per update. Ready, downloading and installed are the same news, so you hear it once.",
     "Every page has a short description of what it does at the top, and a Refresh button.",
     "AI health on Home starts folded up; open it when you want it."
+  ],
+  "1.33.1": [
+    "No paid AI? Setup now shows the best free setup first: Antigravity (Google’s agent, free with a Google account) and a free Gemini key, with Milo’s own AI as the backup that never runs out.",
+    "Gemini CLI is now labelled correctly: Google moved its free tier to Antigravity, so Gemini CLI needs a Google AI plan or a key."
   ]
 }

@@ -901,7 +901,7 @@ async function suLocalHtml() {
 async function suAiHtml() {
   const e = await api('/api/engines'); S.cache.eng = e; S.cache.engAt = Date.now();
   let inst = null; try { inst = await api('/api/install'); } catch {}
-  const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', gemini: 'Free with a Google account', agy: 'Free with a Google account' };
+  const WHO = { claude: 'Uses your Claude plan', codex: 'Uses your ChatGPT plan', gemini: 'Uses a Google AI plan or a Gemini key', agy: 'Free with a Google account · best free agent' };
   const tile = (k) => { const c = e.cli[k]; if (!c) return ''; const run = inst && inst.tools[k] && inst.tools[k].job && inst.tools[k].job.status === 'running';
     return `<div class="su-tile${c.installed ? ' on' : ''}"><b>${h(c.name)}</b><span class="muted small">${WHO[k]}</span><span class="su-tact">${c.installed && c.signedIn ? `<span class="tag okc">✓ CONNECTED</span>` : c.installed ? `<span class="tag okc">✓ ON THIS PC</span><button class="btn sm" data-act="cg-open" data-v="${k}">${c.signedIn === null ? 'Check sign-in' : 'Sign in'}</button>` : run ? '<span class="mono small" style="color:var(--b)">SETTING UP… SIGN-IN OPENS NEXT</span>' : (canInstall() ? `<button class="btn sm" data-act="cg-open" data-v="${k}">Connect</button>` : '')}</span></div>`; };
   const found = ['claude', 'codex', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed).length + (e.extras || []).length;
@@ -910,6 +910,12 @@ async function suAiHtml() {
   const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc" title="Found on this computer and ready to use">✓ CONNECTED</span></span></div>`).join('');
   return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
     ${REMOTE ? '' : `<div class="su-scan">${svg(ICON.search)}<span><b>Already have AIs installed?</b><br><span class="muted small">Milo can look around this computer once (read only, names only) and find Claude Code, Codex, GitHub Copilot, Gemini and more, wherever they are.</span></span><button class="btn2 sm" data-act="scan-open">Find my AIs</button></div>`}
+    ${(() => { const paid = ['claude', 'codex'].some((k) => e.cli[k] && e.cli[k].installed && e.cli[k].signedIn) || (e.keys || []).some((x) => ['openai', 'anthropic', 'xai'].includes(x.provider)); if (paid) return '';
+      const agyOn = e.cli.agy && e.cli.agy.installed && e.cli.agy.signedIn, gkey = (e.keys || []).some((x) => x.provider === 'google');
+      return `<section class="pn col su-free" style="gap:10px"><span class="lb okc">NO PAID AI? START FREE: THE BEST FREE SETUP</span><span class="muted small">No ChatGPT, Claude or other paid plan? These two are free with any Google account, and they’re the strongest free AIs Milo can use. Do both; it takes about two minutes.</span>
+        <div class="su-tiles"><div class="su-tile${agyOn ? ' on' : ''}"><b>1. Antigravity (Google)</b><span class="muted small">Google’s agent with its newest Gemini. Does real work in your projects, like Claude Code. Free weekly allowance.</span><span class="su-tact">${agyOn ? '<span class="tag okc">✓ CONNECTED</span>' : canInstall() ? '<button class="btn sm" data-act="cg-open" data-v="agy">Connect free</button>' : ''}</span></div>
+        <div class="su-tile${gkey ? ' on' : ''}"><b>2. Gemini free key</b><span class="muted small">Fast Gemini Flash for chats, the orb and looking at your screen. Free daily allowance.</span><span class="su-tact">${gkey ? '<span class="tag okc">✓ CONNECTED</span>' : '<button class="btn sm" data-act="key-go" data-v="google">Get free key</button>'}</span></div></div>
+        <span class="muted small">Milo’s own AI (the brain step) is your backup: it never runs out and works offline.</span></section>`; })()}
     <span class="lb su-sec">AI APPS ON YOUR COMPUTER · USE THE PLAN YOU ALREADY PAY FOR</span>
     <span class="muted small su-secsub">These install on your computer and work inside Milo with your own sign-in. No extra cost.</span>
     <div class="su-tiles">${['claude', 'codex', 'gemini', 'agy'].map(tile).join('')}${extra}</div>
@@ -1073,9 +1079,9 @@ async function vHome() {
     ${REMOTE ? '' : starterCard()}
     <span class="muted small">Until an AI is connected, ${h(sysName())} can still answer setup questions: press the orb in the corner. For real project work, add one of these (all free to start):</span>
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
-      <a href="#/settings/engines" class="card" style="text-decoration:none;color:var(--ink)"><b>Antigravity CLI</b><span class="muted small">Google’s agent. Sign in with any free Google account. It works inside your project folders like Claude Code.</span></a>
+      <a href="#/settings/engines" class="card" style="text-decoration:none;color:var(--ink)"><b>Antigravity (best free pick)</b><span class="muted small">Google’s agent with its newest Gemini. Sign in with any free Google account. It works inside your project folders like Claude Code.</span></a>
       <a href="#/settings/local" class="card" style="text-decoration:none;color:var(--ink)"><b>Free local AI</b><span class="muted small">Runs on your own computer’s graphics card. Private, no account, no limits. ${h(sysName())} picks a model your computer can handle.</span></a>
-      <a href="#/settings/engines" class="card" style="text-decoration:none;color:var(--ink)"><b>A free API key</b><span class="muted small">Google AI Studio, Groq and OpenRouter have free plans. Paste the key and ${h(sysName())} sets it up.</span></a></div>
+      <a href="#/settings/engines" class="card" style="text-decoration:none;color:var(--ink)"><b>A free Gemini key</b><span class="muted small">Google AI Studio’s Gemini Flash is free every day (Groq and OpenRouter have free plans too). Paste the key and ${h(sysName())} sets it up.</span></a></div>
     <span class="muted small">Have ChatGPT Plus, Claude Pro or similar? Those plans work too: sign in to Codex or Claude Code in Settings › Engines.</span></section>` : '';
   if (SHARED && !S.cache.shared) { S.cache.shared = true; setTimeout(shareToMilo, 0); }
   const su = S.user.setup; const suLeft = su && !su.finished && !REMOTE;
