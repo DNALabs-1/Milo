@@ -169,7 +169,7 @@ async function api(req, res, url, user, token, preBody) {
   let r;
 
   if (p === '/api/state' && m === 'GET') {
-    return ok(res, { version: VERSION, owner: feedback.isOwner(), hasUsers: db.users.length > 0, registration: db.users.length > 0 ? 'closed' : 'open', sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
+    return ok(res, { version: VERSION, owner: feedback.isOwner(), hasUsers: db.users.length > 0, connectedFrom: db.settings.connectedFrom || '', registration: db.users.length > 0 ? 'closed' : 'open', sysName: db.settings.sysName, theme: user ? ((db.profiles[user.id] || {}).prefs || {}).theme || db.settings.theme : db.settings.theme, user: auth.publicUser(user), features: db.settings.features, platform: process.platform, remote: !!(req.remote) });
   }
   // ---- bring a Milo over from another computer (only on a fresh, empty Milo) ----
   // a new computer joining your Milo with a code (only while this Milo has no account yet, and only on the computer itself)

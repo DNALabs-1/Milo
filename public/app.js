@@ -810,7 +810,9 @@ const SU_INFO = {
   bring: ['Bring your work from other AIs', 'Projects you started in ChatGPT, Claude or Gemini can move into Milo. Optional.', '']
 };
 const suState = () => { const x = (S.user && S.user.setup) || {}; return { done: x.done || [], skipped: x.skipped || [], finished: !!x.finished }; };
-const suKeys = () => SU.map((x) => x[0]).filter((k) => (k !== 'phone' || (S.user.role === 'admin' && !REMOTE)) && (k !== 'orb' || !REMOTE));
+// a computer that joined your Milo with a code already has your name, language, look and voice: it only sets up itself
+const CONNECTED = () => !!(S.meta && S.meta.connectedFrom);
+const suKeys = () => SU.map((x) => x[0]).filter((k) => !(CONNECTED() && ['look', 'voice'].includes(k))).filter((k) => (k !== 'phone' || (S.user.role === 'admin' && !REMOTE)) && (k !== 'orb' || !REMOTE));
 function suFrame(key, title, sub, body, foot) {
   const keys = suKeys(); const st = S.user && S.user.onboarded ? suState() : { done: SU_OB.slice(0, S.ob.step).filter((k) => !S.ob.skipped.includes(k)), skipped: S.ob.skipped };
   const i = keys.indexOf(key);
@@ -1207,17 +1209,22 @@ async function suMark(key, how) {
 }
 
 function renderOnboarding() {
+  if (CONNECTED() && S.ob.step === 0) { // skip Welcome: name and language came over from your main Milo
+    if (!S.ob.cx) { S.ob.cx = true; S.ob.name = (S.user && S.user.name) || S.ob.name || 'Me'; S.ob.skipped = S.ob.skipped.filter((k) => k !== 'welcome');
+      api('/api/perms').then((pr) => { S.ob.homeSuggest = pr.suggest; S.ob.parts = pr.parts; if (!S.ob.home) S.ob.home = pr.home || pr.suggest; }).catch(() => {}).finally(() => { S.ob.step = 1; renderOnboarding(); }); }
+    $app.innerHTML = '<div class="pgload">' + orb(80) + '</div>'; return;
+  }
   if (!OBL) langSelect('langSel', userLang()).then((x) => { OBL = x; if (S.ob && S.ob.step === 0) renderOnboarding(); });
   const o = S.ob;
   const titles = ['Welcome to ' + sysName(), 'Your Milo folder'];
-  const subs = ['Let’s get you set up. It takes a few minutes: the first four steps are needed, the rest you can skip.', 'One folder where everything Milo makes is saved. Milo can only touch folders you give it.'];
+  const subs = ['Let’s get you set up. It takes a few minutes: the first four steps are needed, the rest you can skip.', CONNECTED() ? `Connected to ${S.meta.connectedFrom}: your name, language, look and voice came over. Now set up this computer, starting with one folder where everything Milo makes here is saved.` : 'One folder where everything Milo makes is saved. Milo can only touch folders you give it.'];
   let body = '';
   if (o.step === 0) body = `<div class="su-simple"><div class="field"><label class="lb" for="obn">WHAT SHOULD I CALL YOU?</label><input id="obn" class="inp su-big" data-ob="name" value="${h(o.name)}" placeholder="Your first name" autofocus></div>
     <div class="field"><label class="lb" for="langSel">LANGUAGE</label>${OBL || ''}</div></div>`;
   if (o.step === 1) body = `<div class="su-simple"><label class="su-choice${o.makeHome ? ' on' : ''}"><input type="checkbox" ${o.makeHome ? 'checked' : ''} data-act="ob-home"><span><b>Make a Milo folder</b> <span class="tag okc">RECOMMENDED</span><br><span class="muted small">Projects, research and anything Milo makes are saved here.</span></span></label>
     ${o.makeHome ? `<div class="field"><label class="lb" for="obh">WHERE</label><input id="obh" class="inp mono" data-ob="home" value="${h(o.home || '')}"></div>` : ''}</div>`;
   const k = SU_OB[o.step];
-  $app.innerHTML = suFrame(k, h(titles[o.step]), h(subs[o.step]), body, suFoot(o.step > 0 ? 'ob-back' : '', '', 'ob-next'));
+  $app.innerHTML = suFrame(k, h(titles[o.step]), h(subs[o.step]), body, suFoot(o.step > 0 && !CONNECTED() ? 'ob-back' : '', '', 'ob-next'));
   const ft = $app.querySelector('.su-foot'); if (ft) ft.dataset.k = k; suGate();
 }
 
