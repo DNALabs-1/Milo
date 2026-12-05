@@ -812,7 +812,7 @@ const SU_INFO = {
 const suState = () => { const x = (S.user && S.user.setup) || {}; return { done: x.done || [], skipped: x.skipped || [], finished: !!x.finished }; };
 // a computer that joined your Milo with a code already has your name, language, look and voice: it only sets up itself
 const CONNECTED = () => !!(S.meta && S.meta.connectedFrom);
-const suKeys = () => SU.map((x) => x[0]).filter((k) => !(CONNECTED() && ['look', 'voice'].includes(k))).filter((k) => (k !== 'phone' || (S.user.role === 'admin' && !REMOTE)) && (k !== 'orb' || !REMOTE));
+const suKeys = () => SU.map((x) => x[0]).filter((k) => !(CONNECTED() && ['look', 'voice', 'phone'].includes(k))).filter((k) => (k !== 'phone' || (S.user.role === 'admin' && !REMOTE)) && (k !== 'orb' || !REMOTE));
 function suFrame(key, title, sub, body, foot) {
   const keys = suKeys(); const st = S.user && S.user.onboarded ? suState() : { done: SU_OB.slice(0, S.ob.step).filter((k) => !S.ob.skipped.includes(k)), skipped: S.ob.skipped };
   const i = keys.indexOf(key);
@@ -880,7 +880,7 @@ const CG_HOW = {
   gemini: { plan: 'your Google account (free)', steps: ['A black text window opens: that’s Gemini’s own screen. Nothing to worry about.', 'If it asks “Do you trust the files in this folder?”, press <b>1</b> then Enter.', 'Pick <b>Sign in with Google</b> with the arrow keys and press Enter. Your browser opens: pick your account and press <b>Allow</b>.', 'Come back here and close the black window. Milo notices by itself.'] },
   gh: { plan: 'your GitHub account', steps: ['Your browser opens GitHub.', 'Type in the code shown below (if it asks), sign in and press <b>Authorize</b>.', 'Come back here. Milo notices by itself.'] },
   grok: { plan: 'your SuperGrok or X Premium+ plan', steps: ['A window opens and asks you to sign in.', 'Sign in with the X / Grok account that has SuperGrok or X Premium+ and press <b>Allow</b>.', 'Come back here and close the window. Milo checks it for you.'] },
-  agy: { plan: 'your Google account (free)', steps: ['A window opens and asks you to sign in.', 'Sign in with your Google account in the browser.', 'Press <b>Allow</b>.', 'Come back here. Milo checks it for you.'] }
+  agy: { plan: 'your Google account (free)', steps: ['Your browser opens Google’s sign-in. Pick your account and press <b>Allow</b>.', 'Google shows a code: copy it and paste it in the box below.', 'If Antigravity asks anything else (like Google’s terms), it shows up here with a button.'] }
 };
 const CG = { k: '', phase: '', timer: 0, note: '', q: null };
 // While a quiet sign-in runs: the link (if the browser didn't open), a code to type on the website, or a box
@@ -890,6 +890,7 @@ function cgQuiet() {
   return `${q.url ? `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="small muted">Browser didn’t open?</span><a class="btn2 sm" style="text-decoration:none" href="${h(q.url)}" target="_blank" rel="noopener noreferrer">Open the sign-in page ↗</a></div>` : '<div class="cg-work"><span class="spin"></span><span>Opening the sign-in page in your browser…</span></div>'}
     ${q.userCode ? `<div class="small">Type this code on the website: <b class="mono" style="font-size:18px;letter-spacing:2px">${h(q.userCode)}</b> <button class="btn2 sm" data-act="copy-text" data-v="${h(q.userCode)}">Copy</button></div>` : ''}
     ${q.needCode ? `<form class="row" data-form="cg-code" style="gap:8px"><input class="inp mono" name="code" placeholder="Paste the code from the website" autocomplete="off" style="flex:1"><button class="btn sm">Send</button></form>` : ''}
+    ${q.ask ? `<div class="cg-ask"><span class="lb">ANTIGRAVITY ASKS</span><pre class="small">${h(q.ask)}</pre><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="cg-key" data-v="enter">Continue</button><button class="btn2 sm" data-act="cg-key" data-v="down">Next option ↓</button></div><span class="muted small">Continue picks the highlighted choice. Read it first: it may be Google’s terms.</span></div>` : ''}
     ${q.error && !q.done ? '' : q.error ? `<span class="small" style="color:#FFC46B">${h(q.error)}</span>` : ''}`;
 }
 function cgDraw() {
@@ -898,7 +899,7 @@ function cgDraw() {
   const steps = [['install', 'Set it up on this computer'], ['signin', 'Sign in with ' + how.plan], ['done', 'Ready to use']];
   const at = steps.findIndex((x) => x[0] === CG.phase);
   const body = CG.phase === 'install' ? `<div class="cg-work"><span class="spin"></span><span>Setting up ${h(name)}… this takes a minute or two. You don’t need to do anything.</span></div>`
-    : CG.phase === 'signin' ? `<ol class="keysteps">${how.steps.map((x) => `<li><span>${x}</span></li>`).join('')}</ol>${cgQuiet()}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="cg-login">Open the sign-in again</button><button class="btn sm" data-act="cg-check">I’m signed in</button></div>${CG.note ? `<span class="small" style="color:#FFC46B">${h(CG.note)}</span>` : ''}`
+    : CG.phase === 'signin' ? `${!CG.q ? '<div class="cg-work"><span class="spin"></span><span><b>Starting the sign-in…</b> Hang tight: your browser opens in a few seconds.</span></div>' : CG.q.url && !CG.q.needCode && !CG.q.ask && !CG.q.error ? '<div class="cg-work"><span class="spin"></span><span>Waiting for you to finish in your browser… Milo notices by itself.</span></div>' : ''}<ol class="keysteps">${how.steps.map((x) => `<li><span>${x}</span></li>`).join('')}</ol>${cgQuiet()}<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn2 sm" data-act="cg-login">Open the sign-in again</button><button class="btn sm" data-act="cg-check">I’m signed in</button></div>${CG.note ? `<span class="small" style="color:#FFC46B">${h(CG.note)}</span>` : ''}`
     : CG.phase === 'done' ? `<div class="cg-work okc">✓ ${h(name)} is connected. Pick it in any chat or task, or let Milo choose.</div>` : '';
   modal(`<div class="cf-head">${orb(40, 'mini')}<h2 class="h2" style="margin:0">Connect ${h(name)}</h2></div>
     <div class="cg-steps">${steps.map(([kk, l], i) => `<span class="${i < at ? 'done' : i === at ? 'cur' : ''}"><i>${i < at ? '✓' : i + 1}</i>${h(l)}</span>`).join('')}</div>
@@ -908,14 +909,14 @@ function cgDraw() {
   const d = document.getElementById('mdl'); if (d) d.addEventListener('close', () => { if (document.getElementById('mdl')) return; clearInterval(CG.timer); CG.timer = 0; if (CG.phase === 'done') { S.cache.eng = null; render(true); } });
 }
 async function cgCheck(quiet) {
-  if (CG.phase === 'signin') { try { const q = await api(`/api/install/${CG.k}/login`); const was = JSON.stringify(CG.q || {}); const now = JSON.stringify({ url: q.url, userCode: q.userCode, needCode: q.needCode, error: q.error, quiet: q.quiet });
-    if (was !== now && !(document.activeElement && document.activeElement.name === 'code')) { CG.q = { url: q.url, userCode: q.userCode, needCode: q.needCode, error: q.error, quiet: q.quiet, done: q.done }; cgDraw(); } } catch {} }
+  if (CG.phase === 'signin') { try { const q = await api(`/api/install/${CG.k}/login`); const was = JSON.stringify(CG.q || {}); const now = JSON.stringify({ url: q.url, userCode: q.userCode, needCode: q.needCode, ask: q.ask, error: q.error, quiet: q.quiet });
+    if (was !== now && !(document.activeElement && document.activeElement.name === 'code')) { CG.q = { url: q.url, userCode: q.userCode, needCode: q.needCode, ask: q.ask, error: q.error, quiet: q.quiet, done: q.done }; cgDraw(); } } catch {} }
   let r = null; try { r = await api(`/api/install/${CG.k}/signed`); } catch { return; }
   if (CG.phase === 'install' && r.installed) { CG.phase = 'signin'; cgDraw(); cgLogin(); return; }
   if (CG.phase === 'signin' && r.signedIn) { clearInterval(CG.timer); CG.phase = 'done'; cgDraw(); orbAlert('done', `${(S.cache.eng && S.cache.eng.cli[CG.k] || {}).name || CG.k} is connected.`, 'settings/engines'); return; }
   if (!quiet && CG.phase === 'signin') { if (r.signedIn === null) { clearInterval(CG.timer); CG.phase = 'done'; cgDraw(); } else { CG.note = 'Milo can’t see the sign-in yet. Finish it in the window that opened, then press “I’m signed in” again.'; cgDraw(); } }
 }
-async function cgLogin() { CG.q = null; try { const r = await api(`/api/install/${CG.k}/login`, { method: 'POST' }); if (r.quiet) { CG.q = { quiet: true }; cgDraw(); setTimeout(() => cgCheck(true), 1500); } } catch (e) { CG.note = e.message; cgDraw(); } }
+async function cgLogin() { CG.q = null; cgDraw(); try { const r = await api(`/api/install/${CG.k}/login`, { method: 'POST' }); if (r.quiet) { CG.q = { quiet: true }; cgDraw(); setTimeout(() => cgCheck(true), 1500); } else { CG.q = { opened: true }; cgDraw(); } } catch (e) { CG.note = e.message; cgDraw(); } }
 // Gemini, the easy way: a free key from Google AI Studio, all in the browser and Milo. (Gemini CLI can only
 // sign in inside its own text window, which isn't friendly; it stays as the other option.)
 // Press an AI's name to see where its key comes from, whether it's free, and paste it right there.
@@ -1087,7 +1088,11 @@ async function suAiHtml() {
   const KEYS = [['openai', 'ChatGPT (OpenAI)'], ['anthropic', 'Claude (Anthropic)'], ['google', 'Gemini (Google)'], ['xai', 'Grok (xAI)'], ['perplexity', 'Perplexity'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['moonshot', 'Kimi'], ['meta', 'Meta']];
   const have = new Set((e.keys || []).map((x) => x.provider));
   const extra = (e.extras || []).map((x) => `<div class="su-tile on"><b>${h(x.name)}</b><span class="muted small">Found on this computer</span><span class="su-tact"><span class="tag okc" title="Found on this computer and ready to use">✓ CONNECTED</span></span></div>`).join('');
-  return `${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
+  // an AI that's already here and signed in: offer it as Milo's main AI
+  const ready = ['claude', 'codex', 'grok', 'gemini', 'agy'].filter((k) => e.cli[k] && e.cli[k].installed && e.cli[k].signedIn);
+  const cur = (S.user.prefs || {}).defaultEngine;
+  const main = ready.length ? `<div class="su-good row" style="gap:10px;flex-wrap:wrap;align-items:center"><span style="flex:1 1 260px">${ready.includes(cur) ? `✓ <b>${h(e.cli[cur].name)}</b> is Milo’s main AI: chats and projects use it unless you pick another.` : `<b>${h(e.cli[ready[0]].name)}</b> is already on this computer. Make it Milo’s main AI?`}</span>${ready.filter((k) => k !== cur).map((k) => `<button type="button" class="btn sm" data-act="su-main-ai" data-v="${k}">Use ${h(e.cli[k].name)}</button>`).join('')}</div>` : '';
+  return `${main}${found ? `<div class="su-good">✓ Milo found ${found} on this computer. Press <b>Connect</b> on the one you use and sign in, then Continue.</div>` : ''}
     ${REMOTE ? '' : `<div class="su-scan">${svg(ICON.search)}<span><b>Already have AIs installed?</b><br><span class="muted small">Milo can look around this computer once (read only, names only) and find Claude Code, Codex, GitHub Copilot, Gemini and more, wherever they are.</span></span><button class="btn2 sm" data-act="scan-open">Find my AIs</button></div>`}
     ${(() => { const paid = ['claude', 'codex', 'grok'].some((k) => e.cli[k] && e.cli[k].installed && e.cli[k].signedIn) || (e.keys || []).some((x) => ['openai', 'anthropic', 'xai'].includes(x.provider)); if (paid) return '';
       const agyOn = e.cli.agy && e.cli.agy.installed && e.cli.agy.signedIn, gkey = (e.keys || []).some((x) => x.provider === 'google');
@@ -3304,8 +3309,9 @@ async function vSettings(tab, bodyOnly) {
       <div class="lt-diagram">${tm.helper ? `<span class="lt-lead">${h(name(tm.lead))}<em>leads</em></span><span class="lt-arrow">→</span><span class="lt-helpers">${Array.from({ length: tm.helpers }, () => '<i></i>').join('')}<em>${tm.helpers} × ${h(name(tm.helper))}</em></span>` : `<span class="lt-lead">${h(name(tm.lead))}<em>does it all</em></span>`}</div>
       <span class="muted small">${h(tm.note)}</span><span class="mono small" style="color:var(--mut)">${tm.gb} GB total download</span>
       ${mine && got ? '<span class="mono small okc">✓ SET UP</span>' : got && !tm.helper ? '<span class="mono small okc">✓ INSTALLED</span>' : `<div><button class="btn sm" data-act="local-team" data-v="${tm.id}" ${busy || REMOTE ? 'disabled' : ''}>${got ? 'Use this team' : 'Download and set up'}</button></div>`}</div>`; };
-    const modelCard = (c) => `<div class="card lmodel${c.fit === 'no' ? ' dim' : ''}"><span class="spread"><b>${h(c.name)}</b><span class="mono small" style="color:var(--mut)">${c.cloud ? 'no download' : c.gb + ' GB'}</span></span><span class="mono small" style="color:var(--mut)">${h(c.maker)}${c.moe ? ' · light on memory' : ''}</span><span class="muted small">${h(c.good)}</span>${fitTag(c.fit)}
-      ${have(c.model) ? `<span class="mono small okc">✓ ${c.cloud ? 'ADDED' : 'INSTALLED'}</span>` : `<div><button class="btn2 sm" data-act="local-pull" data-v="${h(c.model)}" ${busy || REMOTE || c.fit === 'no' ? 'disabled' : ''}>${c.cloud ? 'Add to Milo' : 'Download'}</button></div>`}</div>`;
+    const noRoom = (gb) => l.freeGB != null && gb + 1 > l.freeGB;
+    const modelCard = (c) => `<div class="card lmodel${c.fit === 'no' || (!c.cloud && noRoom(c.gb)) ? ' dim' : ''}">${!c.cloud && noRoom(c.gb) && !have(c.model) ? `<span class="mono small" style="color:var(--amber)">Needs ${Math.ceil(c.gb + 1)} GB free, this computer has ${l.freeGB} GB</span>` : ''}<span class="spread"><b>${h(c.name)}</b><span class="mono small" style="color:var(--mut)">${c.cloud ? 'no download' : c.gb + ' GB'}</span></span><span class="mono small" style="color:var(--mut)">${h(c.maker)}${c.moe ? ' · light on memory' : ''}</span><span class="muted small">${h(c.good)}</span>${fitTag(c.fit)}
+      ${have(c.model) ? `<span class="mono small okc">✓ ${c.cloud ? 'ADDED' : 'INSTALLED'}</span>` : `<div><button class="btn2 sm" data-act="local-pull" data-v="${h(c.model)}" ${busy || REMOTE || c.fit === 'no' || (!c.cloud && l.freeGB != null && c.gb + 1 > l.freeGB) ? 'disabled' : ''}>${c.cloud ? 'Add to Milo' : 'Download'}</button></div>`}</div>`;
     body = `<section class="pn col" style="gap:10px"><span class="lb okc">FREE AI ON THIS COMPUTER</span><span class="muted small">These run on your own computer through Ollama, a free app ${h(sysName())} sets up for you. No account, no per-use cost, and private files never leave your machine. Big paid AIs are still better at hard work. These cover the rest for free.</span>
       <span class="small"><span class="scan-ico">${svg('M4 5h16v11H4zM8 20h8M12 16v4')}</span> <b>Scanned:</b> ${h(l.computer)}${l.gpu.shared ? ' (memory shared with the graphics)' : ''} · Ollama ${l.running ? '<span class="okc">running</span>' : l.installed ? '<span style="color:var(--amber)">installed, not running</span>' : '<span class="muted">not installed yet: the first download installs it</span>'}</span>
       <div id="localJob">${localJobHtml()}</div></section>
@@ -4205,6 +4211,8 @@ document.addEventListener('click', async (ev) => {
       toast('Continued here from the last checkpoint.'); go('project/' + r.id);
     }
     else if (a === 'orb-help') { const x = (S.orbHelp || {})[d.id]; if (!x) return; b.disabled = true; try { const r = await api('/api/orb/help', { method: 'POST', body: x }); toast(r.orb ? 'The orb is ready: press Start in its chat.' : 'Turn the desktop orb on first (Settings › Orb), then press this again.'); } catch (e) { toast(e.message); } b.disabled = false; }
+    else if (a === 'su-main-ai') { try { const r = await api('/api/profile', { method: 'POST', body: { prefs: { ...(S.user.prefs || {}), defaultEngine: d.v } } }); S.user = r.user; toast('Done. Milo uses it for chats and projects.'); } catch (e) { toast(e.message); } render(true); }
+    else if (a === 'cg-key') { try { await api(`/api/install/${CG.k}/login/key`, { method: 'POST', body: { key: d.v } }); CG.q = { ...(CG.q || {}), ask: '' }; cgDraw(); } catch (e) { toast(e.message); } }
     else if (a === 'starter-recheck') { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = r.recommend; } catch {} render(true); }
     else if (a === 'pl-move') { APL.open = APL.open === d.m ? '' : d.m; await plRefresh(); }
     else if (a === 'pl-go') { const fr = document.getElementById('plDrive'), gp = document.getElementById('plGpu'), fo = document.getElementById('plFree'); b.disabled = true; await plMove(d.m, { driveRoot: fr ? fr.value : '', gpu: gp ? gp.value : 'all', freeOld: !!(fo && fo.checked) }); }

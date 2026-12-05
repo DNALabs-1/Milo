@@ -275,7 +275,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/engines/custom' && m === 'POST') { if (!needAdmin()) return; r = engines.addCustom(b.name, b.template); if (r.error) return bad(res, r.error); store.log(user.id, 'engines', `Added engine ${r.engine.name}: ${r.engine.template}`); return ok(res, await engineSummary(user.id)); }
   if ((mm = p.match(/^\/api\/engines\/custom\/([^/]+)$/)) && m === 'DELETE') { if (!needAdmin()) return; engines.removeCustom(mm[1]); return ok(res); }
   if ((mm = p.match(/^\/api\/vault\/([^/]+)\/default$/)) && m === 'POST') { vault.setDefault(user.id, mm[1], b.model); return ok(res); }
-  if ((mm = p.match(/^\/api\/install\/([a-z]+)\/signed$/)) && m === 'GET') { engines.detect(true); const d = engines.detect(); return ok(res, { installed: !!(d[mm[1]] && d[mm[1]].installed), signedIn: installer.signedIn(mm[1]) }); }
+  if ((mm = p.match(/^\/api\/install\/([a-z]+)\/signed$/)) && m === 'GET') { engines.detect(true); const d = engines.detect(); return ok(res, { installed: !!(d[mm[1]] && d[mm[1]].installed), signedIn: signedCached(mm[1], true) }); } // fresh, and the AI lists see it at once
   if (p === '/api/install' && m === 'GET') { const rc = installer.recipes(); return ok(res, { tools: Object.fromEntries(Object.entries(rc).map(([k, v]) => [k, { name: v.name, auto: !!v.steps, url: v.url || '', login: !!v.login, job: installer.job(k) }])) }); }
   if ((mm = p.match(/^\/api\/install\/([a-z]+)$/)) && m === 'POST') {
     if (!needAdmin()) return; const uid = user.id, tool = mm[1];
@@ -283,6 +283,7 @@ async function api(req, res, url, user, token, preBody) {
     if (r.error) return bad(res, r.error); store.log(user.id, 'install', `Installing ${tool}`); return ok(res, r);
   }
   if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login$/)) && m === 'GET') return ok(res, installer.loginState(mm[1]));
+  if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login\/key$/)) && m === 'POST') { r = installer.loginKey(mm[1], String(b.key || 'enter')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login\/code$/)) && m === 'POST') { r = installer.loginCode(mm[1], b.code || ''); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/install\/([a-z]+)\/login$/)) && m === 'POST') { r = installer.openLogin(mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/repos' && m === 'GET') return ok(res, { repos: repos.all(user.id), categories: repos.CATEGORIES, git: !!sys.which('git') });
@@ -325,7 +326,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p.match(/^\/api\/vault\/[^/]+\/refresh$/) && m === 'POST') { r = await vault.refresh(user.id, p.split('/')[3]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p.match(/^\/api\/vault\/[^/]+\/model$/) && m === 'POST') { vault.toggleModel(user.id, p.split('/')[3], b.model); return ok(res); }
   if (p === '/api/vault/providers' && m === 'GET') return ok(res, { providers: Object.entries(vault.PROVIDERS).map(([k, v]) => ({ id: k, name: v.name, keyUrl: v.keyUrl || '' })) });
-  if (p === '/api/local' && m === 'GET') { const st = await local.status(); const hw = starter.hardware(); const sc = starter.scan(); const pr = (store.get().profiles[user.id] || {}).prefs || {}; return ok(res, { ...st, computer: sc.computer, gpu: hw, catalog: local.catalog(hw), tiers: local.TIERS, teams: local.teams(hw), job: starter.state(), team: pr.localTeam || null }); }
+  if (p === '/api/local' && m === 'GET') { const st = await local.status(); const hw = starter.hardware(); const sc = starter.scan(); const pr = (store.get().profiles[user.id] || {}).prefs || {}; return ok(res, { ...st, computer: sc.computer, freeGB: sc.freeGB, gpu: hw, catalog: local.catalog(hw), tiers: local.TIERS, teams: local.teams(hw), job: starter.state(), team: pr.localTeam || null }); }
   if (p === '/api/local/pull' && m === 'POST') { const c = local.CATALOG.find((x) => x.model === b.model); if (!c) return bad(res, 'Unknown model.'); r = starter.install(user.id, [c.model], c.name, () => refreshLocal(true)); if (r.error) return bad(res, r.error); return ok(res); }
   if (p === '/api/local/team' && m === 'POST') {
     const tm = local.teams(starter.hardware()).find((x) => x.id === b.id); if (!tm) return bad(res, 'That setup doesn’t fit this computer any more.');

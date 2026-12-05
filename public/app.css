@@ -747,7 +747,7 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 
 /* ===== 1.12: Claude-style layout. Sidebar, settings list and chats each scroll on their own. ===== */
 @media (min-width:701px){
-  nav.side{position:sticky;top:20px;height:calc(100vh - 40px);max-height:none;overflow:hidden;display:flex;flex-direction:column;gap:10px}
+  nav.side{position:sticky;top:20px;height:calc(100vh - 40px);max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px} /* scrolls when the window is too short for the whole menu */
   html.tb nav.side{top:56px;height:calc(100vh - 76px)}
   nav.side>*{flex-shrink:0}
   nav.side .navlist{gap:1px}
@@ -1617,3 +1617,11 @@ html.is-working::before{content:"";position:fixed;left:0;top:0;height:2px;width:
 .tt-which{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.tt-which>div{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
 .paircode{font-size:clamp(26px,5vw,38px);letter-spacing:.14em;text-align:center;padding:14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--a) 50%,transparent);color:var(--a);user-select:all}
 .su-warn{padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--amber,#FFC46B) 40%,transparent);background:color-mix(in srgb,var(--amber,#FFC46B) 8%,transparent);line-height:1.5}
+.cg-ask{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--a) 30%,transparent)}.cg-ask pre{margin:0;white-space:pre-wrap;font-family:var(--mono,monospace);color:var(--ink)}
+
+/* scroll bars you can see: when a menu or list is taller than the window, the bar shows it scrolls (macOS hides them otherwise) */
+nav.side::-webkit-scrollbar,.setnav::-webkit-scrollbar,.su-rail::-webkit-scrollbar,.su-main::-webkit-scrollbar{width:8px}
+nav.side::-webkit-scrollbar-thumb,.setnav::-webkit-scrollbar-thumb,.su-rail::-webkit-scrollbar-thumb,.su-main::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--a) 22%,transparent)!important;border-radius:8px}
+nav.side:hover::-webkit-scrollbar-thumb,.setnav:hover::-webkit-scrollbar-thumb,.su-rail:hover::-webkit-scrollbar-thumb,.su-main:hover::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--a) 40%,transparent)!important}
+.su-rail{overflow-y:auto}
+.su-main{position:relative} /* things placed inside a setup step stay inside its scrolling area (they made the whole window scroll) */

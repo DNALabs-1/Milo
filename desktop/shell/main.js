@@ -486,7 +486,12 @@ ipcMain.handle('desk:status', () => {
   return st;
 });
 ipcMain.handle('desk:login', (_e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, openAsHidden: true }); return app.getLoginItemSettings().openAtLogin; });
-ipcMain.handle('desk:pane', (_e, k) => { if (PANES[k]) shell.openExternal(PANES[k]); return !!PANES[k]; });
+ipcMain.handle('desk:pane', async (_e, k) => {
+  // macOS only lists an app under Screen Recording once it has asked to see the screen. Ask first (macOS shows its own
+  // prompt and adds Milo to the list), then open the list so the switch is right there.
+  if (MAC && k === 'screen') { try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch {} }
+  if (PANES[k]) shell.openExternal(PANES[k]); return !!PANES[k];
+});
 // Where a Milo page sits on the screen, so the desktop orb can fly over and point at something on it.
 ipcMain.handle('desk:origin', (e) => { try { const t = tabs.find((x) => x.view.webContents === e.sender); if (!t || !win) return null; const c = win.getContentBounds(), v = t.view.getBounds(); return { x: c.x + v.x, y: c.y + v.y, zoom: t.view.webContents.getZoomFactor() }; } catch { return null; } });
 ipcMain.handle('desk:mic', async () => { if (MAC) { try { return await systemPreferences.askForMediaAccess('microphone'); } catch { return false; } } return true; });

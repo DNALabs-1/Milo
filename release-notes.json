@@ -711,5 +711,15 @@
   "1.48.2": [
     "Setup: the Milo’s brain step no longer gets stuck after a fast scan. The brains to pick from now always show a few seconds after the scan.",
     "Setup: Milo checks free disk space. Brains that won’t fit are marked “not enough free space”, and if none fit, Milo says how much to free up and lets you carry on without one (add it later in Settings › Local models)."
+  ],
+  "1.49.0": [
+    "Your computers see each other right after you connect them with a code: Hardware shows a tab for each one (busy, memory, graphics, drives, AIs), no shared Google Drive needed. They meet through the same private, sealed relay the phone uses.",
+    "Setup on a connected computer also skips Your phone (your phone stays paired to your main computer).",
+    "Your other AIs: when an AI is already on this computer and signed in (like Claude Code), Milo offers to make it the main AI.",
+    "Signing in to an AI: a clear “Starting the sign-in… hang tight” while the browser opens, then “Waiting for you to finish in your browser”. Once you’re signed in, “Sign in” goes away right away.",
+    "Antigravity signs in without a terminal on Mac: Milo picks Google sign-in, you paste Google’s code into Milo, and anything else it asks (like Google’s terms) shows in Milo with a button.",
+    "Screen permission on Mac: pressing Open settings now makes macOS list Milo under Screen Recording, so you can switch it on.",
+    "Local models: AIs that won’t fit on your disk say how much free space they need, and can’t be downloaded by mistake.",
+    "Fixes: the sidebar and the Settings menu scroll when the window is short, with a visible scroll bar; setup steps no longer leave a long empty scroll below them."
   ]
 }
