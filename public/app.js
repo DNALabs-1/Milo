@@ -729,11 +729,11 @@ function suFrame(key, title, sub, body, foot) {
   }).join('');
   return `<div class="setup"><aside class="su-rail"><div class="su-brand">${orb(44, 'mini')}<span><b>${h(sysName())}</b><span class="lb">SETUP</span></span></div>
     <div class="su-prog" aria-hidden="true"><i style="width:${Math.round((i + 1) / keys.length * 100)}%"></i></div>
-    <ol class="su-steps">${rail}</ol><span class="muted small su-note">Skip anything. You can come back to it any time from Settings.</span></aside>
+    <ol class="su-steps">${rail}</ol><span class="muted small su-note">Change anything later in Settings. You can come back to any step any time from Settings.</span></aside>
     <main class="su-main"><div class="su-head"><span class="lb okc">STEP ${i + 1} OF ${keys.length}</span><h1 class="h1">${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}${guideBtn('setup-' + key) ? `<div style="margin-top:12px">${guideBtn('setup-' + key)}</div>` : ''}</div>
     <div class="su-body col">${body}</div><div class="su-foot">${foot}</div></main></div>`;
 }
-const suFoot = (back, skip, next, nextLabel) => `${back ? `<button class="btn2" data-act="${back}">Back</button>` : '<span></span>'}<span class="grow"></span>${skip ? `<button class="btn2 su-skip" data-act="${skip}">Skip for now</button>` : ''}<button class="btn" data-act="${next}">${nextLabel || 'Continue'}</button>`;
+const suFoot = (back, skip, next, nextLabel) => `${back ? `<button class="btn2" data-act="${back}">Back</button>` : '<span></span>'}<span class="grow"></span>${skip ? `<button class="btn2 su-skip" data-act="${skip}">Not now</button>` : ''}<button class="btn" data-act="${next}">${nextLabel || 'Continue'}</button>`;
 
 async function deskPermsHtml() {
   const D = window.miloDesktop; let st = null; try { st = D ? await D.status() : null; } catch {}
@@ -884,18 +884,61 @@ async function cgOpen(k, cli) {
 // Setup's brain step: a live scan of this computer (shown as a radar while it looks), then the AI that fits it best.
 async function suBrainHtml() {
   if (REMOTE) return '<span class="muted">Set this up on the computer.</span>';
-  if (!ST.scanShown) {
-    if (!ST.scanning) {
-      ST.scanning = true; const t0 = Date.now();
-      (async () => { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {}
-        await new Promise((z) => setTimeout(z, Math.max(0, 3200 - (Date.now() - t0)))); ST.scanShown = true; ST.scanning = false; if (route()[1] === 'brain') render(true); })();
-    }
-    return `<section class="pn su-radar"><div class="radar" aria-hidden="true"><i></i><b></b><b></b><b></b><span class="rdot d1"></span><span class="rdot d2"></span><span class="rdot d3"></span></div>
-      <div class="col" style="gap:6px"><b>Scanning your computer…</b><span class="muted small rlines"><span>Graphics card</span><span>Memory</span><span>Disk space</span><span>AIs already installed</span></span><span class="muted small">Read only. Nothing leaves this computer.</span></div></section>`;
-  }
+  if (!ST.bs) brainScanStart();
+  const radar = `<div class="bradar big" id="bsRadar" aria-hidden="true"><i></i><b></b><b></b><b></b><span class="rcore"></span></div>`;
+  const tiles = `<div class="bstats" id="bsStats">${['gpu', 'mem', 'disk', 'cpu', 'ais'].map((k) => `<div class="bst" id="bs-${k}"><span class="lb">${{ gpu: 'GRAPHICS CARD', mem: 'MEMORY', disk: 'DISK SPACE', cpu: 'PROCESSOR', ais: 'AI APPS FOUND' }[k]}</span><b class="bsv">…</b><span class="muted small bss">Checking</span></div>`).join('')}</div>`;
+  const prog = `<div class="bsprog"><div class="bsbar"><i id="bsFill"></i></div><span class="mono small bswhere" id="bsWhere">Starting…</span></div>`;
+  setTimeout(brainScanPaint, 0);
+  if (!ST.scanShown) return `<section class="pn su-radar">${radar}<div class="col" style="gap:12px;flex:1;min-width:260px"><b id="bsHead">Scanning your computer…</b>${tiles}</div>${prog}<span class="muted small" style="flex-basis:100%">Read only: Milo looks at your hardware and the names of installed programs. Nothing is opened, changed or sent anywhere.</span></section>`;
   const ready = ST.ready || (ST.job && ST.job.done && !ST.job.error);
-  return `${ready ? '' : '<div class="su-good">Here’s what fits your computer best. Press the button to download it: it keeps going in the background while you continue setup.</div>'}${await suLocalHtml()}
-    <span class="muted small">Using Claude, ChatGPT or Gemini already? You’ll connect them two steps from now.</span>`;
+  return `<section class="pn su-radar small">${radar}<div class="col" style="gap:10px;flex:1;min-width:260px"><b id="bsHead">Your computer</b>${tiles}</div>${prog}</section>
+    ${ready ? '' : '<div class="su-good">Here’s what fits your computer best. Press its button to download it: it keeps going in the background while you carry on with setup.</div>'}${await suLocalHtml()}
+    <span class="muted small">You can change it any time in Settings › Local models. Using Claude, ChatGPT or Gemini already? You’ll connect them two steps from now.</span>`;
+}
+// Runs once: hardware first (a few seconds), then a look for AI apps already installed that keeps going in the
+// background. Each thing it finds pops up as a ping on the radar and fills a stat tile.
+function brainScanStart() {
+  const B = ST.bs = { t0: Date.now(), pings: [], hw: null, job: null, stage: 'hw' };
+  const ping = (label) => { if (!B.pings.includes(label)) B.pings.push(label); };
+  (async () => {
+    try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {}
+    try { B.hw = await api('/api/hardware'); } catch {}
+    const hw = B.hw || {};
+    if (hw.gpu && hw.gpu.name) ping(hw.gpu.name.replace(/NVIDIA |GeForce |\(R\)|\(TM\)/g, '').trim());
+    if (hw.memory) ping(Math.round(hw.memory.totalGB) + ' GB memory');
+    if (hw.disk) ping(Math.round(hw.disk.freeGB) + ' GB free');
+    if (hw.cpu && hw.cpu.name) ping(hw.cpu.cores + ' cores');
+    try { await api('/api/agents/scan', { method: 'POST', body: {} }); } catch {}
+    B.stage = 'ais';
+    const poll = async () => {
+      if (!ST.bs || ST.bs !== B) return;
+      try { const r = await api('/api/agents/scan'); B.job = r.job; for (const f of (r.job && r.job.found) || []) ping(f.name); } catch {}
+      if (!ST.scanShown && Date.now() - B.t0 > 5200 && B.hw) { ST.scanShown = true; if (route()[1] === 'brain') render(true); }
+      brainScanPaint();
+      if (!B.job || B.job.status === 'running') setTimeout(poll, 700); else { B.stage = 'done'; brainScanPaint(); }
+    };
+    poll();
+  })();
+  const tick = () => { if (ST.bs !== B || route()[1] !== 'brain') return; brainScanPaint(); setTimeout(tick, 500); }; setTimeout(tick, 300);
+}
+function brainScanPaint() {
+  const B = ST.bs; if (!B) return; const hw = B.hw || {}; const set = (k, v, sub) => { const el = document.getElementById('bs-' + k); if (!el) return; el.querySelector('.bsv').textContent = v; el.querySelector('.bss').textContent = sub; el.classList.add('done'); };
+  const el = (Date.now() - B.t0) / 1000;
+  if (B.hw && !hw.gpu && el > 0.8) set('gpu', 'Built-in graphics', 'No separate graphics card');
+  if (hw.gpu && el > 0.8) set('gpu', hw.gpu.name || 'Graphics', hw.gpu.totalGB ? `${hw.gpu.totalGB} GB graphics memory` : hw.gpu.vramGB ? `${hw.gpu.vramGB} GB graphics memory` : hw.gpu.shared ? 'Shares the computer’s memory' : 'Found');
+  if (hw.memory && el > 1.6) set('mem', `${Math.round(hw.memory.totalGB)} GB`, `${Math.round(hw.memory.totalGB - hw.memory.usedGB)} GB free right now`);
+  if (hw.disk && el > 2.4) set('disk', `${Math.round(hw.disk.freeGB)} GB free`, `of ${Math.round(hw.disk.totalGB)} GB`);
+  if (hw.cpu && el > 3.2) set('cpu', (hw.cpu.name || 'Processor').replace(/\(R\)|\(TM\)|CPU|Processor/g, '').replace(/\s+/g, ' ').trim(), `${hw.cpu.cores} cores`);
+  const j = B.job; const found = (j && j.found) || [];
+  if (el > 4) set('ais', String(found.length), j && j.status === 'running' ? 'Still looking…' : found.length ? found.slice(0, 3).map((f) => f.name).join(', ') : 'None yet');
+  // pings appear as their stat is found
+  const r = document.getElementById('bsRadar');
+  if (r) { const shown = Math.min(B.pings.length, Math.floor(el / 0.8)); for (let i = 0; i < shown; i++) { const lab = B.pings[i]; if (r.querySelector(`[data-p="${CSS.escape(lab)}"]`)) continue; let hsh = 0; for (const c of lab) hsh = (hsh * 31 + c.charCodeAt(0)) >>> 0; const ang = (hsh % 360) * Math.PI / 180, rad = 22 + (hsh % 23); const p = document.createElement('span'); p.className = 'rping'; p.dataset.p = lab; p.style.left = (50 + Math.cos(ang) * rad) + '%'; p.style.top = (50 + Math.sin(ang) * rad) + '%'; p.innerHTML = '<em></em><small></small>'; p.querySelector('small').textContent = lab; r.appendChild(p); } }
+  const fill = document.getElementById('bsFill'), wh = document.getElementById('bsWhere'), head = document.getElementById('bsHead');
+  const pct = B.stage === 'done' ? Math.min(100, el / 4.5 * 100) : Math.min(96, el < 4.5 ? el / 4.5 * 60 : 60 + Math.min(36, ((j && j.dirs) || 0) / 400));
+  if (fill) fill.style.width = pct + '%';
+  if (wh) wh.textContent = el < 1 ? 'Checking the graphics card…' : el < 2 ? 'Checking memory…' : el < 3 ? 'Checking disk space…' : el < 4 ? 'Checking the processor…' : j && j.status === 'running' ? `Looking for AI apps · ${(j.dirs || 0).toLocaleString()} folders checked · ${j.where || '…'}` : j ? `Done · ${(j.dirs || 0).toLocaleString()} folders checked · ${found.length} AI app${found.length === 1 ? '' : 's'} found` : 'Looking for AI apps…';
+  if (head && ST.scanShown) head.textContent = j && j.status === 'running' ? 'Your computer (still looking for AI apps in the background)' : 'Your computer';
 }
 async function suLocalHtml() {
   if (!ST.scan) { try { const r = await api('/api/starter'); ST.scan = r; ST.pick = ST.pick || r.recommend; if (r.job) ST.job = r.job; if (r.ready) ST.ready = true; } catch {} }
@@ -1016,7 +1059,8 @@ async function renderSetup(key) {
       if (key !== 'ai') S.suFound = '';
       body = key === 'brain' ? await suBrainHtml() : key === 'ai' ? await suAiHtml() : key === 'orb' ? await suOrbHtml() : key === 'how' ? suHowHtml() : key === 'bring' ? suBringHtml() : key === 'perms' ? await deskPermsHtml() : key === 'accounts' ? await suAccountsHtml() : key === 'look' ? (await vSettings('look', true)) + String(await vSettings('orb', true)).split('<section class="pn col" style="gap:12px"><span class="lb">MAKE YOUR OWN')[0] : await vSettings(SU_INFO[key][2], true);
     } catch (e) { body = `<div class="pn err">${h(e.message)}</div>`; }
-    foot = suFoot(prev ? 'su-back' : '', 'su-skip', 'su-next');
+    // Setup is required; only the steps that need another account (Accounts, Your phone) can wait
+    foot = suFoot(prev ? 'su-back' : '', ['accounts', 'phone'].includes(key) ? 'su-skip' : '', 'su-next');
   }
   const scroll = document.querySelector('.su-main') ? document.querySelector('.su-main').scrollTop : 0;
   $app.innerHTML = suFrame(key, h(title), h(sub), body, foot);
@@ -3649,6 +3693,7 @@ document.addEventListener('click', async (ev) => {
     else if (a === 'home-make') { const hp = document.getElementById('homePath'); try { const r = await api('/api/milo-folder', { method: 'POST', body: { path: hp ? hp.value : '' } }); toast('Milo folder ready at ' + r.home); S.user.prefs = { ...(S.user.prefs || {}), home: r.home }; render(true); } catch (e) { toast(e.message); } }
     else if (a === 'ob-back') { S.ob.step--; renderOnboarding(); }
     else if (a === 'ob-skip') { const k = SU_OB[S.ob.step]; if (!S.ob.skipped.includes(k)) S.ob.skipped.push(k); document.querySelector('[data-act=ob-next]').click(); return; }
+    else if (a === 'su-next' && b.closest('.su-foot').dataset.k === 'brain' && !(ST.ready || ST.job)) { toast('Pick a brain and press its button first. It downloads in the background while you carry on.', 7000); const c = document.querySelector('.su-main .starter [data-act="starter-go"], .su-main [data-act="starter-go"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     else if ((a === 'su-next' || a === 'su-skip') && b.closest('.su-foot').dataset.k === 'ai' && !S.suNoAiOk) {
       // Leaving the AI step with no thinking AI connected: offer the free ones first (Milo's own AI alone is small)
       const e = S.cache.eng || await api('/api/engines').catch(() => ({ cli: {}, keys: [] }));

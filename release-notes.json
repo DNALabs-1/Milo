@@ -603,5 +603,9 @@
   ],
   "1.36.0": [
     "Help is now a full guide: 50 features in 7 sections, each with its own page: what it is, what you can do with it, why it matters, real examples, how to use it, and tips. Find any feature fast from the list on the left or by searching, then jump straight to it with Open or Walk me through it."
+  ],
+  "1.37.0": [
+    "Milo’s brain step shows the scan as it happens: a spinning radar that drops a ping for each thing it finds, tiles that fill in your graphics card, memory, disk space, processor and the AI apps already on your computer, and a progress bar with what it’s checking right now and how many folders it has looked through.",
+    "Setup can’t be skipped any more, except the Accounts and Phone steps (they need other accounts). The brain step needs a brain picked before you continue."
   ]
 }
