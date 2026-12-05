@@ -614,5 +614,13 @@
     "A Home button next to back and forward at the top of the window.",
     "The globe button asks how you like to browse the first time: Milo’s built-in browser with Google, Bing, DuckDuckGo or Brave, or your usual browser. Change it in Settings › Appearance.",
     "Help uses Milo’s own colourful icons instead of emoji."
+  ],
+  "1.39.0": [
+    "Updates no longer fail when another program (usually antivirus) is holding one of Milo’s files: Milo waits and tries again, and if it still can’t, it puts everything back as it was and retries by itself in 2 minutes.",
+    "The desktop orb’s arm works again: it flies over and points during walkthroughs.",
+    "The orb chat has tabs: up to 3 chats of your own (press +), each keeping its own conversation.",
+    "Walkthroughs and notifications get their own small tab instead of landing in your chat. It closes by itself when the walkthrough ends or once you’ve read the news.",
+    "Leaving the page a walkthrough is on ends it, in Milo and on the orb.",
+    "An orb chat left alone for 4 hours starts fresh (the old one stays in Milo › Chats)."
   ]
 }

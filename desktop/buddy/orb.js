@@ -9,28 +9,71 @@ const WATCH = /\b(watch|keep an eye|follow along|watch this)\b/i;
 const STOPWATCH = /\b(stop watching|done|that'?s it|explain|what did (you|it) (see|show)|how do (i|you) do (this|that)|summari[sz]e)\b/i;
 const LABEL = { idle: 'Here if you need me', listening: 'Listening… press again to send', thinking: 'Thinking…', watching: 'Watching', speaking: 'Speaking', offline: 'Milo isn’t running' };
 
+// ---- tabs: up to 3 chats of your own, plus one small extra tab for a walkthrough or news ----
+// Walkthroughs and notifications never land in the chat you're in: they get their own little tab, which goes away
+// once it's done (the walkthrough ends, or you've read the news and gone back to your chat). A chat left alone for
+// 4 hours starts fresh next time (the old one stays in Milo › Chats).
+const MAX_TABS = 3, IDLE_RESET = 4 * 3600e3;
+const T = { tabs: [], cur: '', last: '', side: null };
+const tid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const plain = (m) => ({ role: m.role, text: m.text, go: m.go || '' });
+function loadTabs() {
+  try { const j = JSON.parse(localStorage.getItem('orbTabs') || 'null'); if (j && Array.isArray(j.tabs)) { T.tabs = j.tabs.slice(0, MAX_TABS).map((t) => ({ id: t.id || tid(), msgs: (t.msgs || []).filter((m) => m && m.text).slice(-40).map(plain), chatId: t.chatId || '', at: t.at || Date.now(), fresh: !!t.fresh })); T.cur = j.cur; } } catch {}
+  if (!T.tabs.length) T.tabs = [{ id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: false }];
+  if (!T.tabs.some((t) => t.id === T.cur)) T.cur = T.tabs[0].id;
+}
+function saveTabs() { try { localStorage.setItem('orbTabs', JSON.stringify({ cur: chatTab().id, tabs: T.tabs.map((t) => ({ id: t.id, chatId: t.chatId, at: t.at, fresh: t.fresh, msgs: t.msgs.slice(-40).map(plain) })) })); } catch {} }
+function chatTab() { return T.tabs.find((t) => t.id === (T.cur === 'side' ? T.last : T.cur)) || T.tabs[0]; } // where your own messages go
+function viewTab() { return T.cur === 'side' && T.side ? T.side : chatTab(); } // what's on screen
+function sideTab() { if (!T.side) T.side = { id: 'side', msgs: [], unread: 0, guide: null }; return T.side; }
+function switchTab(id) {
+  if (id === 'side') { if (!T.side) return; if (T.cur !== 'side') T.last = T.cur; T.cur = 'side'; T.side.unread = 0; }
+  else { if (T.cur === 'side' && T.side && !T.side.guide) T.side = null; T.cur = id; S.sugg = null; } // read the news, back to your chat: the news tab goes away
+  saveTabs(); draw(); setTimeout(() => $('q').focus(), 30);
+}
+function newChat() { if (T.tabs.length >= MAX_TABS) return; const t = { id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: true }; T.tabs.push(t); switchTab(t.id); }
+function closeTab(id) {
+  T.tabs = T.tabs.filter((t) => t.id !== id); if (!T.tabs.length) T.tabs.push({ id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: true });
+  if (T.cur === id || (T.cur === 'side' && T.last === id)) T.cur = T.tabs[T.tabs.length - 1].id;
+  saveTabs(); draw();
+}
+function closeSide() { if (T.side && T.side.guide) window.orb.api('POST', '/api/orb/guide/ctl', { do: 'stop' }).catch(() => {}); T.side = null; if (T.cur === 'side') T.cur = chatTab().id; saveTabs(); draw(); }
+function tabName(t, i) { const q = (t.msgs.find((m) => m.role === 'you') || {}).text; return q ? (q.length > 16 ? q.slice(0, 15) + '…' : q) : 'Chat ' + (i + 1); }
+function drawTabs() {
+  const box = $('tabs'); if (!box) return; box.innerHTML = ''; const v = viewTab();
+  const mk = (cls, label, title, onclick, onx) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tab ' + cls; b.title = title; const l = document.createElement('span'); l.textContent = label; b.appendChild(l); b.onclick = onclick;
+    if (onx) { const x = document.createElement('i'); x.className = 'tx'; x.textContent = '×'; x.title = 'Close'; x.onclick = (e) => { e.stopPropagation(); onx(); }; b.appendChild(x); } box.appendChild(b); return b; };
+  T.tabs.forEach((t, i) => mk((v === t ? 'on' : '') + (S.pending && S.pendTab === t.id ? ' busy' : ''), tabName(t, i), 'Your chat ' + (i + 1) + (T.tabs.length > 1 ? ' (× closes it here; it stays in Milo › Chats)' : ''), () => switchTab(t.id), T.tabs.length > 1 ? () => closeTab(t.id) : null));
+  if (T.side) mk('side' + (v === T.side ? ' on' : '') + (T.side.unread ? ' new' : ''), T.side.guide ? (T.side.guide.title || 'Walkthrough') : 'News' + (T.side.unread ? ' · ' + T.side.unread : ''), T.side.guide ? 'The walkthrough you’re doing. It closes by itself when it ends.' : 'Notifications. This tab goes away once you’ve read it.', () => switchTab('side'), closeSide);
+  if (T.tabs.length < MAX_TABS) { const p = document.createElement('button'); p.type = 'button'; p.className = 'tabplus'; p.textContent = '+'; p.title = 'New chat (up to ' + MAX_TABS + ')'; p.setAttribute('aria-label', 'New chat'); p.onclick = newChat; box.appendChild(p); }
+}
+loadTabs();
+
 function secs(t0) { const s = Math.max(0, Math.round((Date.now() - t0) / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; }
 setInterval(() => { const e = document.querySelector('.think .tsec'); if (e && S.thinkAt) e.textContent = secs(S.thinkAt); }, 1000);
 function set(state) { const was = S.state; S.state = state; if ((was === 'thinking') !== (state === 'thinking') && S.open) setTimeout(draw, 0); setTimeout(sendPaint, 0); $('app').className = 's-' + state + ($('app').classList.contains('dragging') ? ' dragging' : ''); $('state').textContent = LABEL[state] || ''; $('watchBtn').classList.toggle('on', S.watching); $('watchBtn').textContent = S.watching ? 'Explain what you saw' : 'Watch this'; $('talkBtn').classList.toggle('on', !!S.rec); }
-function add(role, text, go, action) { S.msgs.push({ role, text, go, action }); S.msgs = S.msgs.slice(-12); draw(); }
+function add(role, text, go, action, tab) { const t = tab || chatTab(); t.msgs.push({ role, text, go, action }); if (t.msgs.length > 40) t.msgs.splice(0, t.msgs.length - 40); if (t !== T.side) { t.at = Date.now(); saveTabs(); } draw(); }
 function draw() {
+  drawTabs(); const view = viewTab(), msgs = view.msgs, side = view === T.side;
   const box = $('msgs'); box.innerHTML = '';
-  if (!S.msgs.length) { const d = document.createElement('div'); d.className = 'm milo'; d.textContent = 'Hi. Ask me anything, or press Help with my screen and tell me what you need.'; box.appendChild(d);
+  if (!msgs.length && !side) { const d = document.createElement('div'); d.className = 'm milo'; d.textContent = 'Hi. Ask me anything, or press Help with my screen and tell me what you need.'; box.appendChild(d);
     const row = document.createElement('div'); row.className = 'orbsugg'; S.sugg = S.sugg || ORB_SUGG.slice().sort(() => Math.random() - 0.5).slice(0, 3);
     for (const q of S.sugg) { const b = document.createElement('button'); b.className = 'go'; b.textContent = q; b.onclick = () => command(q); row.appendChild(b); } box.appendChild(row); }
-  for (const m of S.msgs) { const d = document.createElement('div'); d.className = 'm ' + m.role; d.textContent = m.text;
-    if (m.sg && m === S.msgs[S.msgs.length - 1] && S.sg) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of m.sg) { const b = document.createElement('button'); b.className = 'go' + (k === 'next' || k === 'again' ? ' gnext' : ''); b.textContent = l; b.onclick = () => (k === 'stop' ? sgStop() : sgStep()); row.appendChild(b); } d.appendChild(row); }
-    if (m.guide && m === S.msgs[S.msgs.length - 1] && S.guide) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of [['back', 'Back'], ['next', S.guide.last ? 'Done' : 'Next ›'], ['stop', 'Stop']]) { if (k === 'back' && !S.guide.i) continue; const b = document.createElement('button'); b.className = 'go' + (k === 'next' ? ' gnext' : ''); b.textContent = l; b.onclick = () => window.orb.api('POST', '/api/orb/guide/ctl', { do: k }); row.appendChild(b); } d.appendChild(row); } if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } if (m.action && m.action.confirm && !m.action.done) { const b = document.createElement('button'); b.className = 'go yes'; b.textContent = 'Yes: ' + m.action.label; b.onclick = async () => { b.disabled = true; try { const r = await window.orb.api('POST', '/api/orb/act', { id: m.action.id }); m.action.done = true; add('milo', r.say || 'Done.', r.open); speak(r.say || 'Done.'); } catch (e) { add('milo', e.message); } }; d.appendChild(document.createElement('br')); d.appendChild(b); }
+  for (const m of msgs) { const d = document.createElement('div'); d.className = 'm ' + m.role; d.textContent = m.text;
+    if (m.sg && m === msgs[msgs.length - 1] && S.sg) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of m.sg) { const b = document.createElement('button'); b.className = 'go' + (k === 'next' || k === 'again' ? ' gnext' : ''); b.textContent = l; b.onclick = () => (k === 'stop' ? sgStop() : sgStep()); row.appendChild(b); } d.appendChild(row); }
+    if (m.gstep && side && S.guide) { const row = document.createElement('div'); row.className = 'grow-btns'; for (const [k, l] of [['back', 'Back'], ['next', S.guide.last ? 'Done' : 'Next ›'], ['stop', 'Stop']]) { if (k === 'back' && !S.guide.i) continue; const b = document.createElement('button'); b.className = 'go' + (k === 'next' ? ' gnext' : ''); b.textContent = l; b.onclick = () => window.orb.api('POST', '/api/orb/guide/ctl', { do: k }); row.appendChild(b); } d.appendChild(row); } if (m.go) { const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Open in Milo'; b.onclick = () => window.orb.openMilo(m.go); d.appendChild(document.createElement('br')); d.appendChild(b); } if (m.action && m.action.confirm && !m.action.done) { const b = document.createElement('button'); b.className = 'go yes'; b.textContent = 'Yes: ' + m.action.label; b.onclick = async () => { b.disabled = true; try { const r = await window.orb.api('POST', '/api/orb/act', { id: m.action.id }); m.action.done = true; add('milo', r.say || 'Done.', r.open); speak(r.say || 'Done.'); } catch (e) { add('milo', e.message); } }; d.appendChild(document.createElement('br')); d.appendChild(b); }
     box.appendChild(d); }
-  if (S.state === 'thinking' || S.pending || S.looking) { // working on it: dots, what it's doing, and the seconds going by
+  if (!side && (S.pending ? S.pendTab === view.id : (S.state === 'thinking' || S.looking))) { // working on it: dots, what it's doing, and the seconds going by
     const d = document.createElement('div'); d.className = 'm milo think'; S.thinkAt = S.thinkAt || Date.now();
     d.innerHTML = '<span class="tdots"><i></i><i></i><i></i></span><span class="tlab"></span><span class="tsec"></span>';
     d.querySelector('.tlab').textContent = S.looking ? 'Looking at your screen' : 'Thinking'; d.querySelector('.tsec').textContent = secs(S.thinkAt); box.appendChild(d);
   } else S.thinkAt = 0;
-  if (S.chat) { const l = document.createElement('button'); l.className = 'go hist'; l.textContent = 'See this conversation in Milo'; l.onclick = () => window.orb.openMilo(S.chat); box.appendChild(l); }
+  if (!side && view.chatId && msgs.length) { const l = document.createElement('button'); l.className = 'go hist'; l.textContent = 'See this conversation in Milo'; l.onclick = () => window.orb.openMilo('#/chats/' + view.chatId); box.appendChild(l); }
   box.scrollTop = box.scrollHeight;
 }
-async function open(on) { S.open = on; if (on) { loadAi(); S.sugg = null; await window.orb.big(true); $('bubble').hidden = false; $('badge').hidden = true; draw(); setTimeout(() => $('q').focus(), 50); } else { $('bubble').hidden = true; await window.orb.big(false); } }
+async function open(on, toSide) { S.open = on; if (on) { loadAi(); S.sugg = null;
+  for (const t of T.tabs) if (t.msgs.length && Date.now() - t.at > IDLE_RESET) { t.msgs = []; t.chatId = ''; t.fresh = true; } // left alone for hours: start fresh
+  if (toSide && T.side) { if (T.cur !== 'side') T.last = T.cur; T.cur = 'side'; T.side.unread = 0; } await window.orb.big(true); $('bubble').hidden = false; $('badge').hidden = true; draw(); setTimeout(() => $('q').focus(), 50); } else { $('bubble').hidden = true; await window.orb.big(false); } }
 
 // ---- speaking ----
 let audio = null;
@@ -56,8 +99,8 @@ async function speak(text) {
 
 // ---- asking ----
 async function ask(question, images, mode, seconds) {
-  set('thinking'); S.pending = true;
-  try { await window.orb.api('POST', '/api/look', { question, images: images || [], mode: mode || 'look', seconds: seconds || 0 }); }
+  const t = chatTab(); S.pendTab = t.id; set('thinking'); S.pending = true; draw();
+  try { await window.orb.api('POST', '/api/look', { question, images: images || [], mode: mode || 'look', seconds: seconds || 0, chatId: t.chatId || '', fresh: !t.chatId && !!t.fresh }); }
   catch (e) { S.pending = false; add('milo', e.message); set('idle'); }
 }
 // ---- "Where do I click?": looks at your screen and points at the next thing, step by step ----
@@ -71,7 +114,7 @@ async function sgStep() {
   let r; try { r = await window.orb.locate(sg.goal, sg.history); } catch (e) { r = { error: e.message }; }
   $('state').textContent = 'Here if you need me'; S.looking = false;
   if (S.sg !== sg) return;
-  const say = (text, btns) => { S.msgs.push({ role: 'milo', text, sg: btns }); S.msgs = S.msgs.slice(-12); open(true); };
+  const say = (text, btns) => { const t = chatTab(); t.msgs.push({ role: 'milo', text, sg: btns }); if (t.msgs.length > 40) t.msgs.splice(0, t.msgs.length - 40); t.at = Date.now(); saveTabs(); if (S.open) draw(); else open(true); };
   if (!r || r.error) return say((r && r.error) || 'Something went wrong looking at your screen.', [['again', 'Try again'], ['stop', 'Stop']]);
   if (r.action === 'done') { sgStop(); return say('That’s it, you’re done! 🎉', null); }
   if (!r.found) return say(`${r.say || 'I can’t see it on the screen right now.'}\nPress “Look again” when you’ve done that.`, [['again', 'Look again'], ['stop', 'Stop']]);
@@ -80,6 +123,7 @@ async function sgStep() {
 }
 async function command(text) {
   const t = String(text || '').trim(); if (!t) return; clearTimeout(S.popTimer);
+  if (T.cur === 'side') { T.cur = chatTab().id; if (T.side && !T.side.guide) T.side = null; } // typing on the walkthrough/news tab: back to your chat
   add('you', /sbp_[A-Za-z0-9_]{20,}/.test(t) ? 'sbp_•••• (Supabase token)' : t); // never show a pasted token
   if (S.watching) { if (STOPWATCH.test(t) || t.length > 12) return stopWatch(t); }
   if (S.pending) { add('milo', 'Still thinking about the last one…'); return; }
@@ -132,12 +176,19 @@ window.orb.on('event', ({ type, data }) => {
   if (type === 'offline') { set('offline'); return; }
   if (S.state === 'offline') set('idle');
   if (type === 'look' && data.state === 'reply' && S.ignoreNext) { S.ignoreNext = false; return; }
-  if (type === 'look' && data.state === 'reply') { S.pending = false; S.chat = data.chat || S.chat; add('milo', data.text, '', data.action); if (!S.open) { $('badge').hidden = false; buzz('info'); } speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
+  if (type === 'look' && data.state === 'reply') { const was = S.pending; S.pending = false; const cid = ((String(data.chat || '').match(/#\/chats\/([\w-]+)/) || [])[1]) || '';
+    const t = (was && T.tabs.find((x) => x.id === S.pendTab)) || (cid && T.tabs.find((x) => x.chatId === cid)) || chatTab(); if (cid) { t.chatId = cid; t.fresh = false; }
+    add('milo', data.text, '', data.action, t); if (!S.open) { $('badge').hidden = false; buzz('info'); } speak(data.text + (data.action && data.action.confirm ? ' Want me to go ahead?' : '')); if (data.action && !data.action.confirm && data.action.open) window.orb.openMilo(data.action.open); }
   else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
   else if (type === 'relay-setup' && data) { if (data.error) { buzz('problem'); pop(data.error); } else if (data.done) { buzz('done'); pop('Your own relay is ready. Milo restarts now; then pair your phone again in Settings › Phone.'); speak('Your own relay is ready.'); } else if (data.step && data.step !== S.relayStep) { S.relayStep = data.step; add('milo', data.step); } }
   else if (type === 'orb-guide' && data) { // a walkthrough in Milo: show the step here too, with a Next button
-    if (data.end) { S.guide = null; S.guideKey = ''; draw(); if (window.orb.pointDone) window.orb.pointDone(); } else { const key = data.i + '|' + data.text; if (S.guideKey === key) return; S.guideKey = key; // the same step only once
-      S.guide = { i: data.i, last: data.i >= data.n - 1 }; add('milo', `${data.title ? data.title + ' · ' : ''}${data.i + 1} of ${data.n}\n${data.text}`); S.msgs[S.msgs.length - 1].guide = true; draw(); } // the chat stays as it is: the orb points with its arm, the page shows the step
+    if (data.end) { S.guide = null; S.guideKey = ''; // the walkthrough's tab goes away (news in it stays until you've read it)
+      if (T.side) { T.side.guide = null; T.side.msgs = T.side.msgs.filter((m) => !m.gstep); if (!T.side.msgs.length || !T.side.unread) { T.side = null; if (T.cur === 'side') T.cur = chatTab().id; } }
+      draw(); if (window.orb.pointDone) window.orb.pointDone(); }
+    else { const key = data.i + '|' + data.text; if (S.guideKey === key) return; S.guideKey = key; // the same step only once
+      const sd = sideTab(); const first = !sd.guide; sd.guide = { title: data.title || 'Walkthrough' }; S.guide = { i: data.i, last: data.i >= data.n - 1 };
+      sd.msgs = sd.msgs.filter((m) => !m.gstep); sd.msgs.push({ role: 'milo', text: `${data.i + 1} of ${data.n}\n${data.text}`, gstep: true }); // only the step you're on
+      if (first && T.cur !== 'side') { T.last = T.cur; T.cur = 'side'; } draw(); } // your chat stays as it was, in its own tab
   }
   else if (type === 'orb-tip' && data.text && (String(data.step).startsWith('_') || !SEEN.has('tip' + data.step))) { SEEN.add('tip' + data.step); pop(data.text); speak(data.text); } // setup guide: one note per step
   else if (type === 'handoff' && data) { buzz(data.ask ? 'need' : 'done'); pop(data.ask ? `${data.project}: “${data.title}” is waiting for your OK.` : `${data.project}: “${data.title}” is done.`, data.projectId ? `#/project/${data.projectId}` : ''); }
@@ -161,8 +212,9 @@ function seen() { delete $('app').dataset.alert; }
 // Like the old desktop helpers: a short note pops up, then tucks itself away if you don't open it.
 // The chat opens and closes only when you click: news waits inside, and the orb shows a badge and glows until you look.
 function pop(text, go) {
-  add('milo', text, go);
-  if (S.open) return;
+  const sd = sideTab(); sd.msgs.push({ role: 'milo', text, go }); if (sd.msgs.length > 20) sd.msgs.splice(0, sd.msgs.length - 20);
+  if (!(S.open && T.cur === 'side')) sd.unread = (sd.unread || 0) + 1;
+  if (S.open) { draw(); return; }
   $('badge').hidden = false;
 }
 window.orb.on('watching', (d) => { if (S.watching) $('state').textContent = `Watching · ${d.seconds}s · ${d.shots} shots`; });
@@ -179,7 +231,7 @@ $('orb').addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag.moved = true; $('app').classList.add('dragging'); drag.x = e.screenX; drag.y = e.screenY; window.orb.move(dx, dy);
 });
-$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (S.tucked) { S.tucked = false; window.orb.tuck(false); return; } if (S.resizing && !d.moved) { sizeMode(false); return; } if (d.moved) { window.orb.moved(); return; } if (S.state === 'speaking') { hush(); set('idle'); return; } if ($('app').dataset.alert) { seen(); open(true); return; } open(!S.open); });
+$('orb').addEventListener('pointerup', () => { const d = drag; drag = null; $('app').classList.remove('dragging'); if (!d) return; if (S.tucked) { S.tucked = false; window.orb.tuck(false); return; } if (S.resizing && !d.moved) { sizeMode(false); return; } if (d.moved) { window.orb.moved(); return; } if (S.state === 'speaking') { hush(); set('idle'); return; } if ($('app').dataset.alert) { seen(); open(true, true); return; } open(!S.open); });
 $('orb').addEventListener('contextmenu', (e) => { e.preventDefault(); window.orb.menu(); });
 // Once you touch the chat, it stays open until you close it (a note that popped up on its own tucks away after a while only if you leave it alone).
 for (const ev of ['pointerdown', 'keydown', 'focusin']) $('bubble').addEventListener(ev, () => { clearTimeout(S.popTimer); S.popTimer = 0; });

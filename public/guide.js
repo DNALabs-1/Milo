@@ -91,14 +91,14 @@
     while (G.i < G.steps.length && G.steps[G.i].when && !G.steps[G.i].when()) G.i++;
     if (G.i >= G.steps.length) return end(true);
     const st = G.steps[G.i];
-    if (st.route && hash() !== st.route) { location.hash = '/' + st.route; await new Promise((r) => setTimeout(r, 800)); if (stale()) return; }
+    if (st.route && hash() !== st.route) { G.nav = Date.now(); location.hash = '/' + st.route; await new Promise((r) => setTimeout(r, 800)); if (stale()) return; }
     let el = null; for (let k = 0; k < 10 && st.sel && !(el = pick(st.sel)); k++) { await new Promise((r) => setTimeout(r, 100)); if (stale()) return; } // not there within a second: show the step anyway
     if (stale()) return; if (st.when && !st.when()) { G.i++; return show(); }
     G.el = el;
     // a step inside a dialog is finished when the dialog closes (you pressed OK)
     const dlg = el && el.closest('dialog'); if (dlg) { const at = G.i; dlg.addEventListener('close', () => { if (G.on && G.i === at) setTimeout(() => { if (G.on && G.i === at) go(1); }, 500); }, { once: true }); }
     if (el) { const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 160) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise((z) => setTimeout(z, 350)); if (stale()) return; } }
-    draw(); mirror(); flyOrb(el);
+    G.page = hash(); draw(); mirror(); flyOrb(el);
   }
   // In the desktop app, the desktop orb flies over to what the guide is pointing at.
   async function flyOrb(el) {
@@ -143,6 +143,17 @@
     G.on = false; cancelAnimationFrame(G.raf); const b = $('#guidex'); if (b) b.remove();
     if (!window.MILO_REMOTE) fetch('/api/orb/guide', { method: 'POST', headers: { 'content-type': 'application/json', 'x-milo': '1' }, body: JSON.stringify({ end: true, done: !!done }) }).catch(() => {});
   }
+  // Leaving the page the walkthrough is on ends it (here and on the desktop orb). Pages the walkthrough goes to
+  // itself, or that pressing the button it points at opens (like a new Pod), don't count.
+  const top = (h) => String(h || '').split(/[/?]/)[0];
+  addEventListener('hashchange', () => {
+    if (!G.on || Date.now() - (G.nav || 0) < 1500) return;
+    const h = top(hash()); if (h === top(G.page)) return;
+    if (G.steps.slice(G.i).some((s) => s.route && top(s.route) === h)) return;
+    end(false);
+  });
+  // Milo's window closing or reloading in the middle of a walkthrough: the desktop orb stops showing it too.
+  addEventListener('pagehide', () => { if (G.on && !window.MILO_REMOTE) try { fetch('/api/orb/guide', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-milo': '1' }, body: JSON.stringify({ end: true }) }); } catch {} });
   function start(name) { const g = GUIDES[name]; if (!g) return false; if (G.on) end(); Object.assign(G, { on: true, name, i: 0, steps: g.steps }); show(); return true; }
 
   document.addEventListener('click', (e) => {
