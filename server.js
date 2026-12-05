@@ -68,6 +68,7 @@ import * as video from './lib/video.js';
 import * as push from './lib/push.js';
 import * as photos from './lib/photos.js';
 import * as powers from './lib/powers.js';
+import * as placement from './lib/placement.js';
 installer.extendPath();
 
 const VERSION = updater.VERSION;
@@ -115,7 +116,7 @@ async function refreshLocal(force) {
   if (!force && Date.now() - localAt < 30000) return;
   localAt = Date.now();
   try {
-    const l = await local.status(); engines.setLocalModels(l.running ? l.models : []);
+    const l = await local.status(); const extra = placement.extraModels(); engines.setLocalModels([...(l.running ? l.models : []), ...extra]); if (extra.length) placement.wakeAll().catch(() => {}); // AIs kept on another drive or graphics card too
     // Ollama is installed but not running (the computer restarted, say): start it hidden, so Milo's own AI is there
     if (l.installed && !l.running && Date.now() - (refreshLocal.tried || 0) > 120000) { refreshLocal.tried = Date.now(); starter.serveHidden(); setTimeout(() => refreshLocal(true), 4000); }
   } catch {}
@@ -465,6 +466,10 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/levels' && m === 'GET') return ok(res, { levels: level.LEVELS.map(({ n, name, sample }) => ({ n, name, sample })), current: level.of(user.id).n });
   if (p === '/api/orb/act' && m === 'POST') { r = look.act(user.id, String(b.id || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/hardware' && m === 'GET') return ok(res, await hardware.read(user.id));
+  if (p === '/api/placement' && m === 'GET') return ok(res, await placement.list());
+  if (p === '/api/placement/move' && m === 'POST') { if (user.role !== 'admin') return bad(res, 'Only the owner can move AIs.'); r = placement.move(user.id, String(b.model || ''), { driveRoot: b.driveRoot ? String(b.driveRoot) : '', gpu: String(b.gpu || 'all'), freeOld: !!b.freeOld }); if (r.error) return bad(res, r.error); setTimeout(() => refreshLocal(true), 1000); return ok(res, r); }
+  if (p === '/api/placement/job' && m === 'GET') { const j = placement.job(); if (j && j.done) refreshLocal(true); return ok(res, { job: j }); }
+  if (p === '/api/placement/later' && m === 'POST') return ok(res, b.all ? placement.unsnooze() : placement.dismiss(b.id));
   if (p === '/api/hardware/unload' && m === 'POST') return ok(res, await hardware.unload(String(b.model || '')));
   if (p === '/api/look' && m === 'GET') { await refreshLocal(); return ok(res, { engines: look.visionEngines(user.id), all: look.orbEngines(user.id), using: look.orbPick(user.id), pick: (((store.get().profiles[user.id] || {}).prefs || {}).orbEngine) || '' }); }
   if (p === '/api/perms' && m === 'GET') return ok(res, { perms: web.perms(user.id), home: home.get(user.id), suggest: home.suggest(), parts: home.PARTS });
@@ -747,7 +752,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/studio/flows/attach' && m === 'POST') { r = studioflows.attach(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/studio/flows' && m === 'POST') { r = studioflows.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/orb/show' && m === 'POST') { events.emit(user.id, 'orb-show', {}); return ok(res, { orb: !!buddy.status().connected }); }
-  if (p === '/api/orb/about' && m === 'POST') { events.emit(user.id, 'orb-about', { feature: String(b.feature || '').replace(/\s+/g, ' ').trim().slice(0, 60) }); return ok(res, { orb: !!buddy.status().connected }); } // "Talk to the orb about this" on any page
+  if (p === '/api/orb/about' && m === 'POST') { events.emit(user.id, 'orb-about', { feature: String(b.feature || '').replace(/\s+/g, ' ').trim().slice(0, 60), ask: String(b.ask || '').slice(0, 600) }); return ok(res, { orb: !!buddy.status().connected }); } // "Talk to the orb about this" on any page
   if (p === '/api/orb/help' && m === 'POST') { // "Have the orb walk me through it": a job on another website, handed from a chat to the desktop orb
     const url = /^https?:\/\//i.test(String(b.url || '')) ? String(b.url).slice(0, 1000) : '';
     events.emit(user.id, 'orb-help', { goal: String(b.goal || '').replace(/\s+/g, ' ').trim().slice(0, 300), url, notes: String(b.notes || '').slice(0, 3000) }); return ok(res, { orb: !!buddy.status().connected });

@@ -66,12 +66,13 @@ export function Stage() {
   const playDemo = useCallback(() => meadow.current?.playDemo(), []);
 
   return (
+    <>
+    <Nav />
     <section id="stage" className={styles.stage} ref={stage} aria-label={`${BRAND} introduction`}>
       <div className={styles.sticky} ref={sticky}>
         <canvas className={styles.canvas} ref={canvas} aria-hidden="true" />
         <div className={styles.veil} aria-hidden="true" />
         <div className={styles.fadeOut} ref={fadeOut} aria-hidden="true" />
-        <Nav />
         <Hero ref={hero} litRef={lit} onDemo={playDemo} />
         <div className={styles.boardWrap}>
           <h2 className={styles.title} ref={title}>
@@ -84,5 +85,6 @@ export function Stage() {
         </span>
       </div>
     </section>
+    </>
   );
 }

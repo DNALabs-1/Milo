@@ -1,6 +1,6 @@
 // Milo phone app: lets it install like an app and open instantly. Only the app's own files are cached;
 // everything you see comes live from your computer through the encrypted link.
-const CACHE = 'milo-shell-v81';
+const CACHE = 'milo-shell-v82';
 const SHELL = ['./', './boot.js', './guide.js', './help-docs.js', './app.js', './orb-sounds.js', './characters.js', './characters.css', './flow.js', './overlay.js', './app.css', './classic.css', './relay-client.js', './icon.svg', './config.js', './i18n.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {}))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

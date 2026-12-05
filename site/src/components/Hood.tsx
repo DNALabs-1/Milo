@@ -67,8 +67,8 @@ export function Hood() {
   }, []);
   return (
     <div ref={root}>
+      <Nav />
       <header className={styles.top} id="stage">
-        <Nav />
         <div className={`wrap ${styles.topIn}`}>
           <span className={styles.eyebrow}>[ how Milo works ]</span>
           <h1>{HOOD_INTRO.title}</h1>

@@ -207,7 +207,8 @@ window.orb.on('event', ({ type, data }) => {
     const f = data.feature; let t = T.tabs.find((x) => x.topic === f && !x.msgs.some((m) => m.role === 'you'));
     if (!t) { const full = userTabs() >= MAX_TABS; if (full) T.tabs = T.tabs.filter((x) => !x.sys); t = { id: tid(), msgs: [], chatId: '', at: Date.now(), fresh: true, topic: f, sys: full }; T.tabs.push(t);
       t.msgs.push({ role: 'milo', text: `What about ${f} did you want to know? Or do you have an idea you want to make with it? Tell me what you’re after and I’ll suggest how to do it.` }); }
-    switchTab(t.id); seen(); open(true); }
+    switchTab(t.id); seen(); open(true);
+    if (data.ask && !S.pending) { add('you', data.ask, '', null, t); ask(data.ask); } } // a page asked the orb a ready-made question ("Ask the orb why")
   else if (type === 'orb-help' && data && data.goal) { // a chat handed this job to the orb: it offers to walk you through it on the website
     if (S.sg) sgStop(); const sd = sideTab(); sd.help = { goal: data.goal, url: data.url || '', notes: data.notes || '' }; sd.msgs = sd.msgs.filter((m) => !m.sgm && !m.hb);
     sd.msgs.push({ role: 'milo', text: `Let’s do it: ${data.goal}.\n${data.url ? 'Open the page, then press Start. ' : 'Open the website you’re setting this up on, then press Start. '}I’ll point at each thing to press, one step at a time. Click me any time to make me rest.`, hb: true });

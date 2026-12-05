@@ -1597,3 +1597,13 @@ html.classic #guidex .gcard{background:var(--bg)}
 .navwarn,.hwwarn{display:inline-flex;color:#FFC46B;margin-left:auto}.navwarn svg,.hwwarn svg{width:15px;height:15px}.hwwarn{margin:0}
 .hwtabs{flex-wrap:wrap}.hwdot{width:8px;height:8px;border-radius:50%;background:var(--mut);opacity:.5}.hwdot.on{background:var(--a);opacity:1;box-shadow:0 0 6px var(--a)}
 .hwlimit{border-color:color-mix(in srgb,#FFC46B 50%,transparent)!important}.hwlimit .lb svg{width:13px;height:13px;vertical-align:-2px}
+/* AI placement on the Hardware page: which drive each AI lives on and which graphics card it runs on */
+.plsug{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--amber,#FFC46B) 30%,transparent);background:color-mix(in srgb,var(--amber,#FFC46B) 6%,transparent)}
+.plsug.warn{border-color:color-mix(in srgb,#FF8A7A 40%,transparent);background:color-mix(in srgb,#FF8A7A 7%,transparent)}
+.plgpus{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.plgpu{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.plrow{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.plwhere{display:inline-flex;gap:6px;align-items:center;color:var(--mut);flex:0 1 auto}.plwhere svg{width:15px;height:15px;flex:none}
+.plform{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:12px;margin:0 0 10px;border-radius:12px;background:color-mix(in srgb,var(--a) 5%,transparent);border:1px solid color-mix(in srgb,var(--a) 18%,transparent)}
+.plform>label.row,.plform>span,.plform>div{grid-column:1/-1}
+.pljob{padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--a) 25%,transparent)}

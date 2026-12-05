@@ -131,6 +131,7 @@ export const FEATURES = {
         ["High-end local AI", "Powerful models on your own computer. Free, private, no limits."],
         ["Local swarms", "A whole team of AIs on your own graphics card."],
         ["Cloud GPUs", "Rent power by the hour. Every dollar tracked."],
+        ["Put each AI in the right spot", "Keep an AI on your external SSD or give it your second graphics card. Milo suggests when, you decide."],
         ["Share power with your Crew", "Friends in your Crew can lend each other spare computers. You see if it's free, not what it's doing."],
         ["Your computers, together", "Send a step to your other computer. It works in the background and steps aside when you need it."],
         ["Studio", "Images, video, 3D and voice: Higgsfield, Tripo, Blender and more, as steps in a workflow."],

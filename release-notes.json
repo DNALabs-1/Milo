@@ -682,5 +682,11 @@
     "Automations and Milo Minis have My … and Presets tabs.",
     "Hardware: a tab for each of your computers, and a ⚠ next to Hardware (and on the computer’s tab) when one is close to its limits, with what’s close and what to do.",
     "Website and homepage demo: Workflows, Minis, Think Tank and Hardware screens."
+  ],
+  "1.47.0": [
+    "AI placement: on Hardware, “Where your AIs live and run” shows the drive each of Milo’s own AIs is kept on and the graphics card it runs on. Move one to an external SSD, pin it to a graphics card, or run it on the processor only.",
+    "Milo suggests better spots, like running your AI on a second graphics card while Unreal uses the first, or moving an AI you rarely use to a plugged-in drive when your main drive is full. Nothing moves until you press Do it; Not now hides an idea for a few days.",
+    "Ask the orb why: every suggestion has a button that asks the orb to explain it in plain words.",
+    "Website: the header now follows you down every page, Under the Hood’s chapter tabs fit on screen, and there are new chapters on your computers, project memory and the orb."
   ]
 }

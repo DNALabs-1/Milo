@@ -1,7 +1,8 @@
 .nav {
-  position: absolute;
+  position: fixed; /* follows you down every page */
   inset: 0 0 auto 0;
-  z-index: 6;
+  z-index: 40;
+  transition: background 0.25s, padding 0.25s, box-shadow 0.25s;
   pointer-events: none; /* the (hidden) phone menu sits in this box: only real controls take clicks */
   padding-top: calc(22px + env(safe-area-inset-top, 0px));
 }
@@ -144,4 +145,13 @@
   .sheet a:active {
     background: rgba(255, 255, 255, 0.06);
   }
+}
+
+.nav[data-scrolled] {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-bottom: 10px;
+  background: color-mix(in srgb, #050607 97%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
 }

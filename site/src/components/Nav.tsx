@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { JOIN, NAV_LINKS } from "../content";
 import { Brand } from "./Brand";
 import { ButtonLink } from "./Button";
@@ -7,8 +7,15 @@ import { homeHref } from "../lib/href";
 
 export function Nav() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 24);
+    on(); window.addEventListener("scroll", on, { passive: true });
+    document.documentElement.style.setProperty("--navh", "58px");
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   return (
-    <header className={styles.nav}>
+    <header className={styles.nav} data-scrolled={scrolled ? "" : undefined}>
       <div className={`wrap ${styles.inner}`}>
         <Brand />
         <nav className={styles.links} aria-label="Main">

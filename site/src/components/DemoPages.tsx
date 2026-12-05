@@ -796,7 +796,7 @@ function Hardware() {
     { n: "MacBook", cpu: 8, mem: 30, gpu: 3, warn: false, d: "M3 · 18 GB" },
     { n: "Office PC (Crew)", cpu: 0, mem: 0, gpu: 0, warn: false, d: "Shared by Anthony · available" },
   ];
-  const [sel, setSel] = useState(0); const d = devs[sel];
+  const [sel, setSel] = useState(0); const [moved, setMoved] = useState(false); const d = devs[sel];
   const Bar = ({ v }: { v: number }) => <span style={{ display: "block", height: 6, borderRadius: 9, background: "rgba(255,255,255,.08)" }}><i style={{ display: "block", height: 6, width: `${v}%`, borderRadius: 9, background: v >= 90 ? "#FFC46B" : "var(--acc, #5CFFE0)" }} /></span>;
   return (
     <div className={s.col}>
@@ -809,6 +809,9 @@ function Hardware() {
           <small>Processor {d.cpu}%</small><Bar v={d.cpu} />
           <small>Memory {d.mem}%</small><Bar v={d.mem} />
           <small>Graphics {d.gpu}%</small><Bar v={d.gpu} />
+          {sel === 0 && <div className={s.chatItem} style={{ borderColor: "#FFC46B" }}><b>Idea: run Qwen 9B on the RTX 3060</b><small>Unreal is busy on the RTX 5070. Your AI moves to the second card so Unreal stays smooth.</small>
+            <div className={s.tabs}><button type="button" className={`${s.tab} ${s.on}`} onClick={() => setMoved(true)}>{moved ? "✓ Moved" : "Do it"}</button><button type="button" className={s.tab}>Ask the orb why</button><button type="button" className={s.tab}>Not now</button></div></div>}
+          {sel === 0 && <small>Qwen 9B · {moved ? "C: drive · RTX 3060" : "C: drive · Any graphics card"}</small>}
         </div>)}
     </div>
   );

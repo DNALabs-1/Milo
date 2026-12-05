@@ -73,18 +73,20 @@
 /* chapter rail */
 .rail {
   position: sticky;
-  top: 0;
+  top: var(--navh, 64px);
   z-index: 5;
-  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  background: color-mix(in srgb, var(--paper) 97%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
 .railIn {
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-block: 10px;
+  flex-wrap: wrap; /* all the chapters fit, however many there are */
+  justify-content: center;
+  gap: 4px 6px;
+  overflow: visible;
+  padding-block: 8px;
   scrollbar-width: none;
 }
 .railIn::-webkit-scrollbar {
@@ -95,9 +97,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 12px;
+  padding: 5px 11px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--muted);
   transition: background 0.25s, color 0.25s;
 }
@@ -123,14 +125,14 @@
   gap: clamp(28px, 5vw, 72px);
   padding-block: clamp(60px, 8vw, 110px);
   border-bottom: 1px solid var(--line);
-  scroll-margin-top: 60px;
+  scroll-margin-top: 170px;
 }
 .side {
   position: relative;
 }
 .sideIn {
   position: sticky;
-  top: 90px;
+  top: 160px;
 }
 .kicker {
   display: block;
