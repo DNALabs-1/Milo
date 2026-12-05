@@ -647,5 +647,14 @@
     "Ask any chat to make a Mini, a Pod, an automation, a Brain or a project: it writes it up and makes it when you press Yes.",
     "“Talk to the orb about this” on every page: the orb asks what you want to know or make, suggests a workflow, and tells you when a stronger AI would plan it better.",
     "Studio › Workflows: ready pipelines (game character to rigged 3D, Instagram week, YouTube video, AI video ad, product photos, picture book, brand kit, 3D printing, podcast clips, music video). Pick the tool, AI, effort and checks for each step, and attach it to another workflow."
+  ],
+  "1.43.0": [
+    "The orb next to Milo’s name brings a hidden desktop orb back out and opens its chat.",
+    "Workflows has its own tab: boards of AI steps for anything, in kinds with their own icons (Studio, Research, Build, Business, Content, Data, Think & decide, Support, Watch, Personal, and your own).",
+    "Workflows are fully yours: start blank or from an example, branch steps, pick each step’s AI, tool and effort, zoom out, save under your own name, and add one to a project as a branch or its own tree.",
+    "New examples: research team (a lead AI and three researchers working at once), decision panel, build an app, bug hunt, lead follow-ups, quotes, blog, newsletter, weekly report, support inbox, competitor watch, trip plan, learn something.",
+    "Your computers working together: every computer with Milo and the same Drive folder shows on the Hardware page, and a step can run on another of your computers. Only what it needs travels, the work comes back, and the shared copy is deleted.",
+    "When this computer is flat out, Milo tells you which computer is free (or sends the step there itself, if you choose).",
+    "Milo memory can be shared between your computers."
   ]
 }

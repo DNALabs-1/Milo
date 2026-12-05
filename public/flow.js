@@ -273,6 +273,7 @@ export function mountFlow() {
       else if (a === 'approve') { await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}`, { method: 'PATCH', body: { status: 'done' } }); ctx.toast('Approved. The next steps can start.'); ctx.render(true); }
       else if (a === 'unlink' && s.edge) { const [from, to] = s.edge.split('>'); const t = p.tasks.find((x) => x.id === to); s.edge = null; await ctx.api(`/api/projects/${p.id}/tasks/${to}`, { method: 'PATCH', body: { dependsOn: t.dependsOn.filter((d) => d !== from) } }); ctx.render(true); }
       else if (a === 'close') { s.sel = null; closeDrawer(); document.querySelectorAll('.wf-node.sel').forEach((n) => n.classList.remove('sel')); }
+      else if (a === 'step-send') { const to = (document.getElementById('wfOn') || {}).value; if (!to) return; await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}/send`, { method: 'POST', body: { to } }); ctx.render(true); }
       else if (a === 'step-run') { await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}/run`, { method: 'POST' }); ctx.toast('Started.'); ctx.render(true); }
       else if (a === 'step-done') { await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}`, { method: 'PATCH', body: { status: 'done' } }); ctx.render(true); }
       else if (a === 'step-back') { await ctx.api(`/api/projects/${p.id}/tasks/${b.dataset.id}`, { method: 'PATCH', body: { status: 'todo' } }); ctx.render(true); }
@@ -302,6 +303,8 @@ export function mountFlow() {
         <div class="field"><label class="lb" for="wfn">NAME</label><input id="wfn" name="title" class="inp" required value="${h(t ? t.title : k === 'approve' ? 'You approve' : '')}" placeholder="${k === 'approve' ? 'You approve' : 'e.g. Write the script'}"></div>
         ${k === 'task' ? `<div class="field"><label class="lb" for="wfg">WHAT SHOULD IT DO?</label><textarea id="wfg" name="goal" class="inp" placeholder="Say it like you’d tell a person.">${h(t ? t.goal : '')}</textarea></div>
         <div class="field"><label class="lb" for="wfe">WHICH AI?</label><select id="wfe" name="engine" class="inp">${ctx.engOptions(ctx.installed, t ? t.engine : ctx.pref)}</select></div>
+        <div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:1 1 180px"><label class="lb" for="wft">TOOL IT USES</label><select id="wft" name="tool" class="inp"><option value="">Whatever works best</option>${Object.entries(ctx.tools || {}).filter(([k]) => !['any', 'write'].includes(k)).map(([k, x]) => `<option value="${k}" ${t && t.tool === k ? 'selected' : ''}>${h(x.name)}${x.ready ? '' : ' (not connected yet)'}</option>`).join('')}</select></div>
+        <div class="field" style="flex:0 1 170px"><label class="lb" for="wfef">EFFORT</label><select id="wfef" name="effort" class="inp">${[['', 'Normal'], ['quick', 'Quick'], ['balanced', 'Balanced'], ['best', 'Best (takes longer)']].map(([v, l]) => `<option value="${v}" ${(t && t.effort || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
         <div class="wf-swbox"><label class="check" style="min-height:40px"><input type="checkbox" name="swarm" ${t && t.swarm && t.swarm.on ? 'checked' : ''}> Run as a swarm</label>
           <span class="muted small">The AI above leads: it splits the step into pieces, helpers do them at the same time, it checks every piece and sends back anything that isn’t right, then merges them.</span>
           <div class="row" style="gap:10px"><div class="field" style="flex:0 0 96px"><label class="lb" for="wfh">HELPERS</label><input id="wfh" name="helpers" type="number" min="2" max="20" class="inp" value="${t && t.swarm && t.swarm.helpers ? t.swarm.helpers : Math.max(2, Number(p.maxHelpers) || 4)}"></div>
@@ -320,6 +323,8 @@ export function mountFlow() {
         <div class="err" id="wfErr"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm">${t ? 'Save' : 'Add'}</button>
         ${t && k === 'task' && !live ? `<button type="button" class="btn2 sm" data-wf="step-run" data-id="${t.id}" ${depsDone(p, t) ? '' : 'disabled title="Waiting on an earlier step"'}>${t.status === 'todo' ? 'Run this step' : 'Run again'}</button>` : ''}
+        ${t && k === 'task' && !live && (ctx.net || []).length ? `<span class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select class="inp sm" id="wfOn" style="width:auto;min-height:32px" aria-label="Which computer">${ctx.net.map((d) => `<option value="${h(d.id)}" ${d.ok ? '' : 'disabled'}>Run on ${h(d.name)}${d.ok ? (d.load ? ` (${d.load.cpu}% busy)` : '') : d.online ? ' (hasn’t allowed this computer)' : ' (off)'}</option>`).join('')}</select><button type="button" class="btn2 sm" data-wf="step-send" data-id="${t.id}" ${depsDone(p, t) ? '' : 'disabled'}>Send</button></span>` : ''}
+        ${live && t.remote && !t.remote.done ? `<span class="small okc">Running on ${h(t.remote.to)}. Its work comes back here.</span>` : ''}
         ${live && t.runId ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Watch it work</a>` : ''}
         ${t && t.status === 'needs-check' ? `<button type="button" class="btn2 sm" data-wf="step-done" data-id="${t.id}">${k === 'approve' ? 'Approve' : 'Looks good'}</button>` : ''}
         ${t && t.status === 'needs-check' && k === 'approve' ? `<button type="button" class="btn2 sm" data-wf="step-back" data-id="${t.id}">Not yet</button>` : ''}
@@ -334,7 +339,7 @@ export function mountFlow() {
       ev.preventDefault();
       const fd = new FormData(f); const icon = (d.querySelector('.wf-ib.on') || {}).dataset?.v || 'task';
       const body = { title: fd.get('title'), goal: fd.get('goal') || '', icon };
-      if (k === 'task') { body.engine = fd.get('engine'); body.swarm = { on: !!fd.get('swarm'), helpers: Number(fd.get('helpers')) || 4, engine: fd.get('helperEngine') || '' }; body.review = { on: !!fd.get('review'), rounds: Number(fd.get('rounds')) || 2, engine: fd.get('reviewEngine') || '' }; }
+      if (k === 'task') { body.engine = fd.get('engine'); body.tool = fd.get('tool') || ''; body.effort = fd.get('effort') || ''; body.swarm = { on: !!fd.get('swarm'), helpers: Number(fd.get('helpers')) || 4, engine: fd.get('helperEngine') || '' }; body.review = { on: !!fd.get('review'), rounds: Number(fd.get('rounds')) || 2, engine: fd.get('reviewEngine') || '' }; }
       try {
         if (t) await ctx.api(`/api/projects/${p.id}/tasks/${t.id}`, { method: 'PATCH', body });
         else {

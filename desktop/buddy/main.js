@@ -91,6 +91,7 @@ async function listen() {
           const ev = (block.match(/^event: (.*)$/m) || [])[1]; const data = (block.match(/^data: (.*)$/m) || [])[1];
           if (ev === 'buddy-quit') { app.quit(); return; } // turned off in Milo
           if (ev === 'orb-point') { try { pointAt(JSON.parse(data)); } catch {} }
+          if (ev === 'orb-show' && win) { untuck(); win.showInactive(); win.webContents.send('open'); } // the orb next to Milo's name: bring it back
           if (ev && data && win) { try { win.webContents.send('event', { type: ev, data: JSON.parse(data) }); } catch {} }
         }
       }
@@ -321,6 +322,7 @@ function pointDone() {
 }
 ipcMain.handle('point-done', () => pointDone());
 // Hide: the orb tucks into the edge of the screen, just a sliver showing. Click the sliver to bring it back.
+function untuck() { if (!win || !R.tucked) return; const to = R.tucked; R.tucked = null; R.held = Date.now() + 15000; try { win.setOpacity(1); } catch {} win.setBounds(clamp({ x: to.x, y: to.y, width: ORB, height: ORB })); try { win.webContents.send('untucked'); } catch {} }
 ipcMain.handle('tuck', (_e, on) => {
   if (!win) return false;
   if (on && !R.tucked) {

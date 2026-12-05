@@ -253,7 +253,8 @@ window.orb.on('watching', (d) => { if (S.watching) $('state').textContent = `Wat
 window.orb.on('size', (d) => { $('app').classList.toggle('o-left', !!(d && d.big && d.left)); $('app').classList.toggle('o-top', !!(d && d.big && d.top)); }); // the chat opens on the side with room; the orb stays put
 window.orb.on('ptt', () => talk());
 window.orb.on('roam', (r) => { $('app').classList.toggle('walking', !!r.walking); $('app').classList.toggle('face-left', !!r.left); });
-window.orb.on('open', () => open(true));
+window.orb.on('open', () => { S.tucked = false; open(true); });
+window.orb.on('untucked', () => { S.tucked = false; });
 window.orb.on('closed-for-point', () => { S.open = false; $('bubble').hidden = true; });
 
 // ---- moving and clicking the orb ----

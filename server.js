@@ -60,6 +60,7 @@ import * as integrity from './lib/integrity.js';
 import * as ai from './lib/ai.js';
 import * as memory from './lib/memory.js';
 import * as studioflows from './lib/studioflows.js';
+import * as network from './lib/network.js';
 import * as minis from './lib/minis.js';
 import * as studio from './lib/studio.js';
 import * as watchers from './lib/watchers.js';
@@ -232,7 +233,7 @@ async function api(req, res, url, user, token, preBody) {
     store.save(); return ok(res, { user: auth.publicUser(user) });
   }
   if (p === '/api/home' && m === 'GET') {
-    const mine = projects.list(user.id).filter((x) => x.kind !== 'automation');
+    const mine = projects.list(user.id).filter((x) => x.kind !== 'automation' && x.kind !== 'workflow');
     const runs = db.runs.filter((x) => x.userId === user.id);
     return ok(res, { name: prof.name, tourDone: !!prof.tourDone, checklist: setupChecklist(user), projects: mine.map((x) => ({ id: x.id, name: x.name, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, waiting: x.tasks.filter((t) => t.status === 'needs-check' || t.status === 'failed').length, running: x.tasks.filter((t) => t.status === 'running' || t.status === 'queued').length })), active: runs.filter((x) => x.status === 'running' || x.status === 'queued').length, recent: runs.filter((x) => x.endedAt).slice(0, 5) });
   }
@@ -720,8 +721,13 @@ async function api(req, res, url, user, token, preBody) {
     const x = Math.round(+b.x), y = Math.round(+b.y); if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(res, 'Where?');
     events.emit(user.id, 'orb-point', { x, y, w: Math.max(0, Math.round(+b.w || 0)), h: Math.max(0, Math.round(+b.h || 0)), label: String(b.label || '').slice(0, 80) }); return ok(res, { orb: !!buddy.status().connected });
   }
+  if (p === '/api/network' && m === 'GET') return ok(res, network.status());
+  if (p === '/api/network' && m === 'POST') { if (!needAdmin()) return; return ok(res, network.setCfg(b)); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/send$/)) && m === 'POST') { r = await network.send(user.id, mm[1], mm[2], String(b.to || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/studio/flows' && m === 'GET') return ok(res, studioflows.list(user.id));
+  if (p === '/api/studio/flows/attach' && m === 'POST') { r = studioflows.attach(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/studio/flows' && m === 'POST') { r = studioflows.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
+  if (p === '/api/orb/show' && m === 'POST') { events.emit(user.id, 'orb-show', {}); return ok(res, { orb: !!buddy.status().connected }); }
   if (p === '/api/orb/about' && m === 'POST') { events.emit(user.id, 'orb-about', { feature: String(b.feature || '').replace(/\s+/g, ' ').trim().slice(0, 60) }); return ok(res, { orb: !!buddy.status().connected }); } // "Talk to the orb about this" on any page
   if (p === '/api/orb/help' && m === 'POST') { // "Have the orb walk me through it": a job on another website, handed from a chat to the desktop orb
     const url = /^https?:\/\//i.test(String(b.url || '')) ? String(b.url).slice(0, 1000) : '';
@@ -966,6 +972,7 @@ function busyCount() { const db = store.get(); const fresh = (t, h) => Date.now(
 cloud.startIdleWatch();
 problems.start((id) => engines.readLog(id));
 memory.startTidy(ai);
+network.start();
 integrity.start();
 watchers.start(ai);
 minis.start();

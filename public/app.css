@@ -1579,3 +1579,7 @@ html.classic #guidex .gcard{background:var(--bg)}
 .flowstep{flex:0 0 240px;width:240px;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:14px;background:var(--panel,#0e171b);border:1px solid color-mix(in srgb,var(--a) 22%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .flowstep .lb{margin-top:4px}.flowstep .inp.sm{width:100%;min-width:0;height:32px;font-size:12.5px;padding:0 8px}
 .flowarrow{align-self:center;color:var(--a);font-size:20px;opacity:.7;flex:none}
+
+.wfic{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--c) 25%,transparent)}
+.wfic svg{width:17px;height:17px}.wfic.big{width:40px;height:40px;border-radius:12px}.wfic.big svg{width:22px;height:22px}
+.wfchip{display:inline-flex;align-items:center;gap:6px}.wfchip .wfic{width:20px;height:20px;border-radius:6px;box-shadow:none}.wfchip .wfic svg{width:13px;height:13px}
