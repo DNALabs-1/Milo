@@ -688,5 +688,12 @@
     "Milo suggests better spots, like running your AI on a second graphics card while Unreal uses the first, or moving an AI you rarely use to a plugged-in drive when your main drive is full. Nothing moves until you press Do it; Not now hides an idea for a few days.",
     "Ask the orb why: every suggestion has a button that asks the orb to explain it in plain words.",
     "Website: the header now follows you down every page, Under the Hood’s chapter tabs fit on screen, and there are new chapters on your computers, project memory and the orb."
+  ],
+  "1.47.1": [
+    "Faster everywhere: slow system checks (graphics cards, drives, “is someone using this computer?”, git for remote work) now run alongside Milo instead of in its way, so a click never waits on Windows or a big download. Only the work itself takes longer on a slower computer.",
+    "Every click shows it’s working: if something takes more than a blink, the button you pressed glows and a thin line runs along the top until it’s done.",
+    "A new check in Settings › Problems › Diagnose: Freezes. Milo notes any moment it stopped answering, and what it was doing, so it can be fixed.",
+    "Think Tank explains the two buttons: Think it through (a one-on-one chat to shape the idea) and Send straight to the Think Tank (a panel of AIs tests it and agrees on a plan).",
+    "Website: much smoother on every computer. Scrolling follows your trackpad exactly, animations off screen rest, the 3D meadow adjusts its quality to your computer (and shows as a still picture where there’s no graphics chip), and the orb and footer no longer make the page redraw itself all the time."
   ]
 }

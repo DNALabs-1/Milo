@@ -75,9 +75,7 @@
   position: sticky;
   top: var(--navh, 64px);
   z-index: 5;
-  background: color-mix(in srgb, var(--paper) 97%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 .railIn {

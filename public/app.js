@@ -47,7 +47,18 @@ const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 // Names people gave things (projects, chats, steps) are never translated.
 const NAMES = new Set();
 function noteNames(j) { try { for (const k of ['projects', 'chats', 'list', 'tasks', 'routines']) if (Array.isArray(j[k])) for (const x of j[k]) { if (x && x.name) NAMES.add(String(x.name).trim()); if (x && x.title) NAMES.add(String(x.title).trim()); } if (j.project) { NAMES.add(String(j.project.name || '').trim()); for (const t of j.project.tasks || []) NAMES.add(String(t.title || '').trim()); } } catch {} return j; }
-async function api(path, opts = {}) { return noteNames(await api0(path, opts)); }
+// Every click answers at once: if what it asked Milo to do takes more than a blink, the button you pressed shows it's
+// working (and a thin line runs along the top) until the answer comes back. A slow computer only makes the work slower.
+const BUSY = { n: 0, el: null, t: 0 };
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('button, [data-act], a.btn, a.btn2, .chip'); if (b) BUSY.last = { el: b, at: Date.now() }; }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && document.activeElement) BUSY.last = { el: document.activeElement, at: Date.now() }; }, true);
+function wkStart(method) {
+  if (method === 'GET') return () => {};
+  const el = BUSY.last && Date.now() - BUSY.last.at < 1500 ? BUSY.last.el : null; BUSY.n++;
+  const t = setTimeout(() => { if (el && el.isConnected) { el.classList.add('working'); el.setAttribute('aria-busy', 'true'); } document.documentElement.classList.add('is-working'); }, 140);
+  return () => { clearTimeout(t); if (el) { el.classList.remove('working'); el.removeAttribute('aria-busy'); } if (--BUSY.n <= 0) { BUSY.n = 0; document.documentElement.classList.remove('is-working'); } };
+}
+async function api(path, opts = {}) { const done = wkStart(opts.method || 'GET'); try { return noteNames(await api0(path, opts)); } finally { done(); } }
 async function api0(path, opts = {}) {
   if (REMOTE) {
     const r = await RL.call({ t: 'req', method: opts.method || 'GET', path, body: opts.body, token: LS.get(tokKey()) || '' });
@@ -1383,6 +1394,8 @@ async function vThinkTank(id) {
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><select name="engine" class="inp" style="width:auto;min-height:40px" aria-label="Which AI to think with">${engOptions(installed, prefEngine(eng))}</select>
         <button class="btn" name="go" value="think">${svg('M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z')} Think it through</button>
         <button type="button" class="btn2" data-act="tt-panel-now">Send straight to the Think Tank</button></div></form>
+    <div class="tt-which"><div><b>Think it through</b><span class="muted small">A one-on-one chat with the AI you picked. It asks questions, pushes back and helps you shape the idea. Best when the idea is still rough. You can send it to the Think Tank from that chat any time.</span></div>
+      <div><b>Send straight to the Think Tank</b><span class="muted small">Skips the chat. A panel of 2 or more AIs you pick each looks at the idea, they challenge each other, and you get one agreed plan. Best when you already know what you want tested.</span></div></div>
     <span class="muted small">Tip: the AI you think with matters. Pick your strongest one (Claude, GPT, Gemini Pro) for big decisions.</span></section>
   ${past}`;
 }

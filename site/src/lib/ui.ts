@@ -22,7 +22,18 @@ export function startUi(): () => void {
   addEventListener("scroll", onScroll, { passive: true });
   addEventListener("pointermove", onMove, { passive: true });
   onScroll();
+  // Animations in a part of the page you can't see are paused (global.css: [data-offscreen]), so the browser only
+  // works on what's in front of you. Watched again a little before each part scrolls into view.
+  const io = new IntersectionObserver((es) => { for (const e of es) e.target.toggleAttribute("data-offscreen", !e.isIntersecting); }, { rootMargin: "300px 0px" });
+  const watch = () => document.querySelectorAll("main > *, body > #root > * > section, footer, section").forEach((el) => io.observe(el));
+  watch();
+  let mt = 0;
+  const mo = new MutationObserver(() => { clearTimeout(mt); mt = window.setTimeout(watch, 300); }); // new parts of the page (it fills in after load)
+  mo.observe(document.getElementById("root") || document.body, { childList: true, subtree: true });
   return () => {
+    io.disconnect();
+    mo.disconnect();
+    clearTimeout(mt);
     removeEventListener("scroll", onScroll);
     removeEventListener("pointermove", onMove);
     bar.remove();

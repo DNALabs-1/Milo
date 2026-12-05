@@ -689,7 +689,7 @@ dialog.mdl.cf{max-width:460px;width:calc(100% - 40px);padding:24px}
 .mh-in .mh-pick{min-height:36px;width:36px;border:0;background:transparent;border-radius:12px;color:var(--mut)}.mh-in .mh-pick:hover{color:var(--a);background:color-mix(in srgb,var(--a) 8%,transparent)}.mh-in .mh-pick svg{width:17px;height:17px}
 .mh-in .mh-send{min-height:36px;width:36px;border-radius:12px;display:grid;place-items:center;padding:0}.mh-in .mh-send svg{width:17px;height:17px}
 .mh-in textarea:focus,.mh-in textarea:focus-visible{outline:none!important;border:0!important;box-shadow:none!important}
-.mh-panel{background:rgba(7,15,20,.985)!important;backdrop-filter:blur(8px)}
+.mh-panel{background:rgba(7,15,20,.985)!important}
 /* settings list scrolls on its own */
 .setnav{overflow-y:auto;overscroll-behavior:contain}
 .setnav::-webkit-scrollbar-thumb{background-color:transparent}.setnav:hover::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--a) 20%,transparent)}
@@ -1607,3 +1607,11 @@ html.classic #guidex .gcard{background:var(--bg)}
 .plform{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:12px;margin:0 0 10px;border-radius:12px;background:color-mix(in srgb,var(--a) 5%,transparent);border:1px solid color-mix(in srgb,var(--a) 18%,transparent)}
 .plform>label.row,.plform>span,.plform>div{grid-column:1/-1}
 .pljob{padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--a) 25%,transparent)}
+
+/* "working" feedback: shows within a blink of any click whose answer takes longer (see wkStart in app.js) */
+.working{cursor:progress!important;animation:wkpulse 1s ease-in-out infinite}
+html.is-working::before{content:"";position:fixed;left:0;top:0;height:2px;width:30%;z-index:99999;background:linear-gradient(90deg,transparent,var(--a),transparent);animation:wkbar 1.1s ease-in-out infinite;pointer-events:none}
+@keyframes wkpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--a) 0%,transparent)}50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 45%,transparent)}}
+@keyframes wkbar{0%{transform:translateX(-100%)}100%{transform:translateX(430%)}}
+@media (prefers-reduced-motion:reduce){.working,html.is-working::before{animation:none}.working{box-shadow:0 0 0 2px color-mix(in srgb,var(--a) 45%,transparent)}}
+.tt-which{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.tt-which>div{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}

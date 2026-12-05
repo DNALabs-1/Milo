@@ -109,8 +109,6 @@
     border-radius: 18px;
     background: rgba(8, 12, 16, 0.92);
     border: 1px solid color-mix(in srgb, var(--acc) 22%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     visibility: hidden;
     opacity: 0;
     transform: translateY(-8px);
@@ -150,8 +148,6 @@
 .nav[data-scrolled] {
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
   padding-bottom: 10px;
-  background: color-mix(in srgb, #050607 97%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: #050607;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
 }

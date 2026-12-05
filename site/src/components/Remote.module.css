@@ -45,6 +45,7 @@
   height: 2px;
   margin: 0 -2px;
   background: repeating-linear-gradient(90deg, #d6d6d6 0 6px, transparent 6px 12px);
+  container-type: inline-size;
 }
 .lock {
   position: absolute;
@@ -73,8 +74,10 @@
   border-radius: 50%;
   background: var(--orange);
   box-shadow: 0 0 10px 2px rgba(255, 138, 31, 0.55);
+  left: 0;
   animation: travel 3.6s linear infinite;
   opacity: 0;
+  will-change: transform, opacity;
 }
 .link i:nth-of-type(2) {
   animation-delay: -1.2s;
@@ -83,11 +86,12 @@
 .link i:nth-of-type(3) {
   animation-delay: -2.4s;
 }
+/* moved with transform (100cqw = the line's width), so the dots glide on the graphics card with no relayout */
 @keyframes travel {
-  0% { left: 0; opacity: 0; }
+  0% { transform: translateX(0); opacity: 0; }
   12% { opacity: 1; }
   88% { opacity: 1; }
-  100% { left: calc(100% - 8px); opacity: 0; }
+  100% { transform: translateX(calc(100cqw - 8px)); opacity: 0; }
 }
 @media (max-width: 720px) {
   .pair {
@@ -100,8 +104,12 @@
     margin: 0 auto;
     background: repeating-linear-gradient(180deg, #d6d6d6 0 6px, transparent 6px 12px);
   }
+  .link {
+    container-type: size;
+  }
   .link i {
     left: -3px !important;
+    top: 0;
     animation-name: travelY;
   }
   .card {
@@ -109,10 +117,10 @@
   }
 }
 @keyframes travelY {
-  0% { top: 0; opacity: 0; }
+  0% { transform: translateY(0); opacity: 0; }
   12% { opacity: 1; }
   88% { opacity: 1; }
-  100% { top: calc(100% - 8px); opacity: 0; }
+  100% { transform: translateY(calc(100cqh - 8px)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .link i {

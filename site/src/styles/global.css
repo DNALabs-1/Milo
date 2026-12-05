@@ -12,7 +12,7 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: env(safe-area-inset-top, 0px);
+  scroll-padding-top: calc(64px + env(safe-area-inset-top, 0px)); /* in-page links land below the sticky header */
 }
 body {
   margin: 0;
@@ -61,17 +61,6 @@ h3 {
   padding-right: var(--gy);
 }
 
-/* Lenis smooth scroll */
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
 
 ::selection {
   background: color-mix(in srgb, var(--acc) 35%, transparent);
@@ -105,4 +94,12 @@ html.lenis body {
 }
 [data-glow]:hover::after {
   opacity: 1;
+}
+
+/* parts of the page that are off screen pause their animations (see lib/ui.ts) */
+[data-offscreen],
+[data-offscreen] *,
+[data-offscreen] *::before,
+[data-offscreen] *::after {
+  animation-play-state: paused !important;
 }

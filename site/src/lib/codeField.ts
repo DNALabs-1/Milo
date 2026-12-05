@@ -1,7 +1,7 @@
 import { accent } from "./theme";
 /**
  * The Join section's animated ASCII field: orange glyphs that thicken toward the bottom and run on under the
- * footer's rounded corners. Redrawn at most every 70 ms while on screen.
+ * footer's rounded corners. Redrawn at most every 90 ms while on screen.
  */
 
 // glyph sets from faint to dense
@@ -12,7 +12,7 @@ const CH = 21;
 const FONT = '500 18px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 /** the visible band: 19vw, between 170 and 270 px */
 const BAND = { vw: 0.19, min: 170, max: 270 } as const;
-const FRAME_MS = 70;
+const FRAME_MS = 90;
 
 const hash = (x: number, y: number) => {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
@@ -54,7 +54,7 @@ export function createCodeField(cv: HTMLCanvasElement, footer: HTMLElement, redu
   function size() {
     place();
     const r = cv.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     cv.width = Math.round(r.width * dpr);
     cv.height = Math.round(r.height * dpr);
     cols = Math.ceil(r.width / CW);

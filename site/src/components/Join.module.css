@@ -55,7 +55,9 @@
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   z-index: 2;
-  filter: drop-shadow(0 0 40px color-mix(in srgb, var(--acc) 35%, transparent));
+  /* glow painted as a still background, not a filter: a blur filter over the spinning rings was redrawn every frame */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) 22%, transparent), transparent 75%);
+  border-radius: 50%;
 }
 .cta {
   position: relative;

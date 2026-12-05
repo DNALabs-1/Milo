@@ -91,8 +91,16 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
     perim: mobile ? 70 : 100,
   };
 
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 1.75));
+  // The canvas is only the last copy of the post chain, so it needs no antialiasing of its own.
+  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  // Quality ladder: start sharp but not Retina-heavy, then step down on slower computers (see govern() below)
+  const LADDER = (mobile ? [1, 0.85, 0.7] : [1.25, 1, 0.85, 0.7]).map((x) => Math.min(window.devicePixelRatio || 1, x));
+  let tier = 0;
+  // No real graphics chip (hardware acceleration off, a remote desktop, a very old PC): show the meadow as a still
+  // picture instead of animating it, so scrolling stays smooth. The story on top still plays.
+  let frozen = false, drewFrozen = false;
+  try { const gl = renderer.getContext(); const dbg = gl.getExtension("WEBGL_debug_renderer_info"); const name = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); if (/swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(name)) frozen = true; } catch {}
+  renderer.setPixelRatio(LADDER[0]);
   renderer.setClearColor(0x05070d, 1);
   const scene = new Scene();
   const camera = new PerspectiveCamera(45, 1, 0.1, 400);
@@ -129,7 +137,7 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
 
   // post: bloom + atmosphere. An 8-bit multisampled target: smooth edges and supported everywhere
   // (a multisampled half-float target renders black on some GPUs / Safari)
-  const rt = new WebGLRenderTarget(4, 4, { type: UnsignedByteType, samples: 4 });
+  const rt = new WebGLRenderTarget(4, 4, { type: UnsignedByteType, samples: mobile ? 0 : 2 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new Vector2(512, 512), mobile ? 0.55 : 0.7, 0.55, 0.82);
@@ -153,6 +161,7 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
     const r = sticky.getBoundingClientRect();
     W = Math.max(1, r.width);
     H = Math.max(1, r.height);
+    drewFrozen = false; // a still picture is redrawn once at the new size
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -266,11 +275,27 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
     .slice(0, NL);
   let raf = 0;
 
-  function frame() {
+  // Frame-time governor: if the last 30 visible frames (or 1.5 s of them) averaged slower than ~45 fps, drop a quality step (sharpness,
+  // then bloom, then half the frame rate). Only ever steps down, so it never flickers between levels.
+  let gAt = 0, gN = 0, gSum = 0, skip = false, odd = false;
+  function govern(now: number) {
+    if (gAt && now - gAt < 1000) { gSum += now - gAt; gN++; } // a gap over 1 s is a paused tab, not a slow frame
+    gAt = now;
+    if (gN < 30 && !(gN >= 5 && gSum > 1500)) return;
+    const avg = gSum / gN; gN = 0; gSum = 0;
+    if (avg < 22) return;
+    if (tier < LADDER.length - 1) { tier++; renderer.setPixelRatio(LADDER[tier]); (fPoints.material as ShaderMaterial).uniforms.uPR.value = LADDER[tier]; resize(); }
+    else if (bloom.enabled) bloom.enabled = false;
+    else if (!skip) skip = true;
+    else frozen = true;
+  }
+  function frame(now: number) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(clock.delta(), 0.05);
     const t = clock.elapsed;
-    if (!visible) return;
+    if (!visible) { gAt = 0; return; }
+    if (!frozen && skip && (odd = !odd)) return;
+    if (!frozen) govern(now);
     U.uTime.value = t;
     p += (pTarget - p) * (auto ? 0.2 : 0.1);
 
@@ -444,7 +469,7 @@ export function createMeadow(el: MeadowElements, reduce: boolean): Meadow {
       const text = scores[i].firstChild;
       if (text && text.nodeValue !== v) text.nodeValue = v;
     });
-    composer.render();
+    if (!frozen || !drewFrozen) { composer.render(); drewFrozen = frozen; }
   }
   raf = requestAnimationFrame(frame);
 

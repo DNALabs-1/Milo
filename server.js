@@ -869,6 +869,7 @@ const server = http.createServer(async (req, res) => {
   const t0 = performance.now();
   try {
     const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    if (url.pathname.startsWith('/api/') && url.pathname !== '/api/events') diagnose.doing(req.method + ' ' + url.pathname);
     if (url.pathname.startsWith('/api/') && url.pathname !== '/api/events') res.on('finish', () => diagnose.timing(req.method, url.pathname, performance.now() - t0, res.statusCode));
     // Only this computer may talk to Milo.
     const hostOk = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
