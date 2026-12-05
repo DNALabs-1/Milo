@@ -596,5 +596,9 @@
   "1.34.1": [
     "Pods ideas: about 40 ideas across games, money tools, trackers, planners, learning and fun, in a new order each time.",
     "Walkthroughs: the Pods and Connect an AI walkthroughs point at things that are really on the page now, so the orb reaches out with its arm right away. A step whose target isn’t on screen shows within a second instead of three."
+  ],
+  "1.35.0": [
+    "The Help page is rebuilt: about 50 topics in 7 sections covering every part of Milo (setup, the orb, chats, projects, automations, Minis, Pods, Brains, Think Tank, Studio, your AIs, Hardware, phone, sharing, settings, safety and troubleshooting). Each has what it does, step-by-step how to use it, tips, an Open it button, and Walk me through it where there’s a walkthrough. Search it as you type.",
+    "A cleaner ? help button."
   ]
 }

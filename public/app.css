@@ -1469,3 +1469,15 @@ html.classic #guidex .gcard{background:var(--bg)}
 .sugg{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent);color:var(--ink);font:inherit;font-size:13px;line-height:1.35;cursor:pointer;min-height:44px}
 .sugg:hover{border-color:color-mix(in srgb,var(--a) 50%,transparent);background:color-mix(in srgb,var(--a) 7%,transparent)}
 .homesugg{max-width:820px;width:100%;margin:0 auto}
+/* Help */
+.hlpsearch{position:relative;max-width:640px;margin:14px 0 4px}.hlpsearch svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mut)}.hlpsearch input{padding-left:38px;width:100%}
+.hlpnav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.hlp summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px}.hlp summary::-webkit-details-marker{display:none}
+.hlp summary b{font-size:15px}.hlp summary b::before{content:"›";display:inline-block;margin-right:8px;color:var(--a);transition:transform .15s}.hlp[open] summary b::before{transform:rotate(90deg)}
+.hlp summary .muted{padding-left:16px}
+.hlpb{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-left:16px;line-height:1.55}.hlpb p{margin:0}.hlpb ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.hlptip{color:var(--mut);font-size:13.5px}.hlptip b{color:var(--a)}
+/* the ? button: a round, outlined button */
+.sbhelp:not(.sbquit){width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;border:1px solid var(--line);color:var(--mut)}
+.sbhelp:not(.sbquit):hover{color:var(--a);border-color:color-mix(in srgb,var(--a) 55%,transparent);background:color-mix(in srgb,var(--a) 8%,transparent)}
+.sbhelp:not(.sbquit) svg{width:17px;height:17px}
