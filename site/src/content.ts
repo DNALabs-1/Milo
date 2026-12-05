@@ -25,7 +25,7 @@ export const HERO = {
 export const BOARD = {
   title: "Every AI. One launch pad.",
   label: "The Milo app: a briefing, your projects, and the tasks your AI agents are working on",
-  nav: ["Home", "Chats", "Projects", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Suggestions", "Settings"],
+  nav: ["Home", "Chats", "Projects", "Workflows", "Think Tank", "Workers", "Reports", "Usage", "Playbook", "Suggestions", "Settings"],
   ask: "Talk to Milo: ask anything, or start a chat",
   brief: "Afternoon. Here’s where things stand.",
   chips: [
@@ -80,7 +80,7 @@ export const FEATURES = {
       k: "Talk to it",
       items: [
         ["Daily briefings", "Ask what’s on today or how far you got last night."],
-        ["Milo helper", "Milo on your desktop, over every app. Ask about anything on your screen."],
+        ["Milo helper", "Milo on your desktop, over every app. It points at what to click on any website."],
         ["Watch and explain", "Milo watches the video and turns it into steps."],
         ["“OK, let’s do this”", "Talk an idea through. Say the word and Milo starts building."],
         ["Its own voice", "10 natural voices. Free and private."],
@@ -112,10 +112,12 @@ export const FEATURES = {
     {
       k: "Runs the work",
       items: [
+        ["Workflows", "Design a team of AI steps for anything. Branch it, save it, reuse it, add it to any project."],
         ["Think Tank", "Several AIs debate your idea and agree on one plan."],
         ["Swarms", "Big jobs split across a team of AIs. Every piece checked."],
         ["Playbook", "Learns which AI is best at each job and puts it there."],
         ["Routines", "Your workflows run on schedule, even overnight."],
+        ["Project memory", "Every AI reads how it’s built and what went wrong before. Switch AIs mid-project and it carries on."],
         ["Fixes itself", "If something breaks, Milo tells you why and fixes it with you."],
         ["Live numbers", "Sales, sign-ups and traffic from everything Milo builds. Just ask."],
       ],
@@ -129,6 +131,8 @@ export const FEATURES = {
         ["High-end local AI", "Powerful models on your own computer. Free, private, no limits."],
         ["Local swarms", "A whole team of AIs on your own graphics card."],
         ["Cloud GPUs", "Rent power by the hour. Every dollar tracked."],
+        ["Your computers, together", "Send a step to your other computer. It works in the background and steps aside when you need it."],
+        ["Studio", "Images, video, 3D and voice: Higgsfield, Tripo, Blender and more, as steps in a workflow."],
         ["Researches the web", "Looks things up for you, with your OK."],
       ],
     },

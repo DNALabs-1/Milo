@@ -705,12 +705,74 @@ function Settings() {
   );
 }
 
+
+function Workflows() {
+  const [tab, setTab] = useState(0);
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setT((x) => (x + 1) % 10), 800);
+    return () => clearInterval(id);
+  }, []);
+  const mine = [["Research team", "Research · 6 steps", "#4C8DF6"], ["Game character", "Studio · 7 steps", "#FF6FB5"], ["Weekly numbers", "Data · 4 steps", "#34E3C4"]];
+  const kinds = [["Studio", "#FF6FB5", 9], ["Research", "#4C8DF6", 2], ["Build", "#3DD68C", 2], ["Business", "#FFCC3D", 2], ["Content", "#FF9A3C", 3], ["Think & decide", "#9B6BFF", 1]];
+  const st = (i: number) => (t > i * 2 + 1 ? "DONE" : t > i * 2 - 1 ? "RUNNING" : "WAITING");
+  const tone = (x: string) => (x === "DONE" ? "done" : x === "RUNNING" ? "run" : "q") as "done" | "run" | "q";
+  return (
+    <div className={s.col}>
+      <div className={s.head}><h3>Workflows</h3></div>
+      <div className={s.tabs}>
+        {["My workflows · 3", "Presets"].map((x, i) => (
+          <button type="button" key={x} className={i === tab ? `${s.tab} ${s.on}` : s.tab} onClick={() => setTab(i)}>{x}</button>
+        ))}
+      </div>
+      {tab === 1 ? (
+        <div className={s.col}>
+          {kinds.map(([k, c, n]) => (
+            <div key={k as string} className={s.chatItem} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <i style={{ width: 14, height: 14, borderRadius: 4, background: c as string, display: "inline-block" }} />
+              <b>{k}</b>
+              <small>{n} presets · open to make your own</small>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {mine.map(([n, m, c]) => (
+              <div key={n} className={s.chatItem} style={{ borderLeft: `3px solid ${c}` }}>
+                <b>{n}</b>
+                <small>{m}</small>
+              </div>
+            ))}
+          </div>
+          <div className={s.flow}>
+            <svg className={s.wires} viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M140 110 C 170 110, 170 40, 200 40" />
+              <path d="M140 110 C 170 110, 170 110, 200 110" />
+              <path d="M140 110 C 170 110, 170 180, 200 180" />
+              <path d="M340 40 C 370 40, 370 110, 400 110" />
+              <path d="M340 110 C 370 110, 370 110, 400 110" />
+              <path d="M340 180 C 370 180, 370 110, 400 110" />
+            </svg>
+            <div className={s.node} style={{ left: "1%", top: "38%" }}><b>Lead: split the question</b><small>Claude Code</small><Pill t={st(0)} tone={tone(st(0))} /></div>
+            <div className={s.node} style={{ left: "34%", top: "2%" }}><b>Researcher 1</b><small>Codex on Mac mini</small><Pill t={st(1)} tone={tone(st(1))} /></div>
+            <div className={s.node} style={{ left: "34%", top: "38%" }}><b>Researcher 2</b><small>Gemini on MacBook</small><Pill t={st(1)} tone={tone(st(1))} /></div>
+            <div className={s.node} style={{ left: "34%", top: "74%" }}><b>Researcher 3</b><small>Free local AI</small><Pill t={st(1)} tone={tone(st(1))} /></div>
+            <div className={`${s.node} ${s.you}`} style={{ left: "67%", top: "38%" }}><b>Fact-checker</b><small>Claude Code · checks the rest</small><Pill t={st(3)} tone={tone(st(3))} /></div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function DemoPage({ page, go }: { page: string; go: Go }) {
   return (
     <div className={s.page} key={page}>
       {page === "Chats" && <Chats />}
       {page === "Projects" && <Projects go={go} />}
       {page === "Workflow" && <Workflow go={go} />}
+      {page === "Workflows" && <Workflows />}
       {page === "Think Tank" && <ThinkTank />}
       {page === "Workers" && <Workers />}
       {page === "Reports" && <Reports />}

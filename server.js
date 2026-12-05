@@ -296,6 +296,12 @@ async function api(req, res, url, user, token, preBody) {
     store.log(user.id, 'repos', `Downloaded ${b.full} as a project`); return ok(res, { id: pr.project.id });
   }
   if (p === '/api/boards' && m === 'GET') return ok(res, { boards: boards.summaries(user.id), metrics: boards.METRICS, series: boards.SERIES });
+  if (p === '/api/rename' && m === 'POST') { // the pencil next to any name: projects, workflows, Minis, Brains, Pods, boards
+    const nm = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (!nm) return bad(res, 'Type a name.');
+    const C = { project: 'projects', workflow: 'projects', mini: 'minis', brain: 'brains', pod: 'tools', board: 'boards' }[b.kind]; if (!C) return bad(res, 'Can’t rename that.');
+    const x = (db[C] || []).find((y) => y.id === b.id && y.userId === user.id); if (!x) return bad(res, 'Not found.');
+    x.name = nm; store.save(); events.emit(user.id, C === 'projects' ? 'project' : 'studio', { id: x.id }); return ok(res, { name: nm });
+  }
   if (p === '/api/boards' && m === 'POST') { const bd = boards.create(user.id, b.name, b.icon); return ok(res, { id: bd.id }); }
   if ((mm = p.match(/^\/api\/boards\/([^/]+)$/))) {
     if (m === 'GET') { const v = boards.view(user.id, mm[1]); if (!v) return send(res, 404, { error: 'Tab not found.' }); return ok(res, { board: v, metrics: boards.METRICS, series: boards.SERIES }); }
@@ -725,6 +731,18 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/network' && m === 'POST') { if (!needAdmin()) return; return ok(res, network.setCfg(b)); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/send$/)) && m === 'POST') { r = await network.send(user.id, mm[1], mm[2], String(b.to || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/studio/flows' && m === 'GET') return ok(res, studioflows.list(user.id));
+  if ((mm = p.match(/^\/api\/brains\/([^/]+)\/workflow$/)) && m === 'POST') { // fill a Brain with a workflow (a research team, say)
+    const br = (db.brains || []).find((x) => x.id === mm[1] && x.userId === user.id); if (!br) return bad(res, 'Brain not found.');
+    r = studioflows.runFor(user.id, { workflow: b.workflow, preset: b.workflow ? '' : (b.preset || 'research-team'), name: `Build the ${br.name} Brain`, brief: `Gather knowledge for the Brain “${br.name}”${br.about ? ' (' + br.about + ')' : ''}. ${String(b.focus || '').slice(0, 3000)}`, link: { feedBrain: br.id } });
+    if (r.error) return bad(res, r.error); br.buildProject = r.id; store.save(); return ok(res, r);
+  }
+  if ((mm = p.match(/^\/api\/minis\/([^/]+)\/workflow$/)) && m === 'POST') { // a Mini runs its workflow
+    const mn = (db.minis || []).find((x) => x.id === mm[1] && x.userId === user.id); if (!mn) return bad(res, 'Mini not found.');
+    if (!mn.workflow) return bad(res, 'Pick a workflow for this Mini first.');
+    const [kind, ref] = String(mn.workflow).split(':');
+    r = studioflows.runFor(user.id, { workflow: kind === 'w' ? ref : '', preset: kind === 'p' ? ref : '', name: `${mn.name} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`, brief: `${mn.instructions}\n\n${mn.notes || ''}\n\n${String(b.focus || '')}`, link: { forMini: mn.id } });
+    if (r.error) return bad(res, r.error); mn.lastFlow = r.id; store.save(); return ok(res, r);
+  }
   if (p === '/api/studio/flows/attach' && m === 'POST') { r = studioflows.attach(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/studio/flows' && m === 'POST') { r = studioflows.create(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/orb/show' && m === 'POST') { events.emit(user.id, 'orb-show', {}); return ok(res, { orb: !!buddy.status().connected }); }
@@ -973,6 +991,10 @@ cloud.startIdleWatch();
 problems.start((id) => engines.readLog(id));
 memory.startTidy(ai);
 network.start();
+projects.onAllDone((pr) => { // a workflow that was filling a Brain finished: the Brain learns everything it made
+  if (pr.feedBrain) { for (const sub of ['07_exports', '03_research']) { const f = path.join(pr.dir, sub); if (fs.existsSync(f)) brains.addSource(pr.userId, pr.feedBrain, { type: 'folder', ref: f }); } events.emit(pr.userId, 'notice', { text: `“${pr.name}” finished: its findings are going into the Brain now.`, go: 'brains/' + pr.feedBrain }); }
+  if (pr.forMini) events.emit(pr.userId, 'notice', { text: `${pr.name}: the workflow finished.`, go: 'project/' + pr.id });
+});
 integrity.start();
 watchers.start(ai);
 minis.start();

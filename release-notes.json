@@ -656,5 +656,17 @@
     "Your computers working together: every computer with Milo and the same Drive folder shows on the Hardware page, and a step can run on another of your computers. Only what it needs travels, the work comes back, and the shared copy is deleted.",
     "When this computer is flat out, Milo tells you which computer is free (or sends the step there itself, if you choose).",
     "Milo memory can be shared between your computers."
+  ],
+  "1.44.0": [
+    "No more naming things first: new projects, workflows, Minis, Brains, boards and automations get a numbered name (Workflow 1, Workflow 2…). Rename anything with the pencil next to its name.",
+    "Workflows: My workflows and Presets tabs; presets grouped by kind and folded away until you open them.",
+    "Workflow steps can pick which of your computers does them, and which AI on that computer.",
+    "Work sent to another computer runs in the background at low priority, and pauses if someone starts something heavy on that computer, then carries on.",
+    "Projects on GitHub can send steps through GitHub instead of Drive: the other computer works on its own branch and Milo merges it back.",
+    "Build a Brain with a workflow (a research team, say): what it finds goes into the Brain.",
+    "Minis can have a workflow, run it with a button or on their schedule.",
+    "Usage: pick any project to see its full report.",
+    "Hardware: external SSDs (USB, Thunderbolt) show as plugged in, with a smaller tag.",
+    "Buttons with icons line up properly everywhere."
   ]
 }

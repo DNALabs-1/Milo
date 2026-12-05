@@ -90,7 +90,8 @@ export function flowHtml(p, ctx) {
     const [cls, txt] = label(p, t);
     const icon = t.kind === 'approve' ? 'you' : t.icon && ICONS[t.icon] ? t.icon : 'task';
     const sw = t.kind !== 'approve' && t.swarm && t.swarm.on;
-    const sub = t.kind === 'approve' ? 'Waits for your OK' : sw ? `Swarm · ${ENG[t.engine]} leads · ${t.swarm.helpers} helpers` : ENG[t.engine];
+    const dev = t.device && (ctx.net || []).find((x) => x.id === t.device);
+    const sub = t.kind === 'approve' ? 'Waits for your OK' : t.device ? `${t.rengineName || 'Its AI'} on ${dev ? dev.name : 'another computer'}` : sw ? `Swarm · ${ENG[t.engine]} leads · ${t.swarm.helpers} helpers` : ENG[t.engine];
     const rv = t.kind !== 'approve' && t.review && t.review.on ? `<span class="wf-loop" title="Audit loop: ${h(ENG[t.review.engine || t.engine] || '')} checks it and sends it back until it’s right (up to ${t.review.rounds} rounds)">↻ ${h(ENG[t.review.engine || t.engine] || 'Checker')} checks</span>` : '';
     const av = t.kind === 'approve' ? '' : `<span class="wf-ai" style="--h:${hue(t.engine)}" title="${h(ENG[t.engine] || t.engine)}">${h(String(ENG[t.engine] || t.engine || '?').replace(/^Local · /, '').slice(0, 1).toUpperCase())}</span>`;
     const dots = sw && t.swarmRun && t.swarmRun.pieces.length ? `<div class="wf-swarm" aria-label="Swarm pieces">${t.swarmRun.pieces.map((x) => `<i class="sp-${x.status}" title="${h(x.id)}: ${h(x.title)} · ${x.status}"></i>`).join('')}</div>` : '';
@@ -302,7 +303,9 @@ export function mountFlow() {
       <form id="wfForm" class="col" style="gap:12px">
         <div class="field"><label class="lb" for="wfn">NAME</label><input id="wfn" name="title" class="inp" required value="${h(t ? t.title : k === 'approve' ? 'You approve' : '')}" placeholder="${k === 'approve' ? 'You approve' : 'e.g. Write the script'}"></div>
         ${k === 'task' ? `<div class="field"><label class="lb" for="wfg">WHAT SHOULD IT DO?</label><textarea id="wfg" name="goal" class="inp" placeholder="Say it like you’d tell a person.">${h(t ? t.goal : '')}</textarea></div>
-        <div class="field"><label class="lb" for="wfe">WHICH AI?</label><select id="wfe" name="engine" class="inp">${ctx.engOptions(ctx.installed, t ? t.engine : ctx.pref)}</select></div>
+        ${(ctx.net || []).length ? `<div class="field"><label class="lb" for="wfdv">WHICH COMPUTER?</label><select id="wfdv" name="device" class="inp"><option value="">This computer</option>${ctx.net.map((x) => `<option value="${h(x.id)}" ${t && t.device === x.id ? 'selected' : ''} ${x.ok ? '' : 'disabled'}>${h(x.name)}${x.ok ? (x.load ? ` (${x.load.cpu}% busy)` : '') : x.online ? ' (hasn’t allowed this computer yet)' : ' (off)'}</option>`).join('')}</select></div>` : ''}
+        <div class="field" id="wfeLocal" ${t && t.device ? 'hidden' : ''}><label class="lb" for="wfe">WHICH AI?</label><select id="wfe" name="engine" class="inp">${ctx.engOptions(ctx.installed, t ? t.engine : ctx.pref)}</select></div>
+        ${(ctx.net || []).map((x) => `<div class="field wfeRemote" data-dev="${h(x.id)}" ${t && t.device === x.id ? '' : 'hidden'}><label class="lb">WHICH AI ON ${h(x.name.toUpperCase())}?</label><select class="inp" data-rengine="${h(x.id)}">${(x.ais || []).map((a) => `<option value="${h(a.id)}" data-n="${h(a.name)}" ${t && t.rengine === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('') || '<option value="">No AI connected there</option>'}</select></div>`).join('')}
         <div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:1 1 180px"><label class="lb" for="wft">TOOL IT USES</label><select id="wft" name="tool" class="inp"><option value="">Whatever works best</option>${Object.entries(ctx.tools || {}).filter(([k]) => !['any', 'write'].includes(k)).map(([k, x]) => `<option value="${k}" ${t && t.tool === k ? 'selected' : ''}>${h(x.name)}${x.ready ? '' : ' (not connected yet)'}</option>`).join('')}</select></div>
         <div class="field" style="flex:0 1 170px"><label class="lb" for="wfef">EFFORT</label><select id="wfef" name="effort" class="inp">${[['', 'Normal'], ['quick', 'Quick'], ['balanced', 'Balanced'], ['best', 'Best (takes longer)']].map(([v, l]) => `<option value="${v}" ${(t && t.effort || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
         <div class="wf-swbox"><label class="check" style="min-height:40px"><input type="checkbox" name="swarm" ${t && t.swarm && t.swarm.on ? 'checked' : ''}> Run as a swarm</label>
@@ -324,7 +327,7 @@ export function mountFlow() {
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm">${t ? 'Save' : 'Add'}</button>
         ${t && k === 'task' && !live ? `<button type="button" class="btn2 sm" data-wf="step-run" data-id="${t.id}" ${depsDone(p, t) ? '' : 'disabled title="Waiting on an earlier step"'}>${t.status === 'todo' ? 'Run this step' : 'Run again'}</button>` : ''}
         ${t && k === 'task' && !live && (ctx.net || []).length ? `<span class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select class="inp sm" id="wfOn" style="width:auto;min-height:32px" aria-label="Which computer">${ctx.net.map((d) => `<option value="${h(d.id)}" ${d.ok ? '' : 'disabled'}>Run on ${h(d.name)}${d.ok ? (d.load ? ` (${d.load.cpu}% busy)` : '') : d.online ? ' (hasn’t allowed this computer)' : ' (off)'}</option>`).join('')}</select><button type="button" class="btn2 sm" data-wf="step-send" data-id="${t.id}" ${depsDone(p, t) ? '' : 'disabled'}>Send</button></span>` : ''}
-        ${live && t.remote && !t.remote.done ? `<span class="small okc">Running on ${h(t.remote.to)}. Its work comes back here.</span>` : ''}
+        ${live && t.remote && !t.remote.done ? `<span class="small ${t.remote.paused ? '' : 'okc'}">${t.remote.paused ? `Paused on ${h(t.remote.to)}: someone is using it for something heavy. It carries on by itself.` : `Running on ${h(t.remote.to)} in the background. Its work comes back here.`}</span>` : ''}
         ${live && t.runId ? `<a class="btn2 sm" style="display:inline-flex;align-items:center;text-decoration:none" href="#/run/${t.runId}">Watch it work</a>` : ''}
         ${t && t.status === 'needs-check' ? `<button type="button" class="btn2 sm" data-wf="step-done" data-id="${t.id}">${k === 'approve' ? 'Approve' : 'Looks good'}</button>` : ''}
         ${t && t.status === 'needs-check' && k === 'approve' ? `<button type="button" class="btn2 sm" data-wf="step-back" data-id="${t.id}">Not yet</button>` : ''}
@@ -335,11 +338,13 @@ export function mountFlow() {
       </form>`;
     d.hidden = false;
     const f = d.querySelector('#wfForm');
+    const dv = d.querySelector('#wfdv'); if (dv) dv.addEventListener('change', () => { d.querySelector('#wfeLocal').hidden = !!dv.value; d.querySelectorAll('.wfeRemote').forEach((x) => { x.hidden = x.dataset.dev !== dv.value; }); });
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const fd = new FormData(f); const icon = (d.querySelector('.wf-ib.on') || {}).dataset?.v || 'task';
       const body = { title: fd.get('title'), goal: fd.get('goal') || '', icon };
-      if (k === 'task') { body.engine = fd.get('engine'); body.tool = fd.get('tool') || ''; body.effort = fd.get('effort') || ''; body.swarm = { on: !!fd.get('swarm'), helpers: Number(fd.get('helpers')) || 4, engine: fd.get('helperEngine') || '' }; body.review = { on: !!fd.get('review'), rounds: Number(fd.get('rounds')) || 2, engine: fd.get('reviewEngine') || '' }; }
+      if (k === 'task') { const devId = fd.get('device') || ''; body.device = devId; if (devId) { const rs = d.querySelector(`[data-rengine="${devId}"]`); body.rengine = rs ? rs.value : ''; body.rengineName = rs && rs.selectedOptions[0] ? rs.selectedOptions[0].dataset.n || '' : ''; }
+        body.engine = fd.get('engine'); body.tool = fd.get('tool') || ''; body.effort = fd.get('effort') || ''; body.swarm = { on: !!fd.get('swarm'), helpers: Number(fd.get('helpers')) || 4, engine: fd.get('helperEngine') || '' }; body.review = { on: !!fd.get('review'), rounds: Number(fd.get('rounds')) || 2, engine: fd.get('reviewEngine') || '' }; }
       try {
         if (t) await ctx.api(`/api/projects/${p.id}/tasks/${t.id}`, { method: 'PATCH', body });
         else {
