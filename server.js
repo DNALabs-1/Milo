@@ -714,7 +714,7 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/orb/locate' && m === 'POST') { r = await locate.locate(user.id, b); if (r.error) return bad(res, r.error); return ok(res, r); } // where to click, from a screenshot
   if (p === '/api/orb/point' && m === 'POST') { // the desktop orb flies over to a spot on the screen and points at it
     const x = Math.round(+b.x), y = Math.round(+b.y); if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(res, 'Where?');
-    events.emit(user.id, 'orb-point', { x, y, w: Math.max(0, Math.round(+b.w || 0)), h: Math.max(0, Math.round(+b.h || 0)), label: String(b.label || '').slice(0, 80) }); return ok(res);
+    events.emit(user.id, 'orb-point', { x, y, w: Math.max(0, Math.round(+b.w || 0)), h: Math.max(0, Math.round(+b.h || 0)), label: String(b.label || '').slice(0, 80) }); return ok(res, { orb: !!buddy.status().connected });
   }
   if (p === '/api/orb/guide' && m === 'POST') { // a walkthrough step, shown on the desktop orb too
     events.emit(user.id, 'orb-guide', b.end ? { end: true, done: !!b.done } : { text: String(b.text || '').slice(0, 600), i: +b.i || 0, n: +b.n || 1, title: String(b.title || '').slice(0, 60) }); return ok(res);

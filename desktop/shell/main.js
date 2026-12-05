@@ -487,7 +487,9 @@ ipcMain.handle('desk:reveal', () => { // shows the Milo app in Finder so it can 
 });
 // One notification per message: every open tab may ask, and the same news may be repeated; show it once (per hour).
 const SAID = new Map();
-ipcMain.handle('desk:notify', (_e, t, b) => { const k = String(t) + '|' + String(b); if (Date.now() - (SAID.get(k) || 0) < 3600e3) return true; SAID.set(k, Date.now()); if (Notification.isSupported()) new Notification({ title: String(t || 'Milo').slice(0, 80), body: String(b || '').slice(0, 300), icon: ICON }).show(); return true; });
+ipcMain.handle('desk:notify', (_e, t, b) => { const txt = String(t) + '|' + String(b); const v = (txt.match(/\b\d+\.\d+\.\d+\b/) || [''])[0];
+  // Anything about updates is one notification per version (ready, downloading, installed… are all the same news)
+  const k = /updat|new version|restart/i.test(txt) || v ? 'update:' + v : txt; if (Date.now() - (SAID.get(k) || 0) < (k.startsWith('update:') ? 6 * 3600e3 : 3600e3)) return true; SAID.set(k, Date.now()); if (Notification.isSupported()) new Notification({ title: String(t || 'Milo').slice(0, 80), body: String(b || '').slice(0, 300), icon: ICON }).show(); return true; });
 ipcMain.on('splash', async (_e, m) => {
   if (m === 'quit') { quitting = true; app.quit(); }
   else if (m === 'log') shell.openPath(LOG);

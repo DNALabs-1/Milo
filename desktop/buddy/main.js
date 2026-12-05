@@ -260,6 +260,52 @@ function showMark(box) {
 }
 function hideMark() { clearTimeout(markT); try { if (mark && !mark.isDestroyed()) mark.hide(); } catch {} }
 ipcMain.handle('mark-hide', () => hideMark());
+
+// ---- The orb's arm: when it's the plain orb (not a character), it reaches out a thin electric line to the thing
+// it's talking about, instead of a pointing hand. Drawn in a see-through window you can click through.
+const ARM_HTML = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><html><head><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.glow{stroke:#5CFFE0;stroke-width:6;opacity:.28;filter:blur(3px)}.bolt{stroke:#B9FFF3;stroke-width:1.6}.core{stroke:#5CFFE0;stroke-width:2.4;opacity:.9}
+.tip{fill:#F2FFFC;filter:drop-shadow(0 0 6px #5CFFE0) drop-shadow(0 0 14px #4CC9F0)}.halo{fill:none;stroke:#5CFFE0;stroke-width:2;opacity:.7}
+@keyframes halo{from{r:6;opacity:.8}to{r:22;opacity:0}}.halo{animation:halo 1.1s ease-out infinite}
+</style></head><body><svg><path class="glow" fill="none"/><path class="core" fill="none"/><path class="bolt" fill="none"/><circle class="halo" r="8"/><circle class="tip" r="4.5"/></svg>
+<script>
+const q = new URLSearchParams(location.hash.slice(1)); const a = [+q.get('ax'), +q.get('ay')], b = [+q.get('bx'), +q.get('by')];
+const [glow, core, bolt] = document.querySelectorAll('path'); const tip = document.querySelector('.tip'), halo = document.querySelector('.halo');
+const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const t0 = performance.now(); const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function line(k, jit) { const n = Math.max(6, Math.round(len / 26)); const nx = -(b[1] - a[1]) / (len || 1), ny = (b[0] - a[0]) / (len || 1); let d = 'M' + a[0] + ' ' + a[1];
+  for (let i = 1; i <= n; i++) { const f = (i / n) * k; const w = i === n ? 0 : (Math.random() - 0.5) * jit * Math.sin(Math.PI * i / n); d += ' L' + (a[0] + (b[0] - a[0]) * f + nx * w).toFixed(1) + ' ' + (a[1] + (b[1] - a[1]) * f + ny * w).toFixed(1); } return d; }
+function frame(now) { const k = Math.min(1, (now - t0) / 320); const e = 1 - Math.pow(1 - k, 3); const end = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e];
+  core.setAttribute('d', 'M' + a[0] + ' ' + a[1] + ' Q' + ((a[0] + end[0]) / 2) + ' ' + ((a[1] + end[1]) / 2 - Math.min(40, len * 0.12)) + ' ' + end[0] + ' ' + end[1]);
+  const z = line(e, still ? 0 : 10); bolt.setAttribute('d', z); glow.setAttribute('d', z);
+  tip.setAttribute('cx', end[0]); tip.setAttribute('cy', end[1]); halo.setAttribute('cx', b[0]); halo.setAttribute('cy', b[1]); halo.style.display = k < 1 ? 'none' : '';
+  if (!still || k < 1) setTimeout(() => requestAnimationFrame(frame), k < 1 ? 0 : 70); }
+requestAnimationFrame(frame);
+</script></body></html>`);
+let arm = null, armT = null;
+function showArm(from, to) {
+  try {
+    const pad = 40; const x = Math.round(Math.min(from.x, to.x) - pad), y = Math.round(Math.min(from.y, to.y) - pad);
+    const w = Math.round(Math.abs(to.x - from.x) + pad * 2), h = Math.round(Math.abs(to.y - from.y) + pad * 2);
+    if (!arm || arm.isDestroyed()) { arm = new BrowserWindow({ frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, hasShadow: false, focusable: false, alwaysOnTop: true, skipTaskbar: true, show: false, webPreferences: { sandbox: true } }); arm.setIgnoreMouseEvents(true); arm.setAlwaysOnTop(true, 'screen-saver'); }
+    arm.setBounds({ x, y, width: w, height: h });
+    arm.loadURL(ARM_HTML + '#' + new URLSearchParams({ ax: from.x - x, ay: from.y - y, bx: to.x - x, by: to.y - y }));
+    arm.showInactive(); if (win) win.moveTop();
+    clearTimeout(armT); armT = setTimeout(pointDone, 45000); // nobody pressed anything: tuck the arm in and go home
+  } catch {}
+}
+function hideArm() { try { if (arm && !arm.isDestroyed()) arm.hide(); } catch {} }
+// Done pointing (the step was done, Next was pressed, or the walkthrough ended): the arm goes away and the orb flies back.
+function pointDone() {
+  clearTimeout(armT); hideArm(); hideMark();
+  if (!win || !R.home) return; const to = R.home; R.home = null;
+  const b = win.getBounds(); const sx = b.x, sy = b.y, t0 = Date.now(), dur = 420;
+  clearInterval(R.fly); R.fly = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / dur); const e = 1 - Math.pow(1 - k, 3);
+    try { win.setBounds({ x: Math.round(sx + (to.x - sx) * e), y: Math.round(sy + (to.y - sy) * e), width: ORB, height: ORB }); } catch {}
+    if (k >= 1) { clearInterval(R.fly); R.fly = null; savePos(); } }, 16);
+}
+ipcMain.handle('point-done', () => pointDone());
+ipcMain.handle('is-char', (_e, on) => { R.isChar = !!on; });
 function pointAt(p, opts = {}) {
   if (!win) return; if (big && opts.guide) setBig(false); if (big) return; const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;
   // sit just below and to the right of the thing, pointing up at it (or above it if there's no room below)
@@ -270,14 +316,21 @@ function pointAt(p, opts = {}) {
     // enough to the right) that the bubble never covers what you need to press.
     const room = BIG.w + 30; const mid = Math.round(p.y + (p.h || 0) / 2 - ORB / 2);
     if (p.x - wa.x > room + ORB) { tx = Math.round(p.x - ORB - 28); ty = mid; } else { tx = Math.round(p.x + (p.w || 0) + room); ty = mid; }
-    up = true; showMark(p);
+    up = true; if (R.isChar) showMark(p);
   }
+  // The plain orb doesn't sit on top of it: it hovers a little way off and reaches over with its arm.
+  if (!R.isChar) { const cx = p.x + (p.w || 0) / 2, cy = p.y + (p.h || 0) / 2; const left = cx - wa.x > 260; tx = Math.round(left ? p.x - ORB - 150 : p.x + (p.w || 0) + 150); ty = Math.round(cy - ORB / 2 - 70); }
   tx = Math.max(wa.x, Math.min(tx, wa.x + wa.width - ORB)); ty = Math.max(wa.y, Math.min(ty, wa.y + wa.height - ORB));
   R.held = Date.now() + 20000; const b = win.getBounds(); const sx = b.x, sy = b.y, t0 = Date.now(), dur = 420;
+  if (!R.home) R.home = { x: sx, y: sy }; // where to go back to afterwards
+  hideArm();
   clearInterval(R.fly); R.fly = setInterval(() => {
     const k = Math.min(1, (Date.now() - t0) / dur); const e = 1 - Math.pow(1 - k, 3);
     try { win.setBounds({ x: Math.round(sx + (tx - sx) * e), y: Math.round(sy + (ty - sy) * e), width: ORB, height: ORB }); } catch {}
-    if (k >= 1) { clearInterval(R.fly); R.fly = null; win.webContents.send('point', { up, label: p.label || '' }); }
+    if (k >= 1) { clearInterval(R.fly); R.fly = null;
+      if (R.isChar) win.webContents.send('point', { up, label: p.label || '' });
+      else { const ob = win.getBounds(); const z = ORB / 96; const from = { x: ob.x + ob.width / 2, y: ob.y + ob.height / 2 }; const tx2 = Math.max(p.x + 4, Math.min(p.x + (p.w || 0) - 4, from.x)), ty2 = Math.max(p.y + 4, Math.min(p.y + (p.h || 0) - 4, from.y)); const dx = tx2 - from.x, dy = ty2 - from.y, L = Math.hypot(dx, dy) || 1; showArm({ x: from.x + dx / L * 26 * z, y: from.y + dy / L * 26 * z }, { x: tx2, y: ty2 }); }
+    }
   }, 16);
 }
 ipcMain.handle('roam', (_e, mode) => { const m = ['float', 'walk', 'perch'].includes(mode) ? mode : 'float'; if (m === R.mode) return; R.mode = m; if (m === 'perch') fgStart(); else fgStop(); if (m === 'float') { tell(false, 1); savePos(); } });

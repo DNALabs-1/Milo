@@ -1450,3 +1450,10 @@ html.classic #guidex .gcard{background:var(--bg)}
 .hwbar i{display:block;height:100%;background:var(--a);transition:width .6s}
 .hwbar.warm i{background:#FFC46B}.hwbar.hot i{background:#FF7A85}
 .hwrow{gap:10px;padding:6px 0;border-top:1px solid var(--line)}.hwrow:first-of-type{border-top:0}
+.ctxdesc{color:var(--mut);font-size:12.5px;margin-left:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;max-width:640px}
+@media (max-width:760px){.ctxdesc{display:none}}
+[data-act="page-refresh"].spinning svg{animation:spinr .6s linear infinite}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.ctx .ctxname{flex:none}
+.gtop-btn{white-space:nowrap}
+.ctx{flex:1 1 auto}

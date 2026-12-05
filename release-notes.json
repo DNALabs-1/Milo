@@ -574,5 +574,11 @@
     "The “Milo’s own files were changed” alert no longer goes off after normal updates (leftover files from older versions are just listed in Admin), and a real change is reported once, not again and again.",
     "The Milo startup window has no box around it any more.",
     "Hardware page: every drive, including an SSD or USB drive you plug in, with free space."
+  ],
+  "1.33.0": [
+    "The Milo orb now points with its own arm: it hovers near the thing, reaches out a thin electric line to it, and flies back to where it was when the step is done. Only one pointer shows now. (Characters still point with their hand.)",
+    "One notification per update. Ready, downloading and installed are the same news, so you hear it once.",
+    "Every page has a short description of what it does at the top, and a Refresh button.",
+    "AI health on Home starts folded up; open it when you want it."
   ]
 }

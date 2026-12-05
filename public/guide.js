@@ -104,7 +104,7 @@
   async function flyOrb(el) {
     if (!el || !window.miloDesktop || !window.miloDesktop.origin) return;
     try { const o = await window.miloDesktop.origin(); if (!o) return; const r = el.getBoundingClientRect(); const z = o.zoom || 1;
-      fetch('/api/orb/point', { method: 'POST', headers: { 'content-type': 'application/json', 'x-milo': '1' }, body: JSON.stringify({ x: o.x + r.left * z, y: o.y + r.top * z, w: r.width * z, h: r.height * z }) }).catch(() => {}); } catch {}
+      const res = await fetch('/api/orb/point', { method: 'POST', headers: { 'content-type': 'application/json', 'x-milo': '1' }, body: JSON.stringify({ x: o.x + r.left * z, y: o.y + r.top * z, w: r.width * z, h: r.height * z }) }); const j = await res.json().catch(() => ({})); G.orbPoints = !!j.orb; } catch {} // the desktop orb does the pointing: no second hand here
   }
   function draw() {
     const st = G.steps[G.i]; if (!st) return; const b = box(); const n = G.steps.length;
@@ -127,7 +127,7 @@
       const r = el.getBoundingClientRect(); const pad = 6;
       Object.assign(ring.style, { display: 'block', left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
       const below = r.bottom + 46 < innerHeight; // point from below if there's room, else from above
-      Object.assign(pt.style, { display: 'block', left: Math.min(innerWidth - 40, Math.max(4, r.left + r.width / 2 - 16)) + 'px', top: (below ? r.bottom + 4 : r.top - 42) + 'px' });
+      Object.assign(pt.style, { display: G.orbPoints ? 'none' : 'block', left: Math.min(innerWidth - 40, Math.max(4, r.left + r.width / 2 - 16)) + 'px', top: (below ? r.bottom + 4 : r.top - 42) + 'px' });
       pt.classList.toggle('up', !below);
       // never cover the thing it's pointing at: if they overlap, the card moves to the top of the screen
       const card = b.querySelector('.gcard'); const c = card.getBoundingClientRect();

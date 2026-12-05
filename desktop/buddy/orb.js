@@ -61,7 +61,7 @@ async function ask(question, images, mode, seconds) {
 const POINT_RE = /^(where (do|should|can) i (click|go|press|type|find)|what (do|should) i (click|press|do) next|what('?s| is) next|next step|(i )?(can'?t|cannot|can not|don'?t) (find|see)|(can|could) you (show|point|find)|show me|(where'?s|where is|where are|find|point (to|at)|help me find) )/i;
 const HELPDO_RE = /^(?:help me|walk me through|guide me(?: through)?|show me how to) (set ?up|sign up|create|connect|turn on|enable|configure|install|get to|change|add|make|log ?in|open|navigate|finish|do)\b(.{3,})/i;
 async function sgStart(goal) { S.sg = { goal, history: [] }; await sgStep(); }
-function sgStop(msg) { S.sg = null; window.orb.markHide && window.orb.markHide(); if (msg) add('milo', msg); else draw(); }
+function sgStop(msg) { S.sg = null; window.orb.markHide && window.orb.markHide(); window.orb.pointDone && window.orb.pointDone(); if (msg) add('milo', msg); else draw(); }
 async function sgStep() {
   if (!S.sg) return; const sg = S.sg;
   $('state').textContent = 'Looking at your screen…'; S.looking = true; S.thinkAt = Date.now(); if (S.open) draw(); // the chat stays open; it turns see-through for the screenshot
@@ -133,7 +133,7 @@ window.orb.on('event', ({ type, data }) => {
   else if (type === 'notice' && data.text) { buzz('info'); pop(data.text); }
   else if (type === 'relay-setup' && data) { if (data.error) { buzz('problem'); pop(data.error); } else if (data.done) { buzz('done'); pop('Your own relay is ready. Milo restarts now; then pair your phone again in Settings › Phone.'); speak('Your own relay is ready.'); } else if (data.step && data.step !== S.relayStep) { S.relayStep = data.step; add('milo', data.step); } }
   else if (type === 'orb-guide' && data) { // a walkthrough in Milo: show the step here too, with a Next button
-    if (data.end) { S.guide = null; draw(); } else { S.guide = { i: data.i, last: data.i >= data.n - 1 }; add('milo', `${data.title ? data.title + ' · ' : ''}${data.i + 1} of ${data.n}\n${data.text}`); S.msgs[S.msgs.length - 1].guide = true; draw(); if (!S.open) open(true); }
+    if (data.end) { S.guide = null; draw(); if (window.orb.pointDone) window.orb.pointDone(); } else { S.guide = { i: data.i, last: data.i >= data.n - 1 }; add('milo', `${data.title ? data.title + ' · ' : ''}${data.i + 1} of ${data.n}\n${data.text}`); S.msgs[S.msgs.length - 1].guide = true; draw(); if (!S.open) open(true); }
   }
   else if (type === 'orb-tip' && data.text && (String(data.step).startsWith('_') || !SEEN.has('tip' + data.step))) { SEEN.add('tip' + data.step); pop(data.text); speak(data.text); } // setup guide: one note per step
   else if (type === 'handoff' && data) { buzz(data.ask ? 'need' : 'done'); pop(data.ask ? `${data.project}: “${data.title}” is waiting for your OK.` : `${data.project}: “${data.title}” is done.`, data.projectId ? `#/project/${data.projectId}` : ''); }
@@ -227,7 +227,7 @@ async function loadChar() {
     const badge = $('badge').outerHTML; CHAR_KEY = inner ? key : 'orb';
     $('orb').innerHTML = (inner || ORB_HTML.replace(/<span id="badge"[\s\S]*?<\/span>/, '')) + (inner ? badge : '');
     if (!inner && !$('badge')) $('orb').insertAdjacentHTML('beforeend', badge);
-    $('orb').classList.toggle('has-char', !!inner);
+    $('orb').classList.toggle('has-char', !!inner); if (window.orb.isChar) window.orb.isChar(!!inner);
   } catch {}
 }
 // Which AI answers here: pick it right in the orb (same as Milo › Settings › Orb). 👁 = can see your screen.
