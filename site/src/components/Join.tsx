@@ -34,7 +34,7 @@ export function Join(_props: { footer: RefObject<HTMLElement | null> }) {
       <div className={styles.dlNote}>
         <p>{dl.steps}</p>
         <p className={styles.dlAlt}>
-          Also for <a href={DOWNLOADS.windows.href}>Windows</a> · <a href={DOWNLOADS.mac.href}>Mac</a>
+          Also for <a href={DOWNLOADS.windows.href}>Windows</a> · <a href={DOWNLOADS.mac.href}>Mac</a> · <a href={DOWNLOADS.linux.href}>Linux</a>
         </p>
       </div>
     </section>

@@ -11,6 +11,7 @@ import { Pillars } from "./components/Pillars";
 import { Marquee } from "./components/Marquee";
 import { Features } from "./components/Features";
 import { AfterDownload } from "./components/AfterDownload";
+import { Fleet } from "./components/Fleet";
 
 export function App() {
   const footer = useRef<HTMLElement>(null);
@@ -23,6 +24,7 @@ export function App() {
       <Problem />
       <Pillars />
       <Features />
+      <Fleet />
       <Marquee />
       <Pricing />
       <Faq />

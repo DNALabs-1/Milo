@@ -168,7 +168,7 @@ export const HOW = {
       per: "for now",
       dark: false,
       inc: "You get:",
-      features: ["A normal installer for Windows and Mac", "Installs the AIs you pick", "Then add your phone and other computers"],
+      features: ["A normal installer for Windows, Mac and Linux", "Installs the AIs you pick", "Then add your phone and other computers"],
       cta: { label: "Download Milo", href: "#join" },
     },
     {

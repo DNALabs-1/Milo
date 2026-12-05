@@ -999,3 +999,80 @@ button.btn2 {
 .scroll > * {
   flex-shrink: 0;
 }
+
+/* Settings demo: the app's own layout, a menu of groups on the left and the page on the right */
+.setLay {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 18px;
+  height: 100%;
+  min-height: 0;
+}
+.setNav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
+}
+.setNav h3 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.setGrp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.setGrp em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  opacity: 0.55;
+  margin: 2px 8px 4px;
+}
+.setItem {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.8;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.setItem:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.setItem.on {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.setBody {
+  min-height: 0;
+}
+@media (max-width: 640px) {
+  .setLay {
+    grid-template-columns: 1fr;
+  }
+  .setNav {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 8px;
+  }
+  .setGrp {
+    flex-direction: row;
+  }
+  .setGrp em,
+  .setNav h3 {
+    display: none;
+  }
+  .setItem {
+    white-space: nowrap;
+  }
+}

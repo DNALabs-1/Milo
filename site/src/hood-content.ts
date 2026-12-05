@@ -196,7 +196,7 @@ export const CHAPTERS: Chapter[] = [
       { t: "Every drive, every graphics card", d: "Keep a small AI on your external SSD to save space, pin a big one to your strongest graphics card, or run one on the processor only. Moving copies the files first; the old copy goes only if you tick the box." },
       { t: "Ideas, never surprises", d: "Unreal busy on your main graphics card? Milo suggests running your AI on the second one. Drive nearly full? It suggests moving an AI you rarely use to the SSD. Press Do it, ask the orb why, or say Not now." },
       { t: "Share with your Crew", d: "Lend a spare computer to people in your Crew. They see whether it's free, never what it's doing.", soon: true },
-      { t: "Linux too", d: "Milo for Linux computers and servers, alongside Windows and Mac.", soon: true },
+      { t: "Linux too", d: "Milo runs on Linux computers alongside Windows and Mac: unpack the download, run install.sh, and Milo is in your apps menu. Ubuntu, Debian, Fedora, Mint and most others." },
     ],
   },
   {

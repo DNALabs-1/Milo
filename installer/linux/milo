@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Milo for Linux. The first time, it gets Milo's engine (Node.js, from nodejs.org) and Milo's app window (Electron),
+# each checked against its official fingerprint. Then it opens Milo in its own window. If the window can't open on
+# this computer, Milo runs in the background and opens in your web browser instead.
+# Milo's files live in ~/.local/share/milo.
+set -u
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+SUP="${XDG_DATA_HOME:-$HOME/.local/share}/milo"
+RT="$SUP/runtime"; APP="$SUP/app"; WIN="$SUP/window"; LOG="$SUP/milo-launch.log"
+EV=45.6.0
+mkdir -p "$SUP"
+say() { command -v notify-send >/dev/null && notify-send "Milo" "$1" >/dev/null 2>&1; echo "Milo: $1"; }
+fail() { say "$1"; command -v zenity >/dev/null && zenity --error --title=Milo --text="$1" >/dev/null 2>&1; exit 1; }
+case "$(uname -m)" in x86_64|amd64) ARCH=x64;; aarch64|arm64) ARCH=arm64;; armv7l) ARCH=armv7l;; *) fail "Milo doesn't run on this kind of processor yet ($(uname -m)).";; esac
+dl() { if command -v curl >/dev/null; then curl -fsSL "$1" -o "$2"; else wget -q "$1" -O "$2"; fi; }
+get() { if command -v curl >/dev/null; then curl -fsSL "$1"; else wget -qO- "$1"; fi; }
+
+# 1. Milo's engine
+if [ ! -x "$RT/bin/node" ]; then
+  say "Getting Milo ready (first time only, about a minute)…"
+  BASE=https://nodejs.org/dist/latest-v24.x
+  LINE=$(get "$BASE/SHASUMS256.txt" | grep -E "node-v[0-9.]+-linux-$ARCH\.tar\.xz$" | head -1)
+  [ -n "$LINE" ] || fail "Milo couldn't reach the internet to get its engine. Check your connection and open Milo again."
+  SUM=${LINE%% *}; NAME=${LINE##* }; TMP=$(mktemp -d)
+  dl "$BASE/$NAME" "$TMP/$NAME" || fail "Milo couldn't download its engine. Check your connection and open Milo again."
+  echo "$SUM  $TMP/$NAME" | sha256sum -c - >/dev/null 2>&1 || fail "Milo's engine download didn't match its official fingerprint, so it wasn't used. Try again later."
+  tar -xJf "$TMP/$NAME" -C "$TMP" || fail "Milo couldn't unpack its engine (it needs the 'xz' tool)."
+  rm -rf "$RT"; mv "$TMP/${NAME%.tar.xz}" "$RT"; rm -rf "$TMP"
+fi
+NODE="$RT/bin/node"
+
+# 2. Milo's own files: copied from this download the first time, and again when this download is newer.
+ver() { "$NODE" -p "try{require(process.argv[1]).version}catch(e){'0.0.0'}" "$1" 2>/dev/null; }
+BV=$(ver "$HERE/app/package.json"); IV=$(ver "$APP/package.json")
+NEWER=$("$NODE" -p "const n=s=>String(s).split('.').map(Number);const a=n(process.argv[1]),b=n(process.argv[2]);let r=0;for(let i=0;i<3;i++){if((a[i]||0)!==(b[i]||0)){r=(a[i]||0)>(b[i]||0)?1:0;break}}r" "$BV" "$IV")
+if [ -d "$HERE/app" ] && { [ ! -f "$APP/server.js" ] || [ "$NEWER" = "1" ]; }; then
+  rm -rf "$APP.new" && cp -R "$HERE/app" "$APP.new" && rm -rf "$APP" && mv "$APP.new" "$APP" || fail "Milo couldn't set up its files."
+fi
+[ -f "$APP/server.js" ] || fail "Milo's files are missing. Download Milo again from the website."
+
+# 3. Milo's app window
+if [ ! -x "$WIN/electron" ] || [ "$(cat "$WIN/milo-shell.txt" 2>/dev/null)" != "$EV-$ARCH" ]; then
+  GH="https://github.com/electron/electron/releases/download/v$EV"; Z="electron-v$EV-linux-$ARCH.zip"
+  SUM=$(get "$GH/SHASUMS256.txt" | grep -E "[ *]$Z\$" | head -1 | cut -d' ' -f1); TMP=$(mktemp -d)
+  if [ -n "$SUM" ] && dl "$GH/$Z" "$TMP/$Z" && echo "$SUM  $TMP/$Z" | sha256sum -c - >/dev/null 2>&1; then
+    rm -rf "$WIN.new" && mkdir -p "$WIN.new" && (cd "$WIN.new" && "$NODE" -e "
+      // unzip with Node's own zlib (no unzip tool needed)
+      const fs=require('fs'),zlib=require('zlib'),path=require('path');const b=fs.readFileSync(process.argv[1]);let e=b.length-22;while(b.readUInt32LE(e)!==0x06054b50)e--;
+      let p=b.readUInt32LE(e+16);const n=b.readUInt16LE(e+10);
+      for(let i=0;i<n;i++){const nl=b.readUInt16LE(p+28),xl=b.readUInt16LE(p+30),cl=b.readUInt16LE(p+32),lo=b.readUInt32LE(p+42),meth=b.readUInt16LE(p+10),cs=b.readUInt32LE(p+20),attr=b.readUInt32LE(p+38)>>>16;const name=b.toString('utf8',p+46,p+46+nl);p+=46+nl+xl+cl;
+        const l=lo+30+b.readUInt16LE(lo+26)+b.readUInt16LE(lo+28);const raw=b.subarray(l,l+cs);if(name.endsWith('/')){fs.mkdirSync(name,{recursive:true});continue;}
+        fs.mkdirSync(path.dirname(name)||'.',{recursive:true});const data=meth===8?zlib.inflateRawSync(raw):raw;
+        if((attr&0o170000)===0o120000){try{fs.symlinkSync(data.toString(),name)}catch{}}else{fs.writeFileSync(name,data);if(attr&0o111)fs.chmodSync(name,attr&0o777);}}
+    " "$TMP/$Z") && rm -f "$WIN.new/resources/default_app.asar" && mkdir -p "$WIN.new/resources/app" && cp "$APP/desktop/shell/stub/"* "$WIN.new/resources/app/" && echo "$EV-$ARCH" > "$WIN.new/milo-shell.txt" && rm -rf "$WIN" && mv "$WIN.new" "$WIN"
+  fi
+  rm -rf "$TMP"
+else
+  cp "$APP/desktop/shell/stub/"* "$WIN/resources/app/" 2>/dev/null
+fi
+
+export MILO_APP="$APP" PATH="$RT/bin:$PATH"
+if [ -x "$WIN/electron" ]; then
+  "$WIN/electron" "--milo-app=$APP" "--milo-node=$NODE" >>"$LOG" 2>&1 &
+  PID=$!; sleep 4
+  if kill -0 $PID 2>/dev/null; then exit 0; fi
+  # Some Linux setups block the window's safety sandbox; then Milo opens in the browser instead (below).
+  echo "$(date) window didn't stay open; using the browser" >>"$LOG"
+fi
+
+# No app window: run Milo in the background and open it in the browser.
+cd "$APP" || fail "Milo's files are missing."
+export MILO_LAUNCHER=loop
+nohup bash -c '"$0" server.js --open; c=$?; while [ $c -eq 75 ]; do "$0" server.js; c=$?; done' "$NODE" >>"$LOG" 2>&1 &
+exit 0

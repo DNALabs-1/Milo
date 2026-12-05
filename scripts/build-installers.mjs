@@ -107,5 +107,19 @@ const cd = Buffer.concat(central); const end = Buffer.alloc(22); end.writeUInt32
 const mac = path.join(OUT, 'Milo-mac.zip');
 fs.writeFileSync(mac, Buffer.concat([...local, cd, end]));
 console.log('Built', path.relative(ROOT, mac), Math.round(fs.statSync(mac).size / 1024) + ' KB');
+// ---------- Linux ----------
+// Milo-linux.tar.gz: a Milo folder with install.sh (adds Milo to the apps menu, no admin password) and the launcher,
+// which gets the engine and app window the first time, like the Mac app does.
+{
+  const L = path.join(TMP, 'linux', 'Milo');
+  fs.rmSync(path.join(TMP, 'linux'), { recursive: true, force: true }); fs.mkdirSync(L, { recursive: true });
+  for (const f of ['milo', 'install.sh', 'How to open Milo.txt']) { fs.copyFileSync(path.join(ROOT, 'installer', 'linux', f), path.join(L, f)); if (!f.endsWith('.txt')) fs.chmodSync(path.join(L, f), 0o755); }
+  fs.copyFileSync(png, path.join(L, 'milo.png'));
+  copyApp(path.join(L, 'app'));
+  const lin = path.join(OUT, 'Milo-linux.tar.gz');
+  const t = spawnSync('tar', ['-czf', lin, '--owner=0', '--group=0', '-C', path.join(TMP, 'linux'), 'Milo'], { encoding: 'utf8' });
+  if (t.status === 0) console.log('Built', path.relative(ROOT, lin), Math.round(fs.statSync(lin).size / 1024) + ' KB');
+  else console.log('Linux download skipped (no tar here):', (t.stderr || '').slice(0, 200));
+}
 fs.writeFileSync(path.join(OUT, 'installers.json'), JSON.stringify({ version, built: new Date().toISOString() }));
 fs.rmSync(TMP, { recursive: true, force: true });

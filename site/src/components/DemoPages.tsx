@@ -482,11 +482,35 @@ function Suggestions() {
 
 const LANGS = ["English", "Español", "Français", "Deutsch", "Português", "Italiano", "Nederlands", "Polski", "Türkçe", "Русский", "Українська", "العربية", "हिन्दी", "বাংলা", "中文", "日本語", "한국어", "Tiếng Việt", "Bahasa Indonesia", "Tagalog", "ไทย", "עברית", "Kiswahili"];
 
+const NAV: [string, string[]][] = [
+  ["", ["Account", "Appearance", "Orb", "Milo’s voice", "Notifications", "Memory"]],
+  ["AI", ["Engines", "Local models", "Cloud GPU", "Connectors", "GitHub repos"]],
+  ["THIS COMPUTER", ["Permissions", "Files & folders", "Computer control", "Guardrails"]],
+  ["DEVICES", ["Sync & devices", "Phone", "Connections"]],
+  ["HELP & DATA", ["Problems", "Language", "Your data", "Updates & system"]],
+];
+const PAGE_TAB: Record<string, number> = { Engines: 0, Connectors: 1, "GitHub repos": 2, Permissions: 3, "Sync & devices": 4, Problems: 5, Language: 6, Appearance: 7 };
+const BLURB: Record<string, string> = {
+  Account: "Your name, email and password, your main AI and how short or detailed Milo’s answers are.",
+  Orb: "The floating orb: its look, which AI answers when you talk to it, and whether it can look at your screen.",
+  "Milo’s voice": "How Milo sounds, how fast it talks and how much it says. Press Hear it to try a voice.",
+  Notifications: "Which news pops up on this computer and your phone: done, needs you, problems.",
+  Memory: "What Milo remembers about you and your projects. See every line, change it, or have Milo tidy it.",
+  "Local models": "Milo’s own AIs that run on this computer. Each says whether it fits your memory, graphics card and disk.",
+  "Cloud GPU": "Rent a powerful graphics card by the minute for big AIs or video, only when you ask.",
+  "Files & folders": "The folders Milo may use, read only or read & write. Your Milo folder is always here.",
+  "Computer control": "Let Milo click and type in other apps, only when you ask, and always with a Stop button.",
+  Guardrails: "Limits for every AI: never touch these folders, ask before deleting, how many jobs at once.",
+  Phone: "Use Milo from your phone through your own sealed relay. Scan a code and you’re in.",
+  Connections: "Everything Milo is signed in to, in one list, with a button to disconnect each.",
+  "Your data": "Download everything, back it up, or remove Milo from this computer.",
+  "Updates & system": "Milo updates itself. See the version, what’s new and the release notes.",
+};
 function Settings() {
-  const [tab, setTab] = useState(2);
+  const [page, setPage] = useState("Engines");
+  const tab = page in PAGE_TAB ? PAGE_TAB[page] : -1;
   const [lang, setLang] = useState(0);
   const [fixed, setFixed] = useState(false);
-  const tabs = ["Engines", "Connectors", "GitHub repos", "Permissions", "Sync & devices", fixed ? "Problems" : "Problems (1)", "Language", "Appearance"];
   const [repoTab, setRepoTab] = useState(0);
   const [repos, setRepos] = useState<[string, string, boolean | null][]>([
     ["remotion-dev/remotion", "Make videos with code", true],
@@ -499,17 +523,23 @@ function Settings() {
     ["Meta Muse", "paid", false], ["Perplexity", "paid", false], ["RunPod GPU", "cloud", true],
   ];
   return (
-    <div className={`${s.col} ${s.scroll}`} data-lenis-prevent>
-      <div className={s.head}>
+    <div className={s.setLay}>
+      {/* the same menu as the app: groups down the left, the page on the right */}
+      <nav className={s.setNav} data-lenis-prevent>
         <h3>Settings</h3>
-      </div>
-      <div className={s.tabs}>
-        {tabs.map((x, i) => (
-          <button type="button" key={x} className={i === tab ? `${s.tab} ${s.on}` : s.tab} onClick={() => setTab(i)}>
-            {x}
-          </button>
+        {NAV.map(([grp, items]) => (
+          <div key={grp || "top"} className={s.setGrp}>
+            {grp && <em>{grp}</em>}
+            {items.map((x) => (
+              <button type="button" key={x} className={x === page ? `${s.setItem} ${s.on}` : s.setItem} onClick={() => setPage(x)}>
+                {x === "Problems" && !fixed ? "Problems (1)" : x}
+              </button>
+            ))}
+          </div>
         ))}
-      </div>
+      </nav>
+      <div className={`${s.col} ${s.scroll} ${s.setBody}`} data-lenis-prevent>
+        <div className={s.head}><h3>{page}</h3></div>
       {tab === 0 && (
         <div className={s.aiGrid}>
           {ais.map(([n, p, on]) => (
@@ -693,6 +723,12 @@ function Settings() {
           </div>
         </div>
       )}
+      {tab === -1 && (
+        <div className={s.report}>
+          <Lb>{page.toUpperCase()}</Lb>
+          <p>{BLURB[page] || "Everything here is set up the way most people like it. Change anything, any time."}</p>
+        </div>
+      )}
       {tab === 7 && (
         <div className={s.report}>
           <Lb>STYLE</Lb>
@@ -701,6 +737,7 @@ function Settings() {
           <p>Use the theme dots at the top of this window to try them.</p>
         </div>
       )}
+    </div>
     </div>
   );
 }

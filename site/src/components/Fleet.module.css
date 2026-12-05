@@ -1,0 +1,204 @@
+.fleet {
+  padding-block: clamp(90px, 11vw, 150px) 0;
+}
+.map {
+  position: relative;
+  container-type: inline-size;
+  margin: 48px auto 0;
+  max-width: 1040px;
+  aspect-ratio: 16 / 10;
+}
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wires line {
+  stroke: color-mix(in srgb, var(--acc) 20%, transparent);
+  stroke-width: 0.25;
+  stroke-dasharray: 0.8 0.9;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+  transition: stroke 0.6s;
+}
+.wires line.live {
+  stroke: color-mix(in srgb, var(--acc) 55%, transparent);
+}
+.packet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow: 0 0 14px var(--acc);
+  animation: fly 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+  will-change: transform, opacity;
+  z-index: 1;
+}
+@keyframes fly {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(calc(var(--dx) * 0.8), calc(var(--dy) * 0.8)) scale(1); opacity: 0; }
+}
+.hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+}
+.hub b {
+  font: 600 18px/1 var(--body);
+  color: var(--ink);
+}
+.hub small {
+  font: 500 12px/1 var(--mono);
+  color: var(--acc);
+}
+.orb {
+  width: clamp(70px, 10cqw, 110px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff 0, var(--acc) 30%, color-mix(in srgb, var(--acc2, var(--acc)) 80%, #000) 75%, #031512 100%);
+  box-shadow: 0 0 60px color-mix(in srgb, var(--acc) 45%, transparent), 0 0 0 10px color-mix(in srgb, var(--acc) 8%, transparent);
+  animation: breathe 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes breathe {
+  50% { transform: scale(1.06); }
+}
+.pc {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(250px, 26cqw);
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--sheet), var(--card));
+  border: 1px solid var(--line);
+  z-index: 2;
+  transition: border-color 0.5s, box-shadow 0.5s;
+}
+.busy {
+  border-color: color-mix(in srgb, var(--acc) 45%, transparent);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--acc) 14%, transparent);
+}
+.you {
+  border-color: color-mix(in srgb, #ffc46b 50%, transparent);
+}
+.ico {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--acc) 10%, transparent);
+  color: var(--acc);
+}
+.you .ico {
+  color: #ffc46b;
+  background: color-mix(in srgb, #ffc46b 12%, transparent);
+}
+.idle .ico {
+  color: var(--muted);
+}
+.ico svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.txt b {
+  font: 600 14px/1.2 var(--body);
+  color: var(--ink);
+}
+.txt small {
+  font: 400 11px/1.2 var(--body);
+  color: var(--muted);
+}
+.txt em {
+  margin-top: 4px;
+  font: 500 11.5px/1.3 var(--mono);
+  font-style: normal;
+  color: var(--acc);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: swap 0.5s ease-out both;
+}
+.you .txt em {
+  color: #ffc46b;
+}
+.idle .txt em {
+  color: var(--muted);
+}
+@keyframes swap {
+  from { opacity: 0; transform: translateY(4px); }
+}
+.note {
+  margin: 28px auto 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 15px;
+}
+/* phones: the orb on top, the computers in two columns under it */
+@media (max-width: 760px) {
+  .map {
+    aspect-ratio: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .wires,
+  .packet {
+    display: none;
+  }
+  .hub {
+    position: static;
+    transform: none;
+    grid-column: 1 / -1;
+    margin-bottom: 8px;
+  }
+  .pc {
+    position: static;
+    transform: none;
+    width: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .txt em {
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .packet,
+  .orb {
+    animation: none;
+  }
+  .packet {
+    display: none;
+  }
+}

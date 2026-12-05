@@ -721,5 +721,9 @@
     "Screen permission on Mac: pressing Open settings now makes macOS list Milo under Screen Recording, so you can switch it on.",
     "Local models: AIs that won’t fit on your disk say how much free space they need, and can’t be downloaded by mistake.",
     "Fixes: the sidebar and the Settings menu scroll when the window is short, with a visible scroll bar; setup steps no longer leave a long empty scroll below them."
+  ],
+  "1.49.1": [
+    "Milo for Linux: a new download for Ubuntu, Debian, Fedora, Mint and most other Linux computers. Unpack it, run install.sh, and Milo is in your apps menu.",
+    "Website: a new “Every computer you own. One Milo.” section shows a gaming PC, Mac mini, MacBook, office PC, Linux server and studio Mac working together; the Settings demo now looks exactly like the app (menu on the left); the demo window fits on shorter screens."
   ]
 }

@@ -72,6 +72,15 @@
           "value": "attachment; filename=\"Milo-mac.zip\""
         }
       ]
+    },
+    {
+      "source": "/download/Milo-linux.tar.gz",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"Milo-linux.tar.gz\""
+        }
+      ]
     }
   ]
 }

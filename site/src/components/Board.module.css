@@ -55,6 +55,22 @@
     zoom: 0.86;
   }
 }
+/* shorter windows (a laptop, a browser with bars): smaller still, so the whole window fits on screen */
+@media (min-width: 1000px) and (max-height: 860px) {
+  .board {
+    zoom: 0.76;
+  }
+}
+@media (min-width: 700px) and (max-height: 740px) {
+  .board {
+    zoom: 0.66;
+  }
+}
+@media (min-width: 700px) and (max-height: 620px) {
+  .board {
+    zoom: 0.56;
+  }
+}
 /* Classic look, day and night (same as Settings › Appearance in the app) */
 .board[data-look="classic"] {
   --bg: #ffffff;
@@ -734,6 +750,9 @@
   position: relative;
   max-height: 600px;
   min-width: 0;
+  overflow-y: auto; /* the menu scrolls instead of being cut off at the bottom of the window */
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   transition-property: flex-basis, padding, background-color, border-color;
 }
 .brandTx {

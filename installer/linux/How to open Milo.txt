@@ -1,0 +1,8 @@
+Milo for Linux
+
+1. Unpack this download (double-click it, or: tar -xzf Milo-linux.tar.gz).
+2. Open the Milo folder and double-click install.sh (choose "Run" if asked),
+   or in a terminal: ./install.sh
+3. Milo appears in your apps menu and opens. The first time it gets its engine (about a minute).
+
+Works on Ubuntu, Debian, Fedora, Mint, Pop!_OS and most other Linux computers (64-bit Intel/AMD or ARM).
