@@ -625,5 +625,16 @@
   ],
   "1.40.0": [
     "Milo tidies its memory in the background: it merges lines that say the same thing and removes ones a newer line has replaced. See what changed, tidy now, undo the last tidy, or turn it off in Settings › Memory."
+  ],
+  "1.41.0": [
+    "Project memory: every project keeps 00_brief/MEMORY.md (where things stand, how it’s built, decisions, mistakes and fixes). Every AI reads it before a step and updates it after; Milo logs what finished, failed and fixed it.",
+    "Switch AIs mid-project: move every unfinished step to another AI in one press. It picks up from the project memory.",
+    "“Have the orb walk me through it”: answers about setting something up on a website hand the job to the orb, which opens the page and points at each step in its own tab.",
+    "Click the orb while it’s pointing to make it rest; press Continue when you’re ready.",
+    "The orb chat opens around the orb without moving it, and no more black flash when it opens or closes.",
+    "Faster AI app search: the usual places first, then a deeper look that skips game, Unreal and asset folders. Real progress, duplicates not counted, and leftovers of uninstalled AIs ignored.",
+    "Lightning loading bar.",
+    "Hardware: the chip (Apple M chips with performance, efficiency and graphics cores), each memory stick, and every physical drive (SSD, NVMe, hard drive).",
+    "The + (new tab) button stays hidden until setup is finished."
   ]
 }

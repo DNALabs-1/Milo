@@ -379,9 +379,10 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/projects' && m === 'GET') return ok(res, { projects: projects.list(user.id).map((x) => ({ id: x.id, name: x.name, kind: x.kind || '', brand: brand.summary(x), dir: x.dir, createdAt: x.createdAt, tasks: x.tasks.length, done: x.tasks.filter((t) => t.status === 'done').length, running: x.tasks.filter((t) => ['running', 'queued'].includes(t.status)).length, attention: x.tasks.filter((t) => ['needs-check', 'failed'].includes(t.status)).length, pinned: !!x.pinned, updatedAt: x.updatedAt || x.createdAt })) });
   if (p === '/api/projects' && m === 'POST') { r = b.adopt ? projects.adopt(user.id, b.path) : projects.create(user.id, b.name, b.parent); if (r.error) return bad(res, r.error); return ok(res, { id: r.project.id }); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/engine$/)) && m === 'POST') { r = projects.switchEngine(user.id, mm[1], String(b.engine || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)$/))) {
     const pr = projects.get(user.id, mm[1]); if (!pr) return send(res, 404, { error: 'Project not found.' });
-    if (m === 'GET') return ok(res, { project: pr, handoffs: projects.handoffs(user.id, pr.id), runs: db.runs.filter((x) => x.projectId === pr.id).slice(0, 50) });
+    if (m === 'GET') { if (pr.kind !== 'automation') projects.ensureMemory(pr); return ok(res, { project: pr, handoffs: projects.handoffs(user.id, pr.id), runs: db.runs.filter((x) => x.projectId === pr.id).slice(0, 50) }); }
     if (m === 'PATCH') { if ('pinned' in b) { pr.pinned = !!b.pinned; store.save(); } if (typeof b.name === 'string' && b.name.trim()) { pr.name = b.name.trim().slice(0, 80); store.save(); } if ('auto' in b) projects.setAuto(user.id, pr.id, b.auto); if ('mode' in b || 'maxHelpers' in b || 'maxSpend' in b) projects.setMode(user.id, pr.id, b); if (Array.isArray(b.develop)) { pr.develop = [...new Set(b.develop.map(String).filter((x) => /^[a-z-]{2,20}$/.test(x)))].slice(0, 30); store.save(); } return ok(res); }
     if (m === 'DELETE') { projects.archive(user.id, pr.id); return ok(res); }
   }
@@ -717,6 +718,10 @@ async function api(req, res, url, user, token, preBody) {
   if (p === '/api/orb/point' && m === 'POST') { // the desktop orb flies over to a spot on the screen and points at it
     const x = Math.round(+b.x), y = Math.round(+b.y); if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(res, 'Where?');
     events.emit(user.id, 'orb-point', { x, y, w: Math.max(0, Math.round(+b.w || 0)), h: Math.max(0, Math.round(+b.h || 0)), label: String(b.label || '').slice(0, 80) }); return ok(res, { orb: !!buddy.status().connected });
+  }
+  if (p === '/api/orb/help' && m === 'POST') { // "Have the orb walk me through it": a job on another website, handed from a chat to the desktop orb
+    const url = /^https?:\/\//i.test(String(b.url || '')) ? String(b.url).slice(0, 1000) : '';
+    events.emit(user.id, 'orb-help', { goal: String(b.goal || '').replace(/\s+/g, ' ').trim().slice(0, 300), url, notes: String(b.notes || '').slice(0, 3000) }); return ok(res, { orb: !!buddy.status().connected });
   }
   if (p === '/api/orb/guide' && m === 'POST') { // a walkthrough step, shown on the desktop orb too
     events.emit(user.id, 'orb-guide', b.end ? { end: true, done: !!b.done } : { text: String(b.text || '').slice(0, 600), i: +b.i || 0, n: +b.n || 1, title: String(b.title || '').slice(0, 60) }); return ok(res);

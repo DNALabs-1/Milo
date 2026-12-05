@@ -22,7 +22,7 @@ const posFile = () => path.join(app.getPath('userData'), 'orb-position.json');
 const loadPos = () => { try { return JSON.parse(fs.readFileSync(posFile(), 'utf8')); } catch { return null; } };
 const sizeFile = () => path.join(app.getPath('userData'), 'orb-size.json');
 function loadSize() { try { const n = JSON.parse(fs.readFileSync(sizeFile(), 'utf8')).size; return n >= 56 && n <= 260 ? n : 96; } catch { return 96; } }
-const savePos = () => { if (typeof R !== 'undefined' && R.mode !== 'float') return; try { const b = win.getBounds(); const p = big ? { x: b.x + b.width - ORB, y: b.y + b.height - ORB } : { x: b.x, y: b.y }; fs.writeFileSync(posFile(), JSON.stringify(p)); } catch {} };
+const savePos = () => { if (typeof R !== 'undefined' && R.mode !== 'float') return; try { const p = orbSpot(win.getBounds()); fs.writeFileSync(posFile(), JSON.stringify(p)); } catch {} };
 function clamp(b) {
   const wa = screen.getDisplayMatching(b).workArea;
   return { ...b, x: Math.min(Math.max(b.x, wa.x), wa.x + wa.width - b.width), y: Math.min(Math.max(b.y, wa.y), wa.y + wa.height - b.height) };
@@ -44,18 +44,31 @@ function create() {
   win.webContents.on('did-finish-load', () => win.webContents.send('zoom', ORB / 96));
 }
 
-// Grow into the speech bubble (or shrink back), keeping the orb where it was on screen.
-function setBig(on) {
-  if (!win || on === big) return;
-  const b = win.getBounds();
-  const orbX = big ? b.x + b.width - ORB : b.x, orbY = big ? b.y + b.height - ORB : b.y;
-  big = on;
-  const bh = BIG.h - 96 + ORB, bw = Math.max(BIG.w, ORB + 40);
-  const nb = on ? { x: orbX + ORB - bw, y: orbY + ORB - bh, width: bw, height: bh } : { x: orbX, y: orbY, width: ORB, height: ORB };
-  win.setBounds(clamp(nb));
-  win.webContents.send('size', { big, orbRight: true });
+// Grow into the speech bubble (or shrink back). The orb stays exactly where it is on screen: the chat opens on
+// whichever side has room (up-left by default; to the right or below near the screen's edges).
+// The window is see-through for the moment it changes size, so Windows never flashes a black box.
+let SIDE = { left: false, top: false };
+function orbSpot(b) { return big ? { x: SIDE.left ? b.x : b.x + b.width - ORB, y: SIDE.top ? b.y : b.y + b.height - ORB } : { x: b.x, y: b.y }; }
+function bigBounds(o) {
+  const wa = screen.getDisplayNearestPoint({ x: o.x + ORB / 2, y: o.y + ORB / 2 }).workArea;
+  const bh = Math.min(BIG.h - 96 + ORB, wa.height), bw = Math.min(Math.max(BIG.w, ORB + 40), wa.width);
+  const left = o.x + ORB - bw < wa.x, top = o.y + ORB - bh < wa.y; // not enough room up-left: open the other way
+  return { side: { left, top }, b: { x: left ? o.x : o.x + ORB - bw, y: top ? o.y : o.y + ORB - bh, width: bw, height: bh } };
 }
-
+const paint = () => new Promise((r) => setTimeout(r, 60));
+async function setBig(on, instant) {
+  if (!win || on === big) return;
+  const o = orbSpot(win.getBounds());
+  let nb; if (on) { const g = bigBounds(o); SIDE = g.side; nb = g.b; } else nb = { x: o.x, y: o.y, width: ORB, height: ORB };
+  if (instant) { big = on; win.webContents.send('size', { big, left: SIDE.left, top: SIDE.top }); win.setBounds(clamp(nb)); return; } // it's about to move anyway
+  try { win.setOpacity(0); } catch {}
+  big = on;
+  win.webContents.send('size', { big, left: SIDE.left, top: SIDE.top });
+  await paint();
+  win.setBounds(clamp(nb));
+  await paint();
+  try { win.setOpacity(1); } catch {}
+}
 // Talk to Milo.
 async function api(method, p, body) {
   const r = await fetch(URL0 + p, { method, headers: { 'x-milo-buddy': KEY, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -110,11 +123,13 @@ ipcMain.handle('sound', async () => { // your own orb sound, if you uploaded one
   try { const r = await fetch(URL0 + '/api/orb-sound', { headers: { 'x-milo-buddy': KEY } }); if (!r.ok) return ''; return 'data:' + (r.headers.get('content-type') || 'audio/mpeg') + ';base64,' + Buffer.from(await r.arrayBuffer()).toString('base64'); } catch { return ''; }
 });
 ipcMain.handle('big', (_e, on) => setBig(!!on));
-ipcMain.handle('chat-size', (_e, k) => { const c = CHAT[k] || CHAT.normal; const wa = screen.getPrimaryDisplay().workArea; BIG.w = Math.min(c.w, wa.width - 20); BIG.h = Math.min(c.h, wa.height - 20); if (big && win) { const b = win.getBounds(); const ox = b.x + b.width - ORB, oy = b.y + b.height - ORB; const bh = BIG.h - 96 + ORB, bw = Math.max(BIG.w, ORB + 40); win.setBounds(clamp({ x: ox + ORB - bw, y: oy + ORB - bh, width: bw, height: bh })); } });
+// A web page you're being walked through (only http and https links), in your usual browser.
+ipcMain.handle('open-url', (_e, u) => { try { const x = new URL(String(u)); if (x.protocol === 'https:' || x.protocol === 'http:') require('electron').shell.openExternal(x.href); } catch {} });
+ipcMain.handle('chat-size', async (_e, k) => { const c = CHAT[k] || CHAT.normal; const wa = screen.getPrimaryDisplay().workArea; BIG.w = Math.min(c.w, wa.width - 20); BIG.h = Math.min(c.h, wa.height - 20); if (big && win) { const g = bigBounds(orbSpot(win.getBounds())); SIDE = g.side; try { win.setOpacity(0); } catch {} win.webContents.send('size', { big, left: SIDE.left, top: SIDE.top }); await paint(); win.setBounds(clamp(g.b)); await paint(); try { win.setOpacity(1); } catch {} } });
 // Resizing: the orb (or character) grows from its bottom-right corner, which stays put.
 ipcMain.handle('orb-size', (_e, n) => {
   n = Math.round(Math.min(260, Math.max(56, Number(n) || 96))); if (!win) return ORB;
-  if (big) setBig(false);
+  if (big) setBig(false, true);
   const b = win.getBounds(); const nb = clamp({ x: b.x + b.width - n, y: b.y + b.height - n, width: n, height: n });
   ORB = n; win.setBounds(nb); win.webContents.send('zoom', n / 96);
   clearTimeout(global.__sz); global.__sz = setTimeout(() => { try { fs.writeFileSync(sizeFile(), JSON.stringify({ size: ORB })); } catch {} savePos(); }, 400);
@@ -125,12 +140,12 @@ ipcMain.handle('move', (_e, { dx, dy }) => { R.held = Date.now() + 15000; const 
 ipcMain.handle('moved', () => savePos());
 // "Where do I click?": a sharp screenshot of the screen the orb is on, sent to Milo with what you're trying to
 // do; the answer comes back as a box on the screenshot, which is turned into a spot on your screen to point at.
-ipcMain.handle('locate', async (_e, { goal, history }) => {
+ipcMain.handle('locate', async (_e, { goal, history, notes }) => {
   const d = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
   const W = Math.min(1920, Math.round(d.size.width * Math.min(d.scaleFactor || 1, 1.5)));
   hideMark(); const img = await shotHidden(W); if (!img || img.isEmpty()) return { error: 'I couldn’t take a screenshot. Allow screen recording for Milo, then try again.' };
   const sz = img.getSize();
-  let r; try { r = await api('POST', '/api/orb/locate', { image: 'data:image/jpeg;base64,' + img.toJPEG(72).toString('base64'), w: sz.width, h: sz.height, goal, history }); } catch (e) { return { error: e.message || 'Milo didn’t answer.' }; }
+  let r; try { r = await api('POST', '/api/orb/locate', { image: 'data:image/jpeg;base64,' + img.toJPEG(72).toString('base64'), w: sz.width, h: sz.height, goal, history, notes }); } catch (e) { return { error: e.message || 'Milo didn’t answer.' }; }
   if (!r || r.error) return r || { error: 'Milo didn’t answer.' };
   if (r.found) { const k = d.bounds.width / sz.width; pointAt({ x: d.bounds.x + r.x * k, y: d.bounds.y + r.y * k, w: r.w * k, h: r.h * k }, { guide: true }); await new Promise((z) => setTimeout(z, 480)); }
   return r;
@@ -173,7 +188,7 @@ ipcMain.handle('menu', () => {
   Menu.buildFromTemplate([
     { label: 'Open Milo', click: () => openFull('') },
     { label: 'Open Milo in my browser', click: () => shell.openExternal(URL0) },
-    { label: 'Put the orb back in the corner', click: () => { const wa = screen.getPrimaryDisplay().workArea; setBig(false); win.setBounds({ x: wa.x + wa.width - ORB - 24, y: wa.y + wa.height - ORB - 24, width: ORB, height: ORB }); savePos(); } },
+    { label: 'Put the orb back in the corner', click: () => { const wa = screen.getPrimaryDisplay().workArea; setBig(false, true); win.setBounds({ x: wa.x + wa.width - ORB - 24, y: wa.y + wa.height - ORB - 24, width: ORB, height: ORB }); savePos(); } },
     { label: 'Hide for an hour', click: () => { win.hide(); setTimeout(() => win && win.showInactive(), 3600e3); } },
     { type: 'separator' },
     { label: 'Close the orb', click: () => app.quit() }
@@ -309,7 +324,7 @@ ipcMain.handle('point-done', () => pointDone());
 ipcMain.handle('tuck', (_e, on) => {
   if (!win) return false;
   if (on && !R.tucked) {
-    if (big) setBig(false);
+    if (big) setBig(false, true);
     const b = win.getBounds(); R.tucked = { x: b.x, y: b.y }; R.held = Infinity; clearInterval(R.fly);
     const wa = screen.getDisplayMatching(b).workArea; const tx = wa.x + wa.width - Math.round(ORB * 0.22), ty = Math.max(wa.y, Math.min(wa.y + wa.height - ORB, b.y));
     win.setBounds({ x: tx, y: ty, width: ORB, height: ORB }); try { win.setOpacity(0.7); } catch {}
@@ -321,7 +336,7 @@ ipcMain.handle('tuck', (_e, on) => {
 });
 ipcMain.handle('is-char', (_e, on) => { R.isChar = !!on; });
 function pointAt(p, opts = {}) {
-  if (!win) return; if (big) { setBig(false); win.webContents.send('closed-for-point'); } // the open chat tucks away so the orb can fly over and point
+  if (!win) return; if (big) { setBig(false, true); win.webContents.send('closed-for-point'); } // the open chat tucks away so the orb can fly over and point
   const d = screen.getDisplayNearestPoint({ x: p.x, y: p.y }); const wa = d.workArea;
   // sit just below and to the right of the thing, pointing up at it (or above it if there's no room below)
   let tx = Math.round(p.x + Math.min(p.w || 0, 160) * 0.5 - 18), ty = Math.round(p.y + (p.h || 0) + 6), up = true;

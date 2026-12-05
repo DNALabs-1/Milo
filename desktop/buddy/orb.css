@@ -131,3 +131,11 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:14px/
 .tab .tx:hover{opacity:1;color:#ff8f8f}
 .tabplus{flex:none;width:24px;height:24px;border-radius:8px;border:1px dashed rgba(92,255,224,.3);background:none;color:var(--a);font:inherit;font-size:15px;line-height:1;cursor:pointer}
 .tabplus:hover{background:rgba(92,255,224,.1)}
+
+/* chat opening to the right of the orb, or below it (near the screen's edges): the orb stays where it is */
+#app.o-left{align-items:flex-start}
+#app.o-left .bubble{margin:0 0 6px 8px}
+#app.o-left .bubble::after{right:auto;left:38px}
+#app.o-top{flex-direction:column-reverse}
+#app.o-top .bubble{margin-top:6px;margin-bottom:0}
+#app.o-top .bubble::after{bottom:auto;top:-8px;transform:rotate(225deg)}

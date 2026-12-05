@@ -49,6 +49,7 @@ try {
     if (pr && pr.id) {
       await step('add a task', () => api(`/api/projects/${pr.id}/tasks`, 'POST', { title: 'First step', kind: 'approve' }));
       await step('open the project', async () => (await api('/api/projects/' + pr.id)).project.tasks.length === 1);
+      await step('project memory file made', async () => { const x = (await api('/api/projects/' + pr.id)).project; return fs.existsSync(path.join(x.dir, '00_brief', 'MEMORY.md')); });
     }
     const br = await step('make a Brain', () => api('/api/brains', 'POST', { name: 'Test brain' }));
     if (br && br.brain) {

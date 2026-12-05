@@ -32,6 +32,7 @@ const TOKEN = crypto.randomBytes(24).toString('hex');
 const VERSION = (() => { try { return require(path.join(APP_DIR, 'package.json')).version; } catch { return ''; } })();
 const LOG = path.join(app.getPath('userData'), 'milo.log');
 const STATE = path.join(app.getPath('userData'), 'window.json');
+let SETUP = (() => { try { return !!JSON.parse(fs.readFileSync(STATE, 'utf8')).setup; } catch { return false; } })();
 const HIDDEN = process.argv.includes('--hidden');
 let splash = null, win = null, tray = null, child = null, ours = false, quitting = false, toldTray = false, restarting = false, reverted = false;
 
@@ -129,7 +130,7 @@ function showSplash() {
 }
 function fail(text) { say({ text, error: true }); }
 function loadState() { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } }
-function saveState() { try { if (!win || win.isMinimized() || win.isDestroyed()) return; fs.writeFileSync(STATE, JSON.stringify({ bounds: win.getNormalBounds(), max: win.isMaximized(), tabs: tabs.map((t) => t.hash), active: tabs.indexOf(active), zoom: ZOOM, theme: THEME })); } catch {} }
+function saveState() { try { if (!win || win.isMinimized() || win.isDestroyed()) return; fs.writeFileSync(STATE, JSON.stringify({ bounds: win.getNormalBounds(), max: win.isMaximized(), tabs: tabs.map((t) => t.hash), active: tabs.indexOf(active), zoom: ZOOM, theme: THEME, setup: SETUP })); } catch {} }
 
 // ---------- Milo's window, with tabs ----------
 // One window, a tab strip across the top (it's also the title bar), and one Milo screen per tab.
@@ -150,7 +151,7 @@ function layout() {
 }
 function paintStrip() {
   if (!strip) return;
-  strip.webContents.send('tabs', { tabs: tabs.map((t) => ({ id: t.id, title: t.title || 'Milo', icon: t.icon || '', loading: !!t.loading, web: !!t.bar })), active: active && active.id, mac: MAC, theme: THEME });
+  strip.webContents.send('tabs', { tabs: tabs.map((t) => ({ id: t.id, title: t.title || 'Milo', icon: t.icon || '', loading: !!t.loading, web: !!t.bar })), active: active && active.id, mac: MAC, theme: THEME, setup: SETUP });
   saveState();
 }
 function newTab(hash = '#/home', focus = true) {
@@ -205,7 +206,9 @@ function keys(input) {
 const activeWC = () => active && !active.view.webContents.isDestroyed() ? active.view.webContents : null;
 function reloadAll() { for (const t of tabs) try { t.view.webContents.reload(); } catch {} }
 ipcMain.handle('desk:zoom', (_e, d) => { zoom(d > 0 ? 1 : d < 0 ? -1 : 0); return ZOOM; });
-ipcMain.on('tab:new', (_e, hash) => newTab(typeof hash === 'string' && hash.startsWith('#/') ? hash : '#/home'));
+// New tabs only once setup has been finished (before that, a new tab would skip straight past setup).
+ipcMain.on('desk:setup', (_e, on) => { on = !!on; if (on === SETUP) return; SETUP = on; paintStrip(); });
+ipcMain.on('tab:new', (_e, hash) => SETUP && newTab(typeof hash === 'string' && hash.startsWith('#/') ? hash : '#/home'));
 ipcMain.on('tab:select', (_e, id) => selectTab(Number(id)));
 ipcMain.on('tab:close', (_e, id) => closeTab(Number(id)));
 ipcMain.on('tab:menu', (_e, id) => {
