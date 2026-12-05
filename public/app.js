@@ -1565,8 +1565,8 @@ async function vProject(id, tab) {
   let body = '';
   if (tab === 'flow') {
     if (!S.cache.flowTools) { try { S.cache.flowTools = (await api('/api/studio/flows')).tools; } catch {} }
-    let net = []; if (!REMOTE) { try { net = (await api('/api/network')).devices.filter((d) => !d.me).map((d) => ({ id: d.id, name: d.name, online: d.online, ok: d.online && d.takesFromMe, load: d.load, ais: d.ais || [] })); } catch {} }
-    body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, tools: S.cache.flowTools || {}, net, pref: prefEngine(eng), runs, team: (() => { const tm = (S.user.prefs || {}).localTeam; return tm && tm.helper && installed.some((x) => x.id === tm.lead) && installed.some((x) => x.id === tm.helper) ? tm : null; })() });
+    let net = [], meName = ''; if (!REMOTE) { try { const nw = await api('/api/network'); meName = (nw.me || {}).name || ''; net = nw.devices.filter((d) => !d.me).map((d) => ({ id: d.id, name: d.name, online: d.online, ok: d.online && d.takesFromMe, load: d.load, ais: d.ais || [] })); } catch {} }
+    body = flowHtml(p, { h, ENG, api, toast, render, ago, statusTag, engOptions, installed, tools: S.cache.flowTools || {}, net, meName, pref: prefEngine(eng), runs, team: (() => { const tm = (S.user.prefs || {}).localTeam; return tm && tm.helper && installed.some((x) => x.id === tm.lead) && installed.some((x) => x.id === tm.helper) ? tm : null; })() });
   } else if (tab === 'brand') {
     body = await brandHtml(p);
   } else if (tab === 'develop') {

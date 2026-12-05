@@ -668,5 +668,12 @@
     "Usage: pick any project to see its full report.",
     "Hardware: external SSDs (USB, Thunderbolt) show as plugged in, with a smaller tag.",
     "Buttons with icons line up properly everywhere."
+  ],
+  "1.45.0": [
+    "Each workflow step shows the computer it runs on, with a pencil to pick another of your computers; the AI list then shows that computer’s AIs. If the step’s AI isn’t on that computer, Milo says so and doesn’t move it (or moves it with an AI that is there, if you choose).",
+    "⏸ Pause on workflows: every step stops where it is, on this computer or another one.",
+    "▶ Continue checks the whole board and sends out your changes. A step you moved to another computer while paused picks up there where it left off.",
+    "✓ Configure (when it isn’t paused) does the same for edits made while it runs: new branches start, moved steps go to their new computer.",
+    "Stopping a step now stops everything its AI started too."
   ]
 }

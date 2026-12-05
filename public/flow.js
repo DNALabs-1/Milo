@@ -113,7 +113,9 @@ export function flowHtml(p, ctx) {
   const empty = !p.tasks.length;
   return `<section class="wf" id="wf" data-pid="${p.id}">
   <div class="wf-tools">
-    <button class="btn sm" data-wf="run" ${empty ? 'disabled' : ''}>▶ Run workflow</button>
+    ${(() => { const live = p.tasks.some((t) => ['running', 'queued'].includes(t.status)); const started = p.tasks.some((t) => t.status !== 'todo');
+      if (p.paused) return '<button class="btn sm wf-cont" data-wf="configure" title="Checks the whole board, then carries on and sends out your changes">▶ Continue</button><span class="wf-pz small">Paused: change anything, then press Continue</span>';
+      return `${started ? '' : `<button class="btn sm" data-wf="run" ${empty ? 'disabled' : ''}>▶ Run workflow</button>`}${live ? '<button class="btn2 sm" data-wf="pause" title="Stops every step where it is, here and on your other computers">⏸ Pause</button>' : ''}${started && (p.dirty || !live) ? `<button class="btn sm" data-wf="configure" title="Checks the board and sends out your changes: new branches start, moved steps go to their new computer">✓ Configure</button>` : ''}`; })()}
     <button class="btn2 sm" data-wf="add" title="A step one AI does">+ AI step</button>
     <button class="btn2 sm" data-wf="add-you">+ My OK</button>
     <button class="btn2 sm" data-wf="templates">Templates</button>
@@ -264,6 +266,8 @@ export function mountFlow() {
       if (a === 'in') zoomAt(s.k * 1.2, rr.left + rr.width / 2, rr.top + rr.height / 2);
       else if (a === 'out') zoomAt(s.k / 1.2, rr.left + rr.width / 2, rr.top + rr.height / 2);
       else if (a === 'fit') fit();
+      else if (a === 'pause') { const r = await ctx.api(`/api/projects/${p.id}/workflow/pause`, { method: 'POST' }); ctx.toast(r.held ? `Paused. ${r.held} step${r.held === 1 ? '' : 's'} stopped where ${r.held === 1 ? 'it is' : 'they are'}.` : 'Paused.'); ctx.render(true); }
+      else if (a === 'configure') { try { const r = await ctx.api(`/api/projects/${p.id}/workflow/configure`, { method: 'POST' }); ctx.toast([r.moved && `${r.moved} moved to its new computer`, r.resumed && `${r.resumed} carrying on`, r.started && `${r.started} started`].filter(Boolean).join(' · ') || 'All set: nothing needed changing.', 7000); } catch (e) { ctx.toast(e.message, 12000); } ctx.render(true); }
       else if (a === 'run') { const r = await ctx.api(`/api/projects/${p.id}/workflow/run`, { method: 'POST' }); ctx.toast(`Started ${r.started} step${r.started === 1 ? '' : 's'}.${r.errors && r.errors.length ? ' ' + r.errors.join(' ') : ''}`); ctx.render(true); }
       else if (a === 'add') openDrawer(null, 'task');
       else if (a === 'use-team' && ctx.team) { const f = b.closest('form'); const set = (n, v) => { const el = f.elements[n]; if (!el) return; if (el.type === 'checkbox') el.checked = v; else { if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === v)) return; el.value = v; } }; set('swarm', true); set('engine', ctx.team.lead); set('helperEngine', ctx.team.helper); set('helpers', String(ctx.team.helpers)); ctx.toast('Local team picked. Press Save.'); }
@@ -303,7 +307,8 @@ export function mountFlow() {
       <form id="wfForm" class="col" style="gap:12px">
         <div class="field"><label class="lb" for="wfn">NAME</label><input id="wfn" name="title" class="inp" required value="${h(t ? t.title : k === 'approve' ? 'You approve' : '')}" placeholder="${k === 'approve' ? 'You approve' : 'e.g. Write the script'}"></div>
         ${k === 'task' ? `<div class="field"><label class="lb" for="wfg">WHAT SHOULD IT DO?</label><textarea id="wfg" name="goal" class="inp" placeholder="Say it like you’d tell a person.">${h(t ? t.goal : '')}</textarea></div>
-        ${(ctx.net || []).length ? `<div class="field"><label class="lb" for="wfdv">WHICH COMPUTER?</label><select id="wfdv" name="device" class="inp"><option value="">This computer</option>${ctx.net.map((x) => `<option value="${h(x.id)}" ${t && t.device === x.id ? 'selected' : ''} ${x.ok ? '' : 'disabled'}>${h(x.name)}${x.ok ? (x.load ? ` (${x.load.cpu}% busy)` : '') : x.online ? ' (hasn’t allowed this computer yet)' : ' (off)'}</option>`).join('')}</select></div>` : ''}
+        ${(ctx.net || []).length ? (() => { const cur = t && t.device ? ctx.net.find((x) => x.id === t.device) : null; return `<div class="field"><span class="lb">COMPUTER</span><div class="row" style="gap:6px;align-items:center"><b id="wfDevName">${h(cur ? cur.name : (ctx.meName || 'This computer') + ' (this one)')}</b><button type="button" class="ib sm" id="wfDevEdit" title="Run it on another of your computers" aria-label="Change computer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button></div>
+          <select id="wfdv" name="device" class="inp" hidden><option value="">${h(ctx.meName || 'This computer')} (this one)</option>${ctx.net.map((x) => `<option value="${h(x.id)}" ${t && t.device === x.id ? 'selected' : ''} ${x.ok ? '' : 'disabled'}>${h(x.name)}${x.ok ? (x.load ? ` (${x.load.cpu}% busy)` : '') : x.online ? ' (hasn’t allowed this computer yet)' : ' (off)'}</option>`).join('')}</select><div class="err small" id="wfDevErr"></div></div>`; })() : ''}
         <div class="field" id="wfeLocal" ${t && t.device ? 'hidden' : ''}><label class="lb" for="wfe">WHICH AI?</label><select id="wfe" name="engine" class="inp">${ctx.engOptions(ctx.installed, t ? t.engine : ctx.pref)}</select></div>
         ${(ctx.net || []).map((x) => `<div class="field wfeRemote" data-dev="${h(x.id)}" ${t && t.device === x.id ? '' : 'hidden'}><label class="lb">WHICH AI ON ${h(x.name.toUpperCase())}?</label><select class="inp" data-rengine="${h(x.id)}">${(x.ais || []).map((a) => `<option value="${h(a.id)}" data-n="${h(a.name)}" ${t && t.rengine === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('') || '<option value="">No AI connected there</option>'}</select></div>`).join('')}
         <div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:1 1 180px"><label class="lb" for="wft">TOOL IT USES</label><select id="wft" name="tool" class="inp"><option value="">Whatever works best</option>${Object.entries(ctx.tools || {}).filter(([k]) => !['any', 'write'].includes(k)).map(([k, x]) => `<option value="${k}" ${t && t.tool === k ? 'selected' : ''}>${h(x.name)}${x.ready ? '' : ' (not connected yet)'}</option>`).join('')}</select></div>
@@ -338,7 +343,26 @@ export function mountFlow() {
       </form>`;
     d.hidden = false;
     const f = d.querySelector('#wfForm');
-    const dv = d.querySelector('#wfdv'); if (dv) dv.addEventListener('change', () => { d.querySelector('#wfeLocal').hidden = !!dv.value; d.querySelectorAll('.wfeRemote').forEach((x) => { x.hidden = x.dataset.dev !== dv.value; }); });
+    const dv = d.querySelector('#wfdv');
+    if (dv) {
+      const ed = d.querySelector('#wfDevEdit'); if (ed) ed.onclick = () => { dv.hidden = !dv.hidden; if (!dv.hidden) dv.focus(); };
+      let was = dv.value;
+      const show = (v) => { d.querySelector('#wfeLocal').hidden = !!v; d.querySelectorAll('.wfeRemote').forEach((x) => { x.hidden = x.dataset.dev !== v; }); const nm = d.querySelector('#wfDevName'); if (nm) nm.textContent = dv.selectedOptions[0] ? dv.selectedOptions[0].textContent.replace(/ \(.*\)$/, v ? '' : ' (this one)') : ''; };
+      const aiName = (v) => { if (!v) { const o = d.querySelector('#wfe').selectedOptions[0]; return o ? o.textContent.trim() : ''; } const r = d.querySelector(`[data-rengine="${v}"]`); const o = r && r.selectedOptions[0]; return o ? o.dataset.n || o.textContent.trim() : ''; };
+      const namesOn = (v) => v ? [...(d.querySelector(`[data-rengine="${v}"]`) || { options: [] }).options].map((o) => o.dataset.n || o.textContent.trim()) : [...d.querySelector('#wfe').options].map((o) => o.textContent.trim());
+      const pickByName = (v, name) => { const sel = v ? d.querySelector(`[data-rengine="${v}"]`) : d.querySelector('#wfe'); if (!sel) return; const o = [...sel.options].find((x) => (x.dataset.n || x.textContent.trim()) === name); if (o) sel.value = o.value; };
+      dv.addEventListener('change', () => {
+        const err = d.querySelector('#wfDevErr'); err.innerHTML = '';
+        const now = dv.value; const cur = aiName(was); const there = namesOn(now); const dn = dv.selectedOptions[0] ? dv.selectedOptions[0].textContent.replace(/ \(.*\)$/, '') : 'that computer';
+        if (cur && !there.includes(cur)) { // that AI isn't on the other computer: don't move it
+          const target = now; dv.value = was;
+          err.innerHTML = `${h(cur)} isn’t available on ${h(dn)}. ${there.length ? `<button type="button" class="link small" id="wfDevForce">Move it and use ${h(there[0])} there</button>` : 'It has no AI connected.'}`;
+          const fb = d.querySelector('#wfDevForce'); if (fb) fb.onclick = () => { dv.value = target; was = target; show(target); err.innerHTML = ''; };
+          return;
+        }
+        pickByName(now, cur); was = now; show(now);
+      });
+    }
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const fd = new FormData(f); const icon = (d.querySelector('.wf-ib.on') || {}).dataset?.v || 'task';

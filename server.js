@@ -729,6 +729,7 @@ async function api(req, res, url, user, token, preBody) {
   }
   if (p === '/api/network' && m === 'GET') return ok(res, network.status());
   if (p === '/api/network' && m === 'POST') { if (!needAdmin()) return; return ok(res, network.setCfg(b)); }
+  if ((mm = p.match(/^\/api\/projects\/([^/]+)\/workflow\/(pause|configure)$/)) && m === 'POST') { r = mm[2] === 'pause' ? projects.pauseFlow(user.id, mm[1]) : projects.configureFlow(user.id, mm[1]); if (r.error) return bad(res, r.error); return ok(res, r); }
   if ((mm = p.match(/^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/send$/)) && m === 'POST') { r = await network.send(user.id, mm[1], mm[2], String(b.to || '')); if (r.error) return bad(res, r.error); return ok(res, r); }
   if (p === '/api/studio/flows' && m === 'GET') return ok(res, studioflows.list(user.id));
   if ((mm = p.match(/^\/api\/brains\/([^/]+)\/workflow$/)) && m === 'POST') { // fill a Brain with a workflow (a research team, say)
