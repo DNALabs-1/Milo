@@ -23,7 +23,8 @@ for (const f of ['release-notes.json', 'package.json']) { try { JSON.parse(fs.re
 
 // 2. API flows on a fresh Milo
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'milo-test-'));
-const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'milo-work-'));
+// a folder of the person's own (Milo rightly refuses system temp folders like /var/folders on a Mac)
+const WORK = fs.mkdtempSync(path.join(os.homedir(), '.milo-test-work-'));
 const PORT = 4700 + Math.floor(Math.random() * 80);
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, MILO_DATA: DATA, MILO_PORT: String(PORT), MILO_NO_OWNER: '1', MILO_NO_OPEN: '1', MILO_TEST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', (d) => { log += d; }); srv.stderr.on('data', (d) => { log += d; });
